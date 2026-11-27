@@ -348,6 +348,27 @@ describe('ChaptersService', () => {
       ]);
     });
 
+    it("drops a card that says almost what another lesson's card says, and fills its lesson again", async () => {
+      const r = lessonsReply();
+      r.lessons[0]!.cards[0]!.text =
+        'Grütter descreve o espaço como um vazio que pode conter um objeto e ser medido pela percepção.';
+      // L2's first card: another quote of the same page, nearly the same text.
+      r.lessons[1]!.cards[0] = {
+        ...r.lessons[1]!.cards[0]!,
+        text: 'Segundo Grütter, o espaço é um vazio que pode conter um objeto e ser medido pela percepção.',
+      };
+      steps.lessons.mockResolvedValue(reply(r));
+      steps.lessonCards.mockResolvedValue(reply({ cards: [card('c1')] }));
+
+      const chapter = await service.make(7, 0);
+
+      expect(chapter.lessons?.[1]?.cards.map((c) => c.title)).toEqual([
+        'c',
+        'good',
+        'c1',
+      ]);
+    });
+
     it('a lesson left short gets more cards from the same pages first, without a search', async () => {
       const r = lessonsReply();
       r.lessons[2]!.cards = r.lessons[2]!.cards.slice(0, 1);
@@ -366,7 +387,7 @@ describe('ChaptersService', () => {
 
       expect(searchPages).toHaveBeenCalledTimes(3);
       expect(promptOf(steps.lessonCards)).toContain(
-        'Subject: Cálculo\nTopic 1 of 2: Limites\nLesson 3 of 3: L3\nOther lessons: L1; L2\nCards it has: other\n\nPages:\n[Page 1]',
+        'Subject: Cálculo\nTopic 1 of 2: Limites\nLesson 3 of 3: L3\nOther lessons: L1; L2\nCards it has: other\nOther lessons\' cards: ["x","x","x","x","x","x"]\n\nPages:\n[Page 1]',
       );
       // q1 is L1's: not used twice.
       expect(chapter.lessons?.[2]?.cards.map((c) => c.title)).toEqual([
