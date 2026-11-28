@@ -25,16 +25,42 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"arandu_memories": {
+                },"arandu_feedback": {
                   Row: {
-                    "profile": Json | null,"summary": string,"updated_at": string,"user_id": string
+                    "difficulty": string | null,"liking": string | null,"quote": string | null,"session_id": string,"updated_at": string,"user_id": string,"variety": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "profile"?: Json | null,"summary"?: string,"updated_at"?: string,"user_id": string
+                    "difficulty"?: string | null,"liking"?: string | null,"quote"?: string | null,"session_id": string,"updated_at"?: string,"user_id": string,"variety"?: string | null
                   }
                   Update: {
-                    "profile"?: Json | null,"summary"?: string,"updated_at"?: string,"user_id"?: string
+                    "difficulty"?: string | null,"liking"?: string | null,"quote"?: string | null,"session_id"?: string,"updated_at"?: string,"user_id"?: string,"variety"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "arandu_feedback_session_id_fkey"
+      columns: ["session_id"]
+isOneToOne: true
+      referencedRelation: "arandu_sessions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "arandu_feedback_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"arandu_memories": {
+                  Row: {
+                    "enabled": boolean,"profile": Json | null,"summary": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "enabled"?: boolean,"profile"?: Json | null,"summary"?: string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "enabled"?: boolean,"profile"?: Json | null,"summary"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -62,6 +88,26 @@ isOneToOne: true
       columns: ["session_id"]
 isOneToOne: false
       referencedRelation: "arandu_sessions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"arandu_recall": {
+                  Row: {
+                    "created_at": string,"embedding": unknown,"id": number,"text": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"embedding": unknown,"id"?: never,"text": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"embedding"?: unknown,"id"?: never,"text"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "arandu_recall_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
       referencedColumns: ["id"]
     }
                   ]
@@ -368,6 +414,44 @@ isOneToOne: false
       columns: ["source_id"]
 isOneToOne: false
       referencedRelation: "sources"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"experiences": {
+                  Row: {
+                    "completed_at": string,"course_id": number | null,"discipline_id": number,"profession_slug": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "completed_at"?: string,"course_id"?: number | null,"discipline_id": number,"profession_slug"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "completed_at"?: string,"course_id"?: number | null,"discipline_id"?: number,"profession_slug"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "experiences_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "experiences_discipline_id_fkey"
+      columns: ["discipline_id"]
+isOneToOne: false
+      referencedRelation: "disciplines"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "experiences_profession_slug_fkey"
+      columns: ["profession_slug"]
+isOneToOne: false
+      referencedRelation: "professions"
+      referencedColumns: ["slug"]
+    },{
+      foreignKeyName: "experiences_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
       referencedColumns: ["id"]
     }
                   ]
