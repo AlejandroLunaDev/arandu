@@ -62,6 +62,23 @@ describe('Memory', () => {
 
       expect(memory.forget).toHaveBeenCalledWith(USER_ID);
     });
+
+    it('PATCH turns the memory off and returns it', async () => {
+      const res = await request(app.getHttpServer())
+        .patch('/arandu/memory')
+        .send({ enabled: false })
+        .expect(200);
+
+      expect(memory.setEnabled).toHaveBeenCalledWith(USER_ID, false);
+      expect(res.body.enabled).toBe(true); // what the fake repository reads back
+    });
+
+    it('PATCH refuses anything but the switch', async () => {
+      await request(app.getHttpServer())
+        .patch('/arandu/memory')
+        .send({ enabled: 'no' })
+        .expect(400);
+    });
   });
 
   describe('GET /arandu/memory/conversations', () => {
@@ -182,6 +199,15 @@ describe('Memory', () => {
       memory.saveFacts.mockResolvedValue(false);
 
       await expect(open()).resolves.toBe(SESSION_ID);
+    });
+
+    it('with memory off, folds nothing in, so Arandu learns nothing new', async () => {
+      memory.enabled.mockResolvedValue(false);
+      await open();
+
+      expect(memory.unsummarized).not.toHaveBeenCalled();
+      expect(model.calls).toHaveLength(0);
+      expect(memory.createSession).toHaveBeenCalledOnce();
     });
 
     it('skips the model when there is nothing to fold', async () => {

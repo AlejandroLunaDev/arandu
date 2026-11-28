@@ -3,11 +3,13 @@ import type {
   BookReflection,
   BookReflectionRequest,
   DailyGift,
+  Experience,
   Home,
 } from '@arandu/contracts';
 import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { UserId } from '../auth/user-id.decorator.js';
+import { RecallService } from '../memory/recall.service.js';
 import { ProgressRepository } from './progress.repository.js';
 import { ProgressService } from './progress.service.js';
 import { subjectNotFound } from './progress.errors.js';
@@ -28,6 +30,7 @@ export class ProgressController {
   constructor(
     private readonly progress: ProgressService,
     private readonly repository: ProgressRepository,
+    private readonly recall: RecallService,
   ) {}
 
   /** S1 and K1: wallet, sabedoria, the week's patinhas, the current book and the achievements. */
@@ -41,6 +44,12 @@ export class ProgressController {
   @HttpCode(200)
   dailyGift(@UserId() userId: string): Promise<DailyGift> {
     return this.repository.dailyGift(userId);
+  }
+
+  /** The subjects the person finished, each with its career: the profile's books and careers. */
+  @Get('me/experiences')
+  experiences(@UserId() userId: string): Promise<Experience[]> {
+    return this.repository.experiences(userId);
   }
 
   @Get('me/books/:disciplineId')
@@ -70,5 +79,6 @@ export class ProgressController {
   ): Promise<void> {
     await this.progress.book(userId, disciplineId); // 404 for an unknown subject
     await this.repository.saveReflection(userId, disciplineId, body);
+    if (body.text) await this.recall.remember(userId, body.text);
   }
 }

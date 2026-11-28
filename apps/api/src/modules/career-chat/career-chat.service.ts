@@ -17,7 +17,9 @@ import {
   isAbusive,
   SAFE_REPLY,
 } from '../arandu/arandu.safety.js';
+import type { Recalled } from '../memory/memory.repository.js';
 import { MemoryService } from '../memory/memory.service.js';
+import { RecallService } from '../memory/recall.service.js';
 import {
   ProgressRepository,
   type Studied,
@@ -42,6 +44,8 @@ export interface ChatInput {
   memory?: Pick<AranduMemory, 'profile' | 'summary'>;
   /** The subjects the person already studied in the app. */
   studied?: Studied[];
+  /** What they said before that relates to their last message. */
+  recalled?: Recalled[];
 }
 
 /** Arandu inside the career the person chose, grounded on its real first-term subjects (§4.2, §6). */
@@ -51,6 +55,7 @@ export class CareerChatService {
     private readonly ai: AiService,
     private readonly careers: CareersRepository,
     private readonly memory: MemoryService,
+    private readonly recall: RecallService,
     private readonly progress: ProgressRepository,
     private readonly recommendations: RecommendationsService,
   ) {}
@@ -92,6 +97,7 @@ export class CareerChatService {
       messages: [...history, said],
       memory: await this.memory.read(userId),
       studied: await this.progress.studied(userId),
+      recalled: await this.recall.recall(userId, message),
     });
     await this.memory.record(id, [said, { role: 'assistant', content: reply }]);
     return {
@@ -141,6 +147,7 @@ export class CareerChatService {
 
     const said: ChatMessage = { role: 'user', content: message };
     const memory = await this.memory.read(userId);
+    await this.recall.remember(userId, message);
     const { object } = await this.ai.generateObject({
       label: 'arandu-choosing',
       // The career and the choice come first, so the model decides what it talks about before it writes.
@@ -213,11 +220,16 @@ export class CareerChatService {
 
   private async reply(
     profession: ProfessionFirstTerm,
-    { messages, memory, studied }: ChatInput,
+    { messages, memory, studied, recalled }: ChatInput,
   ): Promise<{ reply: string; sources: Source[] }> {
     const { text } = await this.ai.generateText({
       label: 'arandu-chat',
-      instructions: careerChatInstructions(profession, memory, studied),
+      instructions: careerChatInstructions(
+        profession,
+        memory,
+        studied,
+        recalled,
+      ),
       messages: recent(messages),
     });
     return {

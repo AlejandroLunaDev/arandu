@@ -29,9 +29,17 @@ class FakeAuthGuard implements CanActivate {
 
 /** A MemoryRepository with nothing stored: a new person, and sessions that open with SESSION_ID. */
 export const fakeMemoryRepository = () => ({
-  read: vi
-    .fn()
-    .mockResolvedValue({ profile: null, summary: '', facts: [], sessions: [] }),
+  read: vi.fn().mockResolvedValue({
+    profile: null,
+    summary: '',
+    facts: [],
+    enabled: true,
+    sessions: [],
+  }),
+  enabled: vi.fn().mockResolvedValue(true),
+  setEnabled: vi.fn().mockResolvedValue(undefined),
+  keep: vi.fn().mockResolvedValue(undefined),
+  recall: vi.fn().mockResolvedValue([]),
   conversations: vi.fn().mockResolvedValue({ conversations: [] }),
   facts: vi.fn().mockResolvedValue([]),
   deleteFact: vi.fn().mockResolvedValue(true),
@@ -75,7 +83,11 @@ export async function createHttpApp(
       { provide: APP_FILTER, useClass: AllExceptionsFilter },
     ],
   });
-  for (const [token, value] of overrides)
+  // Every feature module reaches MemoryModule now (recall, #170): a new person unless the spec brings its own.
+  const all: [Type, object][] = overrides.some(([t]) => t === MemoryRepository)
+    ? overrides
+    : [...overrides, withMemory(fakeMemoryRepository())];
+  for (const [token, value] of all)
     builder.overrideProvider(token).useValue(value);
   const app = (await builder.compile()).createNestApplication();
   await app.init();

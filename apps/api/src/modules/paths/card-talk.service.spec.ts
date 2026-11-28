@@ -4,6 +4,8 @@ import { NotFoundException } from '@nestjs/common';
 import { SAFE_REPLY } from '../arandu/arandu.safety.js';
 import { CardTalkService } from './card-talk.service.js';
 import type { PathsRepository } from './paths.repository.js';
+import type { MemoryService } from '../memory/memory.service.js';
+import type { RecallService } from '../memory/recall.service.js';
 
 const chapter = (withExplain = true): ChapterContent =>
   ({
@@ -55,6 +57,7 @@ describe('CardTalkService', () => {
     saveQuestion: ReturnType<typeof vi.fn>;
   };
   let service: CardTalkService;
+  let recall: { recall: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     ai = {
@@ -69,9 +72,14 @@ describe('CardTalkService', () => {
       madeCount: vi.fn().mockResolvedValue(2),
       saveQuestion: vi.fn().mockResolvedValue(undefined),
     };
+    recall = { recall: vi.fn().mockResolvedValue([]) };
     service = new CardTalkService(
       ai as unknown as AiService,
       paths as unknown as PathsRepository,
+      {
+        read: vi.fn().mockResolvedValue({ profile: null, summary: '' }),
+      } as unknown as MemoryService,
+      recall as unknown as RecallService,
     );
   });
 
@@ -186,6 +194,19 @@ describe('CardTalkService', () => {
       expect(call.prompt).toBe('Por que?');
       expect(call.instructions).toContain('Derivadas');
       expect(call.instructions).toContain('x2');
+    });
+
+    it('recalls what the person said before into the instructions', async () => {
+      recall.recall.mockResolvedValue([
+        { text: 'odeio decorar fórmulas', day: '2026-11-25' },
+      ]);
+
+      await service.ask('u', 7, 1, 'Por que?');
+
+      expect(recall.recall).toHaveBeenCalledWith('u', 'Por que?');
+      expect(ai.generateText.mock.calls[0]![0].instructions).toContain(
+        '- 2026-11-25: odeio decorar fórmulas',
+      );
     });
 
     it('an abusive question gets the safe reply, without calling the model or saving', async () => {

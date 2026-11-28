@@ -15,6 +15,7 @@ import {
   SAFE_REPLY,
 } from '../arandu/arandu.safety.js';
 import { MemoryService } from '../memory/memory.service.js';
+import { RecallService } from '../memory/recall.service.js';
 import {
   boundProfile,
   profileSchema,
@@ -54,6 +55,7 @@ export class OnboardingService {
   constructor(
     private readonly ai: AiService,
     private readonly memory: MemoryService,
+    private readonly recall: RecallService,
   ) {}
 
   /** Starts a session, Arandu speaking first, or answers the person's next message in it. */
@@ -102,6 +104,7 @@ export class OnboardingService {
       [said, { role: 'assistant', content: turn.reply }],
       turn.profile.covered,
     );
+    await this.recall.remember(userId, message);
     return { sessionId, ...turn };
   }
 

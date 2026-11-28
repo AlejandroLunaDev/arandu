@@ -89,6 +89,7 @@ function txRepo(answers: Answers) {
     ['into public.caixas', [{ id: 9 }]],
     ['count(distinct', [{ mistakes: 0 }]],
     ['into public.chapter_results', [{}]],
+    ['into public.experiences', []],
     ['sum(sabedoria)', [{ earned: 0 }]],
     ['as today', [{ today: 1 }]],
     [
@@ -162,6 +163,7 @@ describe('PathsRepository.finishLesson', () => {
         patinha,
         caixaId: 9,
         chapterDone: false,
+        experienceDone: false,
       });
       expect(into('lesson_results')?.values).toEqual([
         'u',
@@ -185,6 +187,7 @@ describe('PathsRepository.finishLesson', () => {
       patinha: false,
       caixaId: null,
       chapterDone: false,
+      experienceDone: false,
     });
     expect(into('caixas')).toBeUndefined();
   });
@@ -199,11 +202,13 @@ describe('PathsRepository.finishLesson', () => {
       patinha: false,
       caixaId: 9,
       chapterDone: true,
+      experienceDone: false,
     });
     expect(into('chapter_results')?.values).toEqual(['u', 7, 1, 2]);
     expect(
       calls.find((c) => c.sql.includes('count(distinct'))?.sql,
     ).not.toContain('r.lesson <');
+    expect(into('experiences')?.values).toContain('u');
     // The lesson's caixa is its reward: the wallet is not touched.
     expect(calls.some((c) => c.sql.includes('update public.wallets'))).toBe(
       false,
@@ -223,6 +228,7 @@ describe('PathsRepository.finishChapter', () => {
         sabedoria,
         peixinhos: 10,
         patinha: true,
+        experienceDone: false,
       });
       expect(into('chapter_results')?.values).toEqual([
         'u',
@@ -236,11 +242,21 @@ describe('PathsRepository.finishChapter', () => {
   );
 
   it('gives nothing on a replay', async () => {
-    const { repo } = txRepo({ 'into public.chapter_results': [] });
+    const { repo, into } = txRepo({ 'into public.chapter_results': [] });
     expect(await repo.finishChapter('u', 7, 1, 2)).toEqual({
       sabedoria: 0,
       peixinhos: 0,
       patinha: false,
+      experienceDone: false,
     });
+    expect(into('experiences')).toBeUndefined();
+  });
+
+  it("ends the experience on the subject's last made chapter, with the journey's career", async () => {
+    const { repo, into } = txRepo({ 'into public.experiences': [{}] });
+    expect(await repo.finishChapter('u', 7, 1, 0)).toMatchObject({
+      experienceDone: true,
+    });
+    expect(into('experiences')?.sql).toContain('j.discipline_id = d.id');
   });
 });

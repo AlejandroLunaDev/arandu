@@ -1,0 +1,29 @@
+import type { HomeChatReply, HomeChatRequest } from '@arandu/contracts';
+import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import { z } from 'zod';
+import { UserId } from '../auth/user-id.decorator.js';
+import { message } from '../memory/message.schema.js';
+import { HomeService } from './home.service.js';
+
+// A greeting opens a new session, so it never carries one.
+const homeRequest = z
+  .object({ sessionId: z.uuid().optional(), message: message.optional() })
+  .strict()
+  .refine((r) => r.message !== undefined || r.sessionId === undefined, {
+    message: 'A session goes on with a message',
+  });
+
+@Controller('arandu/home')
+export class HomeController {
+  constructor(private readonly home: HomeService) {}
+
+  /** Without a message, Arandu greets the person in a new session; with one, it answers. */
+  @Post()
+  @HttpCode(200)
+  answer(
+    @UserId() userId: string,
+    @Body({ schema: homeRequest }) body: HomeChatRequest,
+  ): Promise<HomeChatReply> {
+    return this.home.answer(userId, body);
+  }
+}

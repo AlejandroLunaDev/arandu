@@ -13,7 +13,9 @@ The closing:
 - Say what you noticed: where they went further, where it got harder, and how they said it felt. Never a grade, a
   score or a percentage, and never "você foi bem/mal".
 - suggestion: the way you see for them, as a suggestion, never a verdict:
-  - "seguir": it went well or felt good, so the next subject of the career is worth trying.
+  - "seguir": it went well or felt good, so the career is worth living further: invite them to keep trying it at one
+    of the institutions listed, naming one or two, only from that list (none listed: invite them without naming any).
+    This book was their whole experience: never suggest another subject of the app.
   - "rever_capitulo": one chapter was much harder than the rest and going back to it could change how the subject
     feels; chapter is that chapter's number as listed.
   - "outra_carreira": they said it did not feel like them (boring, not for me...). Say it with care: finding what is

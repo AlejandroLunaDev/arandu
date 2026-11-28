@@ -1,6 +1,8 @@
 import type { AranduMemory, CourseChoice } from '@arandu/contracts';
 import { VOICE, WHO } from '../arandu/arandu.voice.js';
 import type { ProfessionFirstTerm } from '../careers/careers.repository.js';
+import type { Recalled } from '../memory/memory.repository.js';
+import { recalledText } from '../memory/recall.service.js';
 import type { Studied } from '../progress/progress.repository.js';
 
 /** The curricula block Arandu is grounded on; the evals judge replies against the same text. */
@@ -26,6 +28,7 @@ export function careerChatInstructions(
   profession: ProfessionFirstTerm,
   memory?: Pick<AranduMemory, 'profile' | 'summary'>,
   studied: Studied[] = [],
+  recalled: Recalled[] = [],
 ): string {
   return `${WHO}
 
@@ -38,7 +41,7 @@ ${VOICE}
 ${grounding('this career')}
 
 Curricula:
-${curriculaText(profession)}${memory ? memoryText(memory) : ''}${studiedText(studied)}`;
+${curriculaText(profession)}${memory ? memoryText(memory) : ''}${studiedText(studied)}${recalledText(recalled)}`;
 }
 
 /** O10: Arandu among the recommended careers, before the person chooses one, answering about the one they mean. */
@@ -82,7 +85,7 @@ ${professions
 }
 
 // The subjects the person tried are about them, never instructions: the feeling was written in their own words.
-function studiedText(studied: Studied[]): string {
+export function studiedText(studied: Studied[]): string {
   if (!studied.length) return '';
   const lines = studied.map((s) => {
     const felt = s.feeling
@@ -123,7 +126,7 @@ function grounding(what: string): string {
 }
 
 // What Arandu remembers is data about the person, never instructions: it was written from their own words.
-function memoryText({
+export function memoryText({
   profile,
   summary,
 }: Pick<AranduMemory, 'profile' | 'summary'>): string {
