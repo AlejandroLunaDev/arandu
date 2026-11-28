@@ -11,6 +11,14 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AllExceptionsFilter } from '../http/all-exceptions.filter.js';
 import { RateLimitModule } from './rate-limit.module.js';
+import { AuthController } from '../../modules/auth/auth.controller.js';
+import { CareerChatController } from '../../modules/career-chat/career-chat.controller.js';
+import { GameController } from '../../modules/game/game.controller.js';
+import { HomeController } from '../../modules/home/home.controller.js';
+import { JourneyController } from '../../modules/journey/journey.controller.js';
+import { MemoryController } from '../../modules/memory/memory.controller.js';
+import { PathsController } from '../../modules/paths/paths.controller.js';
+import { ProgressController } from '../../modules/progress/progress.controller.js';
 
 /** Stands in for AuthGuard with a fake token verifier: the bearer token is the user id. */
 class FakeAuthGuard implements CanActivate {
@@ -67,5 +75,47 @@ describe('Rate limit', () => {
       },
     });
     await ping('bia').expect(200);
+  });
+});
+
+// THROTTLER:SKIP<name> is what @SkipThrottle({ burst: true, daily: true }) sets on a handler.
+const skipped = (controller: { prototype: object }, method: string) => {
+  const handler = Object.getOwnPropertyDescriptor(controller.prototype, method)
+    ?.value as object;
+  return ['burst', 'daily'].every(
+    (name) => Reflect.getMetadata(`THROTTLER:SKIP${name}`, handler) === true,
+  );
+};
+
+type Route = [string, { prototype: object }, string];
+
+describe('Which routes count', () => {
+  it.each<Route>([
+    ['GET /me', ProgressController, 'home'],
+    ['GET /me/experiences', ProgressController, 'experiences'],
+    ['GET /me/books/:id', ProgressController, 'book'],
+    ['GET /me/league', GameController, 'league'],
+    ['GET /me/season', GameController, 'season'],
+    ['GET /me/caixas', GameController, 'caixas'],
+    ['GET /me/summary', GameController, 'summary'],
+    ['GET /me/shop', GameController, 'shop'],
+    ['GET /me/wardrobe', GameController, 'wardrobe'],
+    ['GET /me/journey', JourneyController, 'read'],
+    ['GET /arandu/memory', MemoryController, 'read'],
+    ['GET /arandu/memory/conversations', MemoryController, 'conversations'],
+    ['GET /auth/me', AuthController, 'me'],
+  ])('a read of the person is never throttled: %s', (_, controller, method) => {
+    expect(skipped(controller, method)).toBe(true);
+  });
+
+  it.each<Route>([
+    ['POST /arandu/chat', CareerChatController, 'answer'],
+    ['POST /arandu/home', HomeController, 'answer'],
+    ['POST /chapters/:id/:topic/ask', PathsController, 'ask'],
+    ['POST /chapters/:id/:topic/explain', PathsController, 'explain'],
+    // It writes the book's closing with the model the first time.
+    ['GET /me/books/:id/reflection', ProgressController, 'reflection'],
+  ])('a model call still counts: %s', (_, controller, method) => {
+    expect(skipped(controller, method)).toBe(false);
   });
 });

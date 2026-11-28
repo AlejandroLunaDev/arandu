@@ -3,6 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { createHttpApp, USER_ID } from '../../../test/http-app.js';
 import { ProgressRepository } from '../progress/progress.repository.js';
+import { ProgressService } from '../progress/progress.service.js';
 import { GameModule } from './game.module.js';
 import { GameRepository } from './game.repository.js';
 
@@ -26,7 +27,8 @@ describe('game routes', () => {
     for (const fn of Object.values(repo)) fn.mockResolvedValue({ ok: true });
     app = await createHttpApp([GameModule], fakeModel({ object: {} }), [
       [GameRepository, repo],
-      [ProgressRepository, {}],
+      [ProgressRepository, { experiences: () => Promise.resolve(['book']) }],
+      [ProgressService, { achievements: () => Promise.resolve(['badge']) }],
     ]);
   });
   afterEach(() => app.close());
@@ -64,6 +66,19 @@ describe('game routes', () => {
       await server().post(`/me/season/levels/${l}/claim`).expect(404);
 
       expect(repo.claim).not.toHaveBeenCalled();
+    });
+  });
+
+  it('GET /me/summary gathers the experiences, achievements and caixas of the user', async () => {
+    repo.caixas.mockResolvedValue(['caixa']);
+
+    const res = await server().get('/me/summary').expect(200);
+
+    expect(repo.caixas).toHaveBeenCalledWith(USER_ID);
+    expect(res.body).toEqual({
+      experiences: ['book'],
+      achievements: ['badge'],
+      caixas: ['caixa'],
     });
   });
 

@@ -17,6 +17,7 @@ export const CHAPTER_PEIXINHOS = 10;
 import {
   asPerson,
   DEMO_CHAPTERS,
+  endExperience,
   madeChapters,
   studyRows,
   openWallet,
@@ -282,11 +283,13 @@ export class PathsRepository {
             patinha: false,
             caixaId: null,
             chapterDone: lesson === LESSONS,
+            experienceDone: false,
           };
 
         const [caixa] = await tx<{ id: number }[]>`
           insert into public.caixas (user_id, reason) values (${userId}, ${`lesson:${disciplineId}:${topic}:${lesson}`})
           on conflict do nothing returning id::int`;
+        let experienceDone = false;
         if (lesson === LESSONS) {
           // The chapter's mistakes are the distinct exercises missed in its lessons.
           const { mistakes } = one(
@@ -298,12 +301,14 @@ export class PathsRepository {
             insert into public.chapter_results (user_id, discipline_id, topic, mistakes, sabedoria)
             values (${userId}, ${disciplineId}, ${topic}, ${Math.min(mistakes, 100)}, 0)
             on conflict do nothing`;
+          experienceDone = await endExperience(tx, userId, disciplineId);
         }
         return {
           sabedoria,
           patinha: !studied,
           caixaId: caixa?.id ?? null,
           chapterDone: lesson === LESSONS,
+          experienceDone,
         };
       }),
     );
@@ -333,7 +338,12 @@ export class PathsRepository {
           values (${userId}, ${disciplineId}, ${topic}, ${mistakes}, ${relampagoMistakes}, ${sabedoria})
           on conflict do nothing returning 1`;
         if (!inserted.length)
-          return { sabedoria: 0, peixinhos: 0, patinha: false };
+          return {
+            sabedoria: 0,
+            peixinhos: 0,
+            patinha: false,
+            experienceDone: false,
+          };
 
         // The day's top-up first, so these peixinhos are not swallowed by it later.
         await openWallet(tx, userId);
@@ -350,6 +360,7 @@ export class PathsRepository {
           sabedoria,
           peixinhos: CHAPTER_PEIXINHOS,
           patinha: today === 1,
+          experienceDone: await endExperience(tx, userId, disciplineId),
         };
       });
     } catch (error) {

@@ -8,11 +8,18 @@ import type {
 import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { SQL, type Sql } from '../../core/database/database.module.js';
 import { one } from '../../core/database/one.js';
+import { TIME_ZONE } from '../progress/progress.logic.js';
 
 /** The memory's limit: Arandu's note on past sessions never grows past this. */
 export const SUMMARY_MAX = 1500;
 
-export type SessionKind = 'onboarding' | 'career' | 'choosing';
+export type SessionKind = 'onboarding' | 'career' | 'choosing' | 'home';
+
+/** Something the person said before, found by meaning, with its São Paulo day. */
+export interface Recalled {
+  text: string;
+  day: string;
+}
 
 // Every read is bounded, so one person with a long history never loads it all into the API's memory.
 /** The sessions GET /arandu/memory lists, newest first. */
@@ -35,6 +42,7 @@ const USER_KEYS = new Set([
   'arandu_memories_user_id_fkey',
   'arandu_sessions_user_id_fkey',
   'arandu_facts_user_id_fkey',
+  'arandu_recall_user_id_fkey',
 ]);
 
 export type FactSource = AranduFact['source'];
@@ -116,8 +124,11 @@ export class MemoryRepository {
   }
 
   async read(userId: string): Promise<AranduMemory> {
-    const [memory] = await this.sql<{ profile: AranduProfile | null }[]>`
-      select profile from public.arandu_memories where user_id = ${userId}`;
+    const [memory] = await this.sql<
+      { profile: AranduProfile | null; enabled: boolean }[]
+    >`
+      select profile, enabled from public.arandu_memories where user_id = ${userId}`;
+    const enabled = memory?.enabled ?? true;
     const facts = await this.facts(userId);
     const sessions = await this.sql<
       { kind: SessionKind; professionSlug: string | null; startedAt: Date }[]
@@ -127,13 +138,62 @@ export class MemoryRepository {
       order by started_at desc limit ${SESSIONS_LISTED}`;
     return {
       profile: memory?.profile ?? null,
-      summary: facts.map((f) => f.text).join('\n'),
+      // Off, Arandu reads none of its facts; they stay listed so the person can still see and delete them.
+      summary: enabled ? facts.map((f) => f.text).join('\n') : '',
       facts,
+      enabled,
       sessions: sessions.map((s) => ({
         ...s,
         startedAt: s.startedAt.toISOString(),
       })),
     };
+  }
+
+  async enabled(userId: string): Promise<boolean> {
+    const [row] = await this.sql<{ enabled: boolean }[]>`
+      select enabled from public.arandu_memories where user_id = ${userId}`;
+    return row?.enabled ?? true;
+  }
+
+  /** Turning it back on, what was said while it was off is marked folded, so Arandu never learns it. */
+  async setEnabled(userId: string, enabled: boolean): Promise<void> {
+    await asPerson(
+      this.sql.begin(async (tx) => {
+        if (enabled) {
+          const off = await tx`
+            select 1 from public.arandu_memories where user_id = ${userId} and not enabled for update`;
+          if (off.length) {
+            await tx`update public.arandu_sessions set summarized_at = now()
+              where user_id = ${userId} and summarized_at is null`;
+            await tx`update public.chapter_questions set summarized_at = now()
+              where user_id = ${userId} and summarized_at is null`;
+          }
+        }
+        await tx`
+          insert into public.arandu_memories (user_id, enabled) values (${userId}, ${enabled})
+          on conflict (user_id) do update set enabled = excluded.enabled, updated_at = now()`;
+      }),
+    );
+  }
+
+  /** Keeps what the person said with its embedding, for recall. */
+  async keep(userId: string, text: string, embedding: number[]): Promise<void> {
+    await asPerson(this.sql`
+      insert into public.arandu_recall (user_id, text, embedding)
+      values (${userId}, ${text.slice(0, 4000)}, ${JSON.stringify(embedding)}::extensions.halfvec)`);
+  }
+
+  /** What the person said before closest in meaning to the embedding, closest first. */
+  recall(
+    userId: string,
+    embedding: number[],
+    limit: number,
+  ): Promise<Recalled[]> {
+    return this.sql<Recalled[]>`
+      select text, to_char(created_at at time zone ${TIME_ZONE}, 'YYYY-MM-DD') as day
+      from public.arandu_recall where user_id = ${userId}
+      order by embedding operator(extensions.<=>) ${JSON.stringify(embedding)}::extensions.halfvec
+      limit ${limit}`;
   }
 
   /** What Arandu remembers, oldest first. */
@@ -335,13 +395,15 @@ export class MemoryRepository {
     );
   }
 
-  /** Forgets the person: their profile, facts, sessions and messages. Their account stays. */
+  /** Forgets the person: their profile, facts, sessions, messages and what was kept for recall. Their account stays. */
   async forget(userId: string): Promise<void> {
     await this.sql.begin(async (tx) => {
       // Facts, then sessions, then questions: the order saveFacts locks them in, so the two never deadlock.
       await tx`delete from public.arandu_facts where user_id = ${userId}`;
       await tx`delete from public.arandu_sessions where user_id = ${userId}`;
-      await tx`delete from public.arandu_memories where user_id = ${userId}`;
+      await tx`delete from public.arandu_recall where user_id = ${userId}`;
+      // The row stays so the switch keeps its place: forgetting is not turning memory back on.
+      await tx`update public.arandu_memories set profile = null, summary = '', updated_at = now() where user_id = ${userId}`;
       // Card questions already in the facts would come back on the next fold: keep them, but never fold them again.
       await tx`update public.chapter_questions set summarized_at = coalesce(summarized_at, now()) where user_id = ${userId}`;
     });

@@ -13,6 +13,7 @@ import { AuthGuard } from './modules/auth/auth.guard.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { BooksModule } from './modules/books/books.module.js';
 import { CareerChatModule } from './modules/career-chat/career-chat.module.js';
+import { HomeModule } from './modules/home/home.module.js';
 import { CareersModule } from './modules/careers/careers.module.js';
 import { validateEnv } from './core/config/env.js';
 import { MemoryModule } from './modules/memory/memory.module.js';
@@ -45,6 +46,7 @@ import { RecommendationsModule } from './modules/recommendations/recommendations
     OnboardingModule,
     RecommendationsModule,
     CareerChatModule,
+    HomeModule,
     JourneyModule,
     PathsModule,
     ProgressModule,

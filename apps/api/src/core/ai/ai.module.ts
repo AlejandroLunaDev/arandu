@@ -48,6 +48,13 @@ const HAIKU = 'anthropic/claude-haiku-5.5';
               ...(id === HAIKU && { pricing: { input: 0.1, output: 0.5 } }),
             },
           },
+          // Recall (#170): multilingual, 1024 dimensions as arandu_recall stores them. Changing it means embedding everything again.
+          embeddingModels: {
+            default: {
+              model: openrouter.embeddingModel('baai/bge-m3'),
+              pricing: { input: 0.01 },
+            },
+          },
           defaults: {
             maxOutputTokens: 400,
             providerOptions: { openrouter: routing },

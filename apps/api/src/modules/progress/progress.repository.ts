@@ -2,6 +2,7 @@ import type {
   BookClosing,
   BookReflectionRequest,
   DailyGift,
+  Experience,
   Wallet,
 } from '@arandu/contracts';
 import { Inject, Injectable } from '@nestjs/common';
@@ -98,6 +99,32 @@ export const madeChapters = (sql: Tx) => sql`
       select 1 from public.chapter_contents s
       where s.discipline_id = d.id and s.topic = g.t and s.topic_text = d.topics[g.t + 1])
   ), cardinality(coalesce(d.topics, '{}'))), ${DEMO_CHAPTERS})`;
+
+/**
+ * Inside a finish's transaction: records the experience once every made chapter of the subject is finished, with the
+ * journey's career when the subject is the journey's or in that career's grid (the person moves the journey from
+ * subject to subject of one career). True only for the finish that ends it.
+ */
+export async function endExperience(
+  tx: Tx,
+  userId: string,
+  disciplineId: number,
+): Promise<boolean> {
+  const rows = await tx`
+    insert into public.experiences (user_id, discipline_id, profession_slug, course_id)
+    select ${userId}, d.id, j.profession_slug, j.course_id
+    from public.disciplines d
+    left join public.journeys j on j.user_id = ${userId} and (j.discipline_id = d.id or exists (
+      select 1 from public.career_grids g join public.professions p on p.id = g.profession_id
+      join public.curriculum_subjects cs on cs.source_id = g.source_id
+      join public.grid_disciplines gd on gd.curriculum_subject_id = cs.id
+      where p.slug = j.profession_slug and gd.discipline_id = d.id))
+    where d.id = ${disciplineId} and ${madeChapters(tx)} > 0
+      and (select count(*) from public.chapter_results r
+        where r.user_id = ${userId} and r.discipline_id = d.id and r.topic < ${madeChapters(tx)}) >= ${madeChapters(tx)}
+    on conflict do nothing returning 1`;
+  return rows.length > 0;
+}
 
 /** A subject the person studied, as Arandu's chats see it. */
 export interface Studied {
@@ -330,6 +357,49 @@ export class ProgressRepository {
       feeling: row ? { chips: row.chips, text: row.text } : null,
       closing: row?.closing ?? null,
     };
+  }
+
+  /** The subjects the person finished, newest first, with their career and closing suggestion. */
+  async experiences(userId: string): Promise<Experience[]> {
+    const rows = await this.sql<
+      {
+        id: number;
+        name: string;
+        slug: string | null;
+        profession: string | null;
+        completed_at: Date;
+        suggestion: BookClosing['suggestion'] | null;
+      }[]
+    >`
+      select d.id::int, d.name, p.slug, p.name as profession, e.completed_at, b.closing ->> 'suggestion' as suggestion
+      from public.experiences e
+      join public.disciplines d on d.id = e.discipline_id
+      left join public.professions p on p.slug = e.profession_slug
+      left join public.book_reflections b on b.user_id = e.user_id and b.discipline_id = e.discipline_id
+      where e.user_id = ${userId} order by e.completed_at desc`;
+    return rows.map((r) => ({
+      discipline: { id: r.id, name: r.name },
+      profession:
+        r.slug && r.profession ? { slug: r.slug, name: r.profession } : null,
+      completedAt: r.completed_at.toISOString(),
+      suggestion: r.suggestion,
+    }));
+  }
+
+  /** The institutions with a real curriculum of the career of the person's experience in this subject, up to 5. */
+  async institutionsOf(
+    userId: string,
+    disciplineId: number,
+  ): Promise<{ career: string; institutions: string[] } | null> {
+    const [row] = await this.sql<{ career: string; institutions: string[] }[]>`
+      select p.name as career, array(
+        select distinct coalesce(i.short_name, i.name) from public.courses c
+        join public.institutions i on i.id = c.institution_id
+        where c.profession_id = p.id and exists (select 1 from public.curriculum_subjects cs where cs.course_id = c.id)
+        order by 1 limit 5) as institutions
+      from public.experiences e join public.professions p on p.slug = e.profession_slug
+      where e.user_id = ${userId} and e.discipline_id = ${disciplineId}`;
+    return row ?? null;
   }
 
   /** Keeps Arandu's first closing of a book: one written at the same time by a second read is dropped. */

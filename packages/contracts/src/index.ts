@@ -228,8 +228,8 @@ export interface Recommendations {
 /** GET /arandu/memory/conversations (S2): what the person and Arandu said, as text, newest first. */
 export interface Conversations {
   conversations: {
-    /** The onboarding, a talk about a career, one among the recommended careers (O10), or a question on a chapter's card (T1). */
-    kind: "onboarding" | "career" | "choosing" | "card";
+    /** The onboarding, a talk about a career, one among the recommended careers (O10), the home talk, or a question on a chapter's card (T1). */
+    kind: "onboarding" | "career" | "choosing" | "home" | "card";
     startedAt: string;
     professionSlug: string | null;
     /** The chapter a card question was about; null for the other kinds. */
@@ -247,12 +247,33 @@ export interface AranduMemory {
   summary: string;
   /** What Arandu remembers, oldest first; each one can be deleted (DELETE /arandu/memory/facts/:id). */
   facts: AranduFact[];
+  /** Off: Arandu stops learning from the person and recalling what they said (PATCH /arandu/memory). On by default. */
+  enabled: boolean;
   /** Newest first, the last 50. */
   sessions: {
-    kind: "onboarding" | "career" | "choosing";
+    kind: "onboarding" | "career" | "choosing" | "home";
     professionSlug: string | null;
     startedAt: string;
   }[];
+}
+
+/** PATCH /arandu/memory: turns Arandu's memory on or off; returns the AranduMemory. */
+export interface MemorySwitch {
+  enabled: boolean;
+}
+
+/**
+ * POST /arandu/home: Arandu on the home. Without a message it opens a new session and greets the person with what they
+ * did since they last came; with one it answers it, in the session sent (a new one without sessionId).
+ */
+export interface HomeChatRequest {
+  sessionId?: string;
+  message?: string;
+}
+
+export interface HomeChatReply {
+  sessionId: string;
+  reply: string;
 }
 
 /** One onboarding question as the person answered it (O02-O08): the options they tapped and their own words. */
@@ -458,6 +479,8 @@ export interface LessonResult {
   caixaId: number | null;
   achievements: AchievementCode[];
   chapterDone: boolean;
+  /** This lesson finished the last chapter of the subject: the experience is over (GET /me/experiences). */
+  experienceDone: boolean;
 }
 
 /** POST /chapters/:disciplineId/:topic/result: how many mistakes the person made before getting every item right. */
@@ -507,6 +530,32 @@ export interface ChapterResult {
   patinha: boolean;
   /** Achievements this finish earned. */
   achievements: AchievementCode[];
+  /** This finish was the last chapter of the subject: the experience is over (GET /me/experiences). */
+  experienceDone: boolean;
+}
+
+/**
+ * GET /me/experiences: the subjects the person finished, newest first, each with the career they were trying. The
+ * profile's books are these subjects and its careers their professions; achievements are in GET /me, the collection in
+ * GET /me/caixas.
+ */
+export interface Experience {
+  discipline: { id: number; name: string };
+  /** The journey's career when the subject is in it; null otherwise, or once the career left the catalog. */
+  profession: { slug: string; name: string } | null;
+  completedAt: string;
+  /** Arandu's closing suggestion for the book; null before the person said how it felt. */
+  suggestion: BookClosing["suggestion"] | null;
+}
+
+/**
+ * GET /me/summary: the profile ("Quem sou eu"). Each experience is a finished book; the finished careers are their
+ * distinct professions.
+ */
+export interface Summary {
+  experiences: Experience[];
+  achievements: Achievement[];
+  caixas: Caixa[];
 }
 
 /** Peixinhos, the currency and page markers (all amounts are demo values). */
@@ -743,7 +792,10 @@ export interface BookReflection {
 export interface BookClosing {
   /** Brazilian Portuguese, 2 to 4 sentences, ending with one question. */
   text: string;
-  /** The way Arandu suggests, never a verdict: the app shows all three and the person picks. */
+  /**
+   * The way Arandu suggests, never a verdict: the app shows all three and the person picks. "seguir": keep living the
+   * career, at one of the institutions that offer it.
+   */
   suggestion: "seguir" | "outra_carreira" | "rever_capitulo";
   /** The chapter (its topic index) to go back to, with "rever_capitulo"; otherwise null. */
   chapter: number | null;

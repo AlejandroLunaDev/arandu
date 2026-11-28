@@ -169,7 +169,13 @@ export class ProgressService {
   ): Promise<BookClosing | null> {
     const mistakes = (topic: number) =>
       chapters.find((c) => c.topic === topic)?.mistakes ?? 0;
+    const where = await this.progress.institutionsOf(
+      userId,
+      book.discipline.id,
+    );
     const prompt = `Subject: ${book.discipline.name}
+Career they are trying: ${where?.career ?? '-'}
+Institutions in São Paulo that teach it: ${where?.institutions.join(', ') || '-'}
 Chapters (number. topic: mistakes):
 ${book.chapters.map((c) => `${c.index + 1}. ${c.text}: ${mistakes(c.index)}`).join('\n')}
 Questions they asked you about the cards: ${questions}

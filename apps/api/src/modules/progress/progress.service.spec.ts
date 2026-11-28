@@ -56,6 +56,10 @@ describe('ProgressService', () => {
         closing: null,
       }),
       saveClosing: vi.fn().mockResolvedValue(undefined),
+      institutionsOf: vi.fn().mockResolvedValue({
+        career: 'Arquitetura e Urbanismo',
+        institutions: ['USP', 'Mackenzie'],
+      }),
     };
     ai = { generateObject: vi.fn() };
     service = new ProgressService(
@@ -390,7 +394,8 @@ describe('ProgressService', () => {
         expect(repo.saveClosing).toHaveBeenCalledWith('u', 7, closing);
         const call = ai.generateObject.mock.calls[0]![0] as { prompt: string };
         expect(call.prompt).toBe(
-          'Subject: Cálculo\nChapters (number. topic: mistakes):\n1. a: 0\n2. b: 1\n3. c: 3\n' +
+          'Subject: Cálculo\nCareer they are trying: Arquitetura e Urbanismo\n' +
+            'Institutions in São Paulo that teach it: USP, Mackenzie\nChapters (number. topic: mistakes):\n1. a: 0\n2. b: 1\n3. c: 3\n' +
             'Questions they asked you about the cards: 2\nHow it felt: difícil\nIn their words: gostei das contas',
         );
       });

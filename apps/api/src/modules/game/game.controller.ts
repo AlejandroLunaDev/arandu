@@ -5,6 +5,7 @@ import type {
   Shop,
   ShopItemId,
   ShopPurchase,
+  Summary,
   Wardrobe,
   WardrobeUpdate,
 } from '@arandu/contracts';
@@ -17,10 +18,13 @@ import {
   Post,
   Put,
 } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import { z } from 'zod';
 import { UserId } from '../auth/user-id.decorator.js';
 import { LEAGUES, LEVELS, SHOP_ITEMS } from './game.logic.js';
 import { GameRepository } from './game.repository.js';
+import { ProgressRepository } from '../progress/progress.repository.js';
+import { ProgressService } from '../progress/progress.service.js';
 import { id, param } from '../../core/http/params.js';
 import {
   caixaNotFound,
@@ -53,9 +57,26 @@ const wardrobeUpdate = z
 
 @Controller('me')
 export class GameController {
-  constructor(private readonly game: GameRepository) {}
+  constructor(
+    private readonly game: GameRepository,
+    private readonly progress: ProgressService,
+    private readonly progressRepository: ProgressRepository,
+  ) {}
+
+  /** The profile: finished experiences (books and careers), achievements and the caixas collection. */
+  @SkipThrottle({ burst: true, daily: true })
+  @Get('summary')
+  async summary(@UserId() userId: string): Promise<Summary> {
+    const [experiences, achievements, caixas] = await Promise.all([
+      this.progressRepository.experiences(userId),
+      this.progress.achievements(userId),
+      this.game.caixas(userId),
+    ]);
+    return { experiences, achievements, caixas };
+  }
 
   /** L1: this round's league of LEAGUE_SIZE; reading it settles a finished round. */
+  @SkipThrottle({ burst: true, daily: true })
   @Get('league')
   league(@UserId() userId: string): Promise<League> {
     return this.game.league(userId);
@@ -69,6 +90,7 @@ export class GameController {
   }
 
   /** L3. */
+  @SkipThrottle({ burst: true, daily: true })
   @Get('season')
   season(@UserId() userId: string): Promise<Season> {
     return this.game.season(userId);
@@ -84,6 +106,7 @@ export class GameController {
   }
 
   /** L4: earned by studying, or bought in the shop with the currency (never with money). */
+  @SkipThrottle({ burst: true, daily: true })
   @Get('caixas')
   caixas(@UserId() userId: string): Promise<Caixa[]> {
     return this.game.caixas(userId);
@@ -99,6 +122,7 @@ export class GameController {
   }
 
   /** The shop (#153): items for the currency, a page marker for peixinhos, and the week's promotion. */
+  @SkipThrottle({ burst: true, daily: true })
   @Get('shop')
   shop(@UserId() userId: string): Promise<Shop> {
     return this.game.shop(userId);
@@ -115,6 +139,7 @@ export class GameController {
   }
 
   /** L6. */
+  @SkipThrottle({ burst: true, daily: true })
   @Get('wardrobe')
   wardrobe(@UserId() userId: string): Promise<Wardrobe> {
     return this.game.wardrobe(userId);

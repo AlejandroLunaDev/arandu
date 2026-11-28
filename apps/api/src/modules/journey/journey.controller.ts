@@ -1,5 +1,6 @@
 import type { Journey, JourneyUpdate } from '@arandu/contracts';
 import { Body, Controller, Get, Patch } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import { z } from 'zod';
 import { UserId } from '../auth/user-id.decorator.js';
 import { answersInput } from '../memory/profile.schema.js';
@@ -29,6 +30,7 @@ const journeyUpdate = z
 export class JourneyController {
   constructor(private readonly journey: JourneyRepository) {}
 
+  @SkipThrottle({ burst: true, daily: true })
   @Get()
   read(@UserId() userId: string): Promise<Journey> {
     return this.journey.read(userId);

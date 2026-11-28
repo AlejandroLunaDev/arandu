@@ -52,6 +52,11 @@ export class MemoryService {
     if (!(await this.memory.deleteFact(userId, id))) throw factNotFound();
   }
 
+  async setEnabled(userId: string, enabled: boolean): Promise<AranduMemory> {
+    await this.memory.setEnabled(userId, enabled);
+    return this.memory.read(userId);
+  }
+
   forget(userId: string): Promise<void> {
     this.logger.log(`Forgetting user ${userId}`);
     return this.memory.forget(userId);
@@ -70,8 +75,12 @@ export class MemoryService {
     kind: SessionKind,
     professionSlug: string | null = null,
   ): Promise<string> {
-    const { sessionIds, questionIds, transcript } =
-      await this.memory.unsummarized(userId);
+    // Off, Arandu learns nothing new: the sessions stay unfolded, as they were said.
+    const { sessionIds, questionIds, transcript } = (await this.memory.enabled(
+      userId,
+    ))
+      ? await this.memory.unsummarized(userId)
+      : { sessionIds: [], questionIds: [], transcript: '' };
     if (sessionIds.length || questionIds.length) {
       const current = await this.memory.facts(userId);
       const { object } = await this.ai.generateObject({
