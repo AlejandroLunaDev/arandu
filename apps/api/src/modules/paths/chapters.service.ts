@@ -120,14 +120,41 @@ const pagesPrompt = (pages: Source[]) =>
     )
     .join('\n\n---\n\n');
 
-/** The cards of both lists, each quote once: `b`'s cards that `a` already has are left out. */
+/** A text's words of 5 letters or more, without accents: what two cards that say the same thing share. */
+const wordsOf = (text: string) =>
+  new Set(
+    text
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .match(/\p{L}{5,}/gu) ?? [],
+  );
+
+/**
+ * Two card texts that say almost the same (#167): half or more of their long words shared. Two sentences in a row of
+ * one page, each card borrowing the other's, read as the same card in two lessons.
+ */
+function nearlySame(a: string, b: string): boolean {
+  const x = wordsOf(a);
+  const y = wordsOf(b);
+  if (x.size < 3 || y.size < 3) return false;
+  const shared = [...x].filter((w) => y.has(w)).length;
+  return shared / (x.size + y.size - shared) >= 0.5;
+}
+
+/** The cards of both lists, each once: `b`'s cards that repeat a quote or say almost what an earlier card says are left out. */
 const together = (a: ChapterCard[], b: ChapterCard[]) =>
-  [...a, ...b].filter(
-    (c, i, all) =>
-      all.findIndex(
+  b.reduce(
+    (all, c) =>
+      all.some(
         (o) =>
-          o.source.url === c.source.url && o.source.quote === c.source.quote,
-      ) === i,
+          (o.source.url === c.source.url &&
+            o.source.quote === c.source.quote) ||
+          nearlySame(o.text, c.text),
+      )
+        ? all
+        : [...all, c],
+    a,
   );
 
 /** The cards whose quote is on the page they name, each citing that page. */
@@ -536,7 +563,7 @@ export class ChaptersService {
           label: 'arandu-lesson-cards',
           schema: cardsDraft,
           instructions: lessonCardsInstructions(),
-          prompt: `${head}\nLesson ${n} of ${LESSONS}: ${lesson.title}\nOther lessons: ${others.map((o) => o.title).join('; ')}\nCards it has: ${kept.map((c) => c.title).join('; ') || 'none'}\n\nPages:\n${pagesPrompt(from)}`,
+          prompt: `${head}\nLesson ${n} of ${LESSONS}: ${lesson.title}\nOther lessons: ${others.map((o) => o.title).join('; ')}\nCards it has: ${kept.map((c) => c.title).join('; ') || 'none'}\nOther lessons' cards: ${JSON.stringify(taken.map((c) => c.text))}\n\nPages:\n${pagesPrompt(from)}`,
           maxOutputTokens: 2500,
         }),
       );
