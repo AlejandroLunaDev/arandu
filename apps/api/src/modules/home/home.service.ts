@@ -101,13 +101,15 @@ export class HomeService {
     greeting: string | null,
     message: string | null,
   ) {
-    const [firstName, { today }, recent, studied, memory] = await Promise.all([
-      this.home.firstName(userId),
-      this.progress.calendar(),
-      this.home.recent(userId),
-      this.progress.studied(userId),
-      this.memory.read(userId),
-    ]);
+    const [firstName, { today }, recent, studied, memory, toldLiking] =
+      await Promise.all([
+        this.home.firstName(userId),
+        this.progress.calendar(),
+        this.home.recent(userId),
+        this.progress.studied(userId),
+        this.memory.read(userId),
+        this.home.toldLiking(userId),
+      ]);
     const recalled: Recalled[] = message
       ? await this.recall.recall(userId, message)
       : [];
@@ -118,6 +120,7 @@ export class HomeService {
       studied,
       memory,
       recalled,
+      toldLiking,
       opening: message === null,
       greeting,
     };

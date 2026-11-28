@@ -63,6 +63,14 @@ export class HomeRepository {
       ) f order by completed_at desc limit ${RECENT_FINISHES}`;
   }
 
+  /** Whether a home talk of the last 7 days already told how the career feels to them. */
+  async toldLiking(userId: string): Promise<boolean> {
+    const [row] = await this.sql`
+      select 1 from public.arandu_feedback
+      where user_id = ${userId} and liking is not null and updated_at > now() - interval '7 days' limit 1`;
+    return row !== undefined;
+  }
+
   /** Fills what this turn learned about the experience; what an earlier turn learned is never erased. */
   async saveFeedback(
     sessionId: string,

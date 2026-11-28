@@ -13,6 +13,8 @@ export interface HomeContext {
   studied: Studied[];
   memory: Pick<AranduMemory, 'profile' | 'summary'>;
   recalled: Recalled[];
+  /** Whether the person told how the career feels in a home talk of the last week: then the greeting does not ask. */
+  toldLiking: boolean;
   /** True while Arandu writes the greeting that opens the session. */
   opening: boolean;
   /** The greeting that opened this session, once written; null without one. */
@@ -35,8 +37,12 @@ The person is on the app's home, between lessons. ${
     c.opening
       ? `They just came in and you open the conversation: greet them${c.firstName ? ` by their first name, ${c.firstName},` : ''} and bring
 up one concrete thing from what they did lately, such as a chapter they finished or one idea they missed, never a list
-and never a grade. Then ask how they are feeling about the career. Nothing done lately: welcome them back and ask how
-they are doing with the career.`
+and never a grade. Then ask one question about that thing, and vary it from day to day: what they made of an idea,
+whether a part clicked or still feels loose, what they would like to see next.${
+          c.toldLiking
+            ? ' Do not ask how they feel about the career: they told you this week.'
+            : ' This time the question may also be how they feel about the career.'
+        } Nothing done lately: welcome them back and ask one light question about where they left off.`
       : `${c.greeting ? `You opened this conversation with: "${c.greeting}". ` : ''}Now you talk with them about how the
 career and the lessons feel: what they liked, what was hard, what they missed. Listen more than you explain.`
   }

@@ -31,7 +31,7 @@ describe('POST /arandu/home', () => {
   let next: FakeAnswer;
   let memory: ReturnType<typeof fakeMemoryRepository>;
   let home: Record<
-    'firstName' | 'recent' | 'saveFeedback',
+    'firstName' | 'recent' | 'saveFeedback' | 'toldLiking',
     ReturnType<typeof vi.fn>
   >;
   let recall: ReturnType<typeof vi.fn>;
@@ -53,6 +53,7 @@ describe('POST /arandu/home', () => {
         },
       ]),
       saveFeedback: vi.fn().mockResolvedValue(undefined),
+      toldLiking: vi.fn().mockResolvedValue(false),
     };
     recall = vi.fn().mockResolvedValue([]);
     app = await createHttpApp([HomeModule], model, [
@@ -89,6 +90,19 @@ describe('POST /arandu/home', () => {
     expect(memory.addMessages).toHaveBeenCalledWith(SESSION_ID, [
       { role: 'assistant', content: 'Oi, Ana! Como foi Derivadas?' },
     ]);
+  });
+
+  it('does not ask again how the career feels when the person told it this week', async () => {
+    await post({}).expect(200);
+    expect(model.lastCall?.instructions).toContain(
+      'may also be how they feel about the career',
+    );
+
+    home.toldLiking.mockResolvedValue(true);
+    await post({}).expect(200);
+    expect(model.lastCall?.instructions).toContain(
+      'Do not ask how they feel about the career',
+    );
   });
 
   it('answers in the session, with the greeting in the instructions, and keeps the feedback', async () => {
