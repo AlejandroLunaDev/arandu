@@ -166,7 +166,6 @@
   gap: 4px;
   min-width: 64px;
   min-height: 32px;
-  margin-top: 4px;
   padding: 0 10px;
   border: 1px solid var(--violet-500);
   border-radius: 99px;
@@ -176,6 +175,30 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
+}
+
+/* An item's price, and under it why it was refused or what is missing to afford it. */
+.buy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+.why,
+.short {
+  font-size: 11px;
+  line-height: 14px;
+  text-align: center;
+}
+
+.why {
+  color: var(--error);
+}
+
+.short {
+  color: var(--text-muted);
 }
 
 .price:disabled {

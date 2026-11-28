@@ -3,6 +3,7 @@
 import type { Home, League } from "@arandu/contracts";
 import Image from "next/image";
 import Link from "next/link";
+import { useEffect } from "react";
 import { Patinha, patinhaWord } from "@/ui/patinha";
 import { useWalkOff } from "@/app-shell/walk-off";
 import { BookPages } from "@/landing/book/book-pages";
@@ -26,9 +27,14 @@ const Arrow = ({ to }: { to: "left" | "right" }) => (
   </svg>
 );
 
-export function HomeView({ home, league }: { home: Home; league: League }) {
+/** `existing`: Google just loaded the account the person already had, instead of keeping the guest (auth/callback). */
+export function HomeView({ home, league, existing }: { home: Home; league: League; existing: boolean }) {
   const { wallet, week, current } = home;
   const today = dayFormat.format(new Date());
+  // Said once: a reload or a way back must not say it again.
+  useEffect(() => {
+    if (existing) history.replaceState(null, "", "/app");
+  }, [existing]);
   // He walks off towards the way tapped: right to the path, left to the study's catalog, each loading meanwhile, so it
   // shows no loading.
   useWalkOff("/app/caminho", "Tô indo pro caminho!", warmTower);
@@ -58,6 +64,11 @@ export function HomeView({ home, league }: { home: Home; league: League }) {
           <span className="sr-only"> peixinhos</span>
         </p>
       </header>
+      {existing && (
+        <p role="status" className={styles.existing}>
+          Você já tinha uma conta, voltamos pra ela.
+        </p>
+      )}
       <DailyGift amount={wallet.dailyGift} />
       <RoomStage>
         {/* A book off the shelves opens over the room: its profession's pages (the landing's). */}

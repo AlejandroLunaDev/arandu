@@ -62,7 +62,14 @@ export function ShopView({ shop, wallet: initial }: { shop: Shop; wallet: Wallet
   const router = useRouter();
   const { busy, failed, attempt } = useAttempt();
   const [wallet, setWallet] = useState(initial);
-  const [refused, setRefused] = useState<BuyRefusal | null>(null);
+  // A refresh (a caixa opened, the day's gift) brings the server's wallet: it wins over the one a purchase set.
+  const [given, setGiven] = useState(initial);
+  if (given !== initial) {
+    setGiven(initial);
+    setWallet(initial);
+  }
+  /** The item last tapped, and why the API refused it, if it did: said on that item. */
+  const [tapped, setTapped] = useState<{ item: ShopItemId; refused: BuyRefusal | null } | null>(null);
   /** The caixa just bought: its tier, its id, then what it held, and whether its opening has shown it. */
   const [caixa, setCaixa] = useState<{ tier: CaixaTier; id: number; contents: CaixaContents | null; shown: boolean } | null>(null);
   const opening = useAttempt();
@@ -79,26 +86,43 @@ export function ShopView({ shop, wallet: initial }: { shop: Shop; wallet: Wallet
   const has = (item: ShopItem) => (item.pays === "currency" ? wallet.currency : wallet.peixinhos) >= item.price;
   const purchase = (item: ShopItem) =>
     attempt(async () => {
-      setRefused(null);
+      setTapped({ item: item.id, refused: null });
       const bought = await buy(item.id);
-      if ("refused" in bought) return setRefused(bought.refused);
+      if ("refused" in bought) return setTapped({ item: item.id, refused: bought.refused });
       setWallet(bought.wallet);
       if (bought.caixaId !== null && isCaixaTier(item.id)) setCaixa({ tier: item.id, id: bought.caixaId, contents: null, shown: false });
       router.refresh();
     });
 
+  /** Under an item's price: why its purchase was refused or failed, else what is missing to afford it. */
+  const why = (item: ShopItem, sold: boolean) => {
+    if (tapped?.item === item.id && (tapped.refused || failed))
+      return (
+        <small className={s.why} role="alert">
+          {tapped.refused ? REFUSED[tapped.refused] : "Não consegui comprar agora. Tenta de novo?"}
+        </small>
+      );
+    const short = item.price - (item.pays === "currency" ? wallet.currency : wallet.peixinhos);
+    if (sold || short <= 0) return null;
+    const word = item.pays === "currency" ? patinhaWord(short) : short === 1 ? "peixinho" : "peixinhos";
+    return <small className={s.short}>{`${short === 1 ? "Falta" : "Faltam"} ${short} ${word}`}</small>;
+  };
+
   const price = (item: ShopItem, sold = false) => (
-    <button type="button" className={s.price} disabled={busy || sold || !has(item)} onClick={() => purchase(item)}>
-      {sold ? (
-        "Comprado"
-      ) : (
-        <>
-          {item.pays === "currency" ? <Patinha className={s.coin} /> : <Fish size={20} />}
-          {item.price}
-          <span className="sr-only"> {item.pays === "currency" ? patinhaWord(item.price) : "peixinhos"}</span>
-        </>
-      )}
-    </button>
+    <div className={s.buy}>
+      <button type="button" className={s.price} disabled={busy || sold || !has(item)} onClick={() => purchase(item)}>
+        {sold ? (
+          "Comprado"
+        ) : (
+          <>
+            {item.pays === "currency" ? <Patinha className={s.coin} /> : <Fish size={20} />}
+            {item.price}
+            <span className="sr-only"> {item.pays === "currency" ? patinhaWord(item.price) : "peixinhos"}</span>
+          </>
+        )}
+      </button>
+      {why(item, sold)}
+    </div>
   );
 
   const card = (item: ShopItem) => (
@@ -136,12 +160,6 @@ export function ShopView({ shop, wallet: initial }: { shop: Shop; wallet: Wallet
           {wallet.marcadores}
         </p>
       </header>
-
-      {(refused || failed) && (
-        <p className={s.error} role="alert">
-          {refused ? REFUSED[refused] : "Não consegui comprar agora. Tenta de novo?"}
-        </p>
-      )}
 
       <section className={s.offer} aria-labelledby="offer">
         <div className={s.art}>
