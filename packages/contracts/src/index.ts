@@ -541,7 +541,7 @@ export interface ChapterResult {
  */
 export interface Experience {
   discipline: { id: number; name: string };
-  /** Null when the journey was on another subject, or the career left the catalog. */
+  /** The journey's career when the subject is in it; null otherwise, or once the career left the catalog. */
   profession: { slug: string; name: string } | null;
   completedAt: string;
   /** Arandu's closing suggestion for the book; null before the person said how it felt. */

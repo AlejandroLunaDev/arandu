@@ -102,7 +102,8 @@ export const madeChapters = (sql: Tx) => sql`
 
 /**
  * Inside a finish's transaction: records the experience once every made chapter of the subject is finished, with the
- * journey's career when the journey is on this subject. True only for the finish that ends it.
+ * journey's career when the subject is the journey's or in that career's grid (the person moves the journey from
+ * subject to subject of one career). True only for the finish that ends it.
  */
 export async function endExperience(
   tx: Tx,
@@ -113,7 +114,11 @@ export async function endExperience(
     insert into public.experiences (user_id, discipline_id, profession_slug, course_id)
     select ${userId}, d.id, j.profession_slug, j.course_id
     from public.disciplines d
-    left join public.journeys j on j.user_id = ${userId} and j.discipline_id = d.id
+    left join public.journeys j on j.user_id = ${userId} and (j.discipline_id = d.id or exists (
+      select 1 from public.career_grids g join public.professions p on p.id = g.profession_id
+      join public.curriculum_subjects cs on cs.source_id = g.source_id
+      join public.grid_disciplines gd on gd.curriculum_subject_id = cs.id
+      where p.slug = j.profession_slug and gd.discipline_id = d.id))
     where d.id = ${disciplineId} and ${madeChapters(tx)} > 0
       and (select count(*) from public.chapter_results r
         where r.user_id = ${userId} and r.discipline_id = d.id and r.topic < ${madeChapters(tx)}) >= ${madeChapters(tx)}

@@ -40,16 +40,17 @@ export class HomeRepository {
 
   /** The lessons and one-pass chapters finished in the last RECENT_DAYS, newest first. */
   recent(userId: string): Promise<RecentFinish[]> {
-    // A missed exercise is named by the piece it was built from: its concept, statement, prompt or situation.
+    // A missed exercise is named by the piece it was built from: its concept, statement, prompt, situation or sentence.
     return this.sql<RecentFinish[]>`
       select * from (
         select to_char(r.completed_at at time zone ${TIME_ZONE}, 'YYYY-MM-DD') as day, r.completed_at,
           d.name as subject, coalesce(d.topics[r.topic + 1], d.name) as chapter, r.lesson::int as lesson,
-          array(select coalesce(p ->> 'term', p ->> 'right', p ->> 'prompt', p ->> 'situation')
-            from jsonb_array_elements(r.missed) m
+          array(select named from jsonb_array_elements(r.missed) m
             join public.chapter_contents c on c.discipline_id = r.discipline_id and c.topic = (m ->> 'topic')::int
             cross join lateral (select c.content -> 'pieces' -> ((m ->> 'index')::int) as p) x
-            where p is not null) as missed,
+            cross join lateral (select coalesce(p ->> 'term', p ->> 'right', p ->> 'prompt', p ->> 'situation',
+              p ->> 'statement', (select string_agg(w, ' ') from jsonb_array_elements_text(p -> 'words') w)) as named) n
+            where named is not null) as missed,
           jsonb_array_length(r.missed) as mistakes
         from public.lesson_results r join public.disciplines d on d.id = r.discipline_id
         where r.user_id = ${userId} and r.completed_at > now() - make_interval(days => ${RECENT_DAYS})

@@ -5,7 +5,8 @@
 create extension if not exists vector with schema extensions;
 
 -- One row per person and subject, written when its last made chapter is finished. The career and course are the
--- journey's at that moment, null when the journey was on another subject; a catalog reload clears them, never the row.
+-- journey's at that moment when the subject is the journey's or in that career's grid, null otherwise; a catalog reload
+-- clears them, never the row.
 create table public.experiences (
   user_id uuid not null references public.users (id) on delete cascade,
   discipline_id bigint not null references public.disciplines (id) on delete cascade,
@@ -44,6 +45,26 @@ create table public.arandu_feedback (
   quote text check (char_length(quote) between 1 and 300),
   updated_at timestamptz not null default now()
 );
+
+-- The subjects already finished before this table: every made chapter (as the API's madeChapters, up to 2) done.
+insert into public.experiences (user_id, discipline_id, profession_slug, course_id, completed_at)
+select r.user_id, r.discipline_id, max(j.profession_slug), max(j.course_id), max(r.completed_at)
+from public.chapter_results r
+join public.disciplines d on d.id = r.discipline_id
+cross join lateral (select least(coalesce((
+    select min(g.t)::int from generate_series(0, cardinality(coalesce(d.topics, '{}')) - 1) g(t)
+    where not exists (
+      select 1 from public.chapter_contents s
+      where s.discipline_id = d.id and s.topic = g.t and s.topic_text = d.topics[g.t + 1])
+  ), cardinality(coalesce(d.topics, '{}'))), 2) as made) m
+left join public.journeys j on j.user_id = r.user_id and (j.discipline_id = d.id or exists (
+  select 1 from public.career_grids g join public.professions p on p.id = g.profession_id
+  join public.curriculum_subjects cs on cs.source_id = g.source_id
+  join public.grid_disciplines gd on gd.curriculum_subject_id = cs.id
+  where p.slug = j.profession_slug and gd.discipline_id = d.id))
+where r.topic < m.made
+group by r.user_id, r.discipline_id, m.made
+having m.made > 0 and count(distinct r.topic) >= m.made;
 
 create index experiences_discipline on public.experiences (discipline_id);
 create index arandu_feedback_user on public.arandu_feedback (user_id);

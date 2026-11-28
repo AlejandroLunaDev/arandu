@@ -258,5 +258,6 @@ describe('PathsRepository.finishChapter', () => {
       experienceDone: true,
     });
     expect(into('experiences')?.sql).toContain('j.discipline_id = d.id');
+    expect(into('experiences')?.sql).toContain('gd.discipline_id = d.id');
   });
 });
