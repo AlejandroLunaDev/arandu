@@ -5,7 +5,7 @@ import type {
   TokenPair,
 } from '@arandu/contracts';
 import { Body, Controller, Get, HttpCode, Post, Req } from '@nestjs/common';
-import { Throttle } from '@nestjs/throttler';
+import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { z } from 'zod';
 import type { AuthedRequest } from './auth.guard.js';
 import { AuthService } from './auth.service.js';
@@ -88,6 +88,7 @@ export class AuthController {
     return this.sessions.revokeAll(userId);
   }
 
+  @SkipThrottle({ burst: true, daily: true })
   @Get('me')
   me(@UserId() userId: string): Promise<Me> {
     return this.auth.me(userId);

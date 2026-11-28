@@ -12,6 +12,7 @@ import {
   Param,
   Patch,
 } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import { z } from 'zod';
 import { UserId } from '../auth/user-id.decorator.js';
 import { MemoryService } from './memory.service.js';
@@ -23,6 +24,7 @@ export class MemoryController {
   constructor(private readonly memory: MemoryService) {}
 
   /** Everything Arandu remembers about the person, so they can see it (§5 transparency). */
+  @SkipThrottle({ burst: true, daily: true })
   @Get()
   read(@UserId() userId: string): Promise<AranduMemory> {
     return this.memory.read(userId);
@@ -39,6 +41,7 @@ export class MemoryController {
   }
 
   /** S2: the conversations with Arandu as text, newest first. */
+  @SkipThrottle({ burst: true, daily: true })
   @Get('conversations')
   conversations(@UserId() userId: string): Promise<Conversations> {
     return this.memory.conversations(userId);

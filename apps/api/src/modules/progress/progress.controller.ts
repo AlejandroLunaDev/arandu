@@ -7,6 +7,7 @@ import type {
   Home,
 } from '@arandu/contracts';
 import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import { z } from 'zod';
 import { UserId } from '../auth/user-id.decorator.js';
 import { RecallService } from '../memory/recall.service.js';
@@ -34,6 +35,7 @@ export class ProgressController {
   ) {}
 
   /** S1 and K1: wallet, sabedoria, the week's patinhas, the current book and the achievements. */
+  @SkipThrottle({ burst: true, daily: true })
   @Get('me')
   home(@UserId() userId: string): Promise<Home> {
     return this.progress.home(userId);
@@ -47,11 +49,13 @@ export class ProgressController {
   }
 
   /** The subjects the person finished, each with its career: the profile's books and careers. */
+  @SkipThrottle({ burst: true, daily: true })
   @Get('me/experiences')
   experiences(@UserId() userId: string): Promise<Experience[]> {
     return this.repository.experiences(userId);
   }
 
+  @SkipThrottle({ burst: true, daily: true })
   @Get('me/books/:disciplineId')
   book(
     @UserId() userId: string,
