@@ -155,10 +155,25 @@ export class MemoryRepository {
     return row?.enabled ?? true;
   }
 
+  /** Turning it back on, what was said while it was off is marked folded, so Arandu never learns it. */
   async setEnabled(userId: string, enabled: boolean): Promise<void> {
-    await asPerson(this.sql`
-      insert into public.arandu_memories (user_id, enabled) values (${userId}, ${enabled})
-      on conflict (user_id) do update set enabled = excluded.enabled, updated_at = now()`);
+    await asPerson(
+      this.sql.begin(async (tx) => {
+        if (enabled) {
+          const off = await tx`
+            select 1 from public.arandu_memories where user_id = ${userId} and not enabled for update`;
+          if (off.length) {
+            await tx`update public.arandu_sessions set summarized_at = now()
+              where user_id = ${userId} and summarized_at is null`;
+            await tx`update public.chapter_questions set summarized_at = now()
+              where user_id = ${userId} and summarized_at is null`;
+          }
+        }
+        await tx`
+          insert into public.arandu_memories (user_id, enabled) values (${userId}, ${enabled})
+          on conflict (user_id) do update set enabled = excluded.enabled, updated_at = now()`;
+      }),
+    );
   }
 
   /** Keeps what the person said with its embedding, for recall. */

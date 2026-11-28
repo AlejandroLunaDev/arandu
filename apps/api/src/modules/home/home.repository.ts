@@ -38,8 +38,13 @@ export class HomeRepository {
     return row?.first ?? null;
   }
 
-  /** The lessons and one-pass chapters finished in the last RECENT_DAYS, newest first. */
+  /** The lessons and one-pass chapters finished since the visit before this one (at most RECENT_DAYS back), newest first. */
   recent(userId: string): Promise<RecentFinish[]> {
+    // The newest home session is the one this visit opened; the one before it is the last visit.
+    const since = this
+      .sql`greatest(now() - make_interval(days => ${RECENT_DAYS}), coalesce((
+      select started_at from public.arandu_sessions where user_id = ${userId} and kind = 'home'
+      order by started_at desc offset 1 limit 1), '-infinity'))`;
     // A missed exercise is named by the piece it was built from: its concept, statement, prompt, situation or sentence.
     return this.sql<RecentFinish[]>`
       select * from (
@@ -53,12 +58,12 @@ export class HomeRepository {
             where named is not null) as missed,
           jsonb_array_length(r.missed) as mistakes
         from public.lesson_results r join public.disciplines d on d.id = r.discipline_id
-        where r.user_id = ${userId} and r.completed_at > now() - make_interval(days => ${RECENT_DAYS})
+        where r.user_id = ${userId} and r.completed_at > ${since}
         union all
         select to_char(r.completed_at at time zone ${TIME_ZONE}, 'YYYY-MM-DD'), r.completed_at,
           d.name, coalesce(d.topics[r.topic + 1], d.name), null, '{}', r.mistakes
         from public.chapter_results r join public.disciplines d on d.id = r.discipline_id
-        where r.user_id = ${userId} and r.completed_at > now() - make_interval(days => ${RECENT_DAYS})
+        where r.user_id = ${userId} and r.completed_at > ${since}
           and not exists (select 1 from public.lesson_results l
             where l.user_id = r.user_id and l.discipline_id = r.discipline_id and l.topic = r.topic)
       ) f order by completed_at desc limit ${RECENT_FINISHES}`;

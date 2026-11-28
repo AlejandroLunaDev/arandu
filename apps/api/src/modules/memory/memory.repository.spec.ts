@@ -386,3 +386,49 @@ describe('MemoryRepository saveCovered', () => {
     expect(array).not.toHaveBeenCalled();
   });
 });
+
+describe('MemoryRepository setEnabled', () => {
+  /** A transaction whose queries answer `off` to the switch read, and that records every query. */
+  const recording = (off: boolean) => {
+    const queries: string[] = [];
+    const tx = vi.fn((strings: TemplateStringsArray) => {
+      const text = strings.join('?');
+      queries.push(text);
+      return Promise.resolve(text.includes('not enabled') && off ? [{}] : []);
+    });
+    const sql = { begin: (fn: (t: typeof tx) => unknown) => fn(tx) };
+    return { repo: new MemoryRepository(sql as unknown as Sql), queries };
+  };
+
+  it('turning memory back on marks what was said while off as folded, so Arandu never learns it', async () => {
+    const { repo, queries } = recording(true);
+
+    await repo.setEnabled('u', true);
+
+    expect(
+      queries.some((q) =>
+        q.includes('update public.arandu_sessions set summarized_at'),
+      ),
+    ).toBe(true);
+    expect(
+      queries.some((q) =>
+        q.includes('update public.chapter_questions set summarized_at'),
+      ),
+    ).toBe(true);
+  });
+
+  it('turning it on while it was already on, or off, folds nothing away', async () => {
+    for (const [off, enabled] of [
+      [false, true],
+      [true, false],
+    ] as const) {
+      const { repo, queries } = recording(off);
+
+      await repo.setEnabled('u', enabled);
+
+      expect(queries.some((q) => q.includes('summarized_at = now()'))).toBe(
+        false,
+      );
+    }
+  });
+});

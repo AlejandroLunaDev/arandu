@@ -97,6 +97,7 @@ describe('Which routes count', () => {
     ['GET /me/league', GameController, 'league'],
     ['GET /me/season', GameController, 'season'],
     ['GET /me/caixas', GameController, 'caixas'],
+    ['GET /me/summary', GameController, 'summary'],
     ['GET /me/shop', GameController, 'shop'],
     ['GET /me/wardrobe', GameController, 'wardrobe'],
     ['GET /me/journey', JourneyController, 'read'],

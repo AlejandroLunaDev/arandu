@@ -548,6 +548,16 @@ export interface Experience {
   suggestion: BookClosing["suggestion"] | null;
 }
 
+/**
+ * GET /me/summary: the profile ("Quem sou eu"). Each experience is a finished book; the finished careers are their
+ * distinct professions.
+ */
+export interface Summary {
+  experiences: Experience[];
+  achievements: Achievement[];
+  caixas: Caixa[];
+}
+
 /** Peixinhos, the currency and page markers (all amounts are demo values). */
 export interface Wallet {
   /** The energy: entering a lesson costs `lessonPrice`. Caixas and the season add more. */

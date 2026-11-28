@@ -5,6 +5,7 @@ import type {
   Shop,
   ShopItemId,
   ShopPurchase,
+  Summary,
   Wardrobe,
   WardrobeUpdate,
 } from '@arandu/contracts';
@@ -22,6 +23,8 @@ import { z } from 'zod';
 import { UserId } from '../auth/user-id.decorator.js';
 import { LEAGUES, LEVELS, SHOP_ITEMS } from './game.logic.js';
 import { GameRepository } from './game.repository.js';
+import { ProgressRepository } from '../progress/progress.repository.js';
+import { ProgressService } from '../progress/progress.service.js';
 import { id, param } from '../../core/http/params.js';
 import {
   caixaNotFound,
@@ -54,7 +57,23 @@ const wardrobeUpdate = z
 
 @Controller('me')
 export class GameController {
-  constructor(private readonly game: GameRepository) {}
+  constructor(
+    private readonly game: GameRepository,
+    private readonly progress: ProgressService,
+    private readonly progressRepository: ProgressRepository,
+  ) {}
+
+  /** The profile: finished experiences (books and careers), achievements and the caixas collection. */
+  @SkipThrottle({ burst: true, daily: true })
+  @Get('summary')
+  async summary(@UserId() userId: string): Promise<Summary> {
+    const [experiences, achievements, caixas] = await Promise.all([
+      this.progressRepository.experiences(userId),
+      this.progress.achievements(userId),
+      this.game.caixas(userId),
+    ]);
+    return { experiences, achievements, caixas };
+  }
 
   /** L1: this round's league of LEAGUE_SIZE; reading it settles a finished round. */
   @SkipThrottle({ burst: true, daily: true })
