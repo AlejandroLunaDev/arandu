@@ -39,6 +39,11 @@ SHOTS = {  # file name: objects in the shot, direction from the shot toward the 
     "paw": (["Paw"], FRONT),
     "fish": (["Fish"], FRONT),
     "mouse": (["Mouse"], FRONT),
+    "caixa-comum": (["CaixaComum", "CaixaComumLid"], FRONT),
+    "caixa-media": (["CaixaMedia", "CaixaMediaLid"], FRONT),
+    "caixa-premium": (["CaixaPremium", "CaixaPremiumLid"], FRONT),
+    "heart": (["Heart"], FRONT),
+    "marcador": (["Marcador"], FRONT),
 }
 BOOK_COLORS = {  # the landing's book colors
     "BookThick": "#6B3FA0", "Book": "#B97F22", "BookShort": "#9B72CF",

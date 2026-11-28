@@ -33,6 +33,7 @@ import random
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+from mathutils.geometry import intersect_point_line
 
 COLL = "Props"
 
@@ -139,6 +140,22 @@ MATERIALS = {  # name: (color, roughness, metallic)
     "MouseTail": (srgb("#9B72CF"), 0.6, 0.0),  # violet-400: a string
     "MouseNose": (srgb("#E0A845"), 0.4, 0.0),  # amber-400
     "MouseEye": (srgb("#09090D"), 0.15, 0.0),  # ink-950
+    # the shop's caixas: cardboard boxes whose top flaps are cut as cat ears, richer at each tier
+    "Cardboard": (srgb("#C0905B"), 0.85, 0.0),  # kraft
+    "CardboardEdge": (srgb("#8C6239"), 0.9, 0.0),  # its cut edges and the inside of its ears
+    "Tape": (srgb("#EDE3CC"), 0.45, 0.0),  # paper tape, a little glossy
+    "StampInk": (srgb("#2E1B46"), 0.8, 0.0),  # violet-900 rubber stamp
+    "Ribbon": (srgb("#9B72CF"), 0.3, 0.0),  # violet-400 satin
+    "RibbonFold": (srgb("#6B3FA0"), 0.3, 0.0),  # violet-600, the bow's knot and tails
+    "Lacquer": (srgb("#432765"), 0.3, 0.0),  # violet-800 painted board
+    "Gold": (srgb("#E0A845"), 0.22, 0.95),  # amber-400 gold leaf
+    "Gem": (srgb("#F2B53C"), 0.08, 0.1),  # the cat's eye amber, polished
+    "Sparkle": (srgb("#FBF8F1"), 0.3, 0.0),  # cream-50
+    # a vida: a puffy heart
+    "Heart": (srgb("#EF5D6C"), 0.25, 0.0),  # the palette's coral red
+    "HeartShade": (srgb("#C83E52"), 0.3, 0.0),
+    "HeartGlint": (srgb("#FBF8F1"), 0.15, 0.0),
+    "CaixaInside": (srgb("#2A2018"), 0.9, 0.0),  # the dark inside of an open caixa, lit by the web as it opens
 }
 
 
@@ -660,6 +677,40 @@ def plant_pot(coll):
     return p.build("PlantPot", coll, sway=True)
 
 
+def plant_floor(coll):
+    """A fiddle-leaf fig in a tall ceramic pot, for the floor: three stems rise from the soil, bare below, and carry
+    big leaves that open out as they climb, about 1.2 m in all."""
+    rng = random.Random(11)
+    up = Vector((0, 0, 1))
+    p = Part()
+    top = 0.36
+    pot = [(0.0, 0.0), (0.13, 0.0), (0.14, 0.01), (0.17, top - 0.03), (0.18, top - 0.02), (0.182, top),
+           (0.172, top + 0.006), (0.164, top), (0.16, top - 0.015), (0.0, top - 0.015)]
+    add_lathe(p, pot, ["PotCeramic"] * 8 + ["PotSoil"], seg=40)
+
+    def sway(v):
+        return 0.25 * min(1.0, max(0.0, (v.z - 0.5) / 0.5))
+
+    # (lean, in degrees from the front, -90; how high the stem reaches; leaves on it)
+    for phi, reach, count in [(-70, 0.8, 11), (-150, 0.68, 9), (0, 0.6, 8), (-110, 0.5, 7)]:
+        a = math.radians(phi)
+        u = Vector((math.cos(a), math.sin(a), 0))
+        root = 0.03 * u + (top - 0.015) * up
+        ctrl = [root, root + 0.04 * u + 0.2 * up, root + 0.1 * u + 0.45 * reach * up, root + 0.18 * u + reach * up]
+        pts = spline(ctrl, 24)
+        p.add(*tube(pts, [0.011 - 0.006 * i / 23 for i in range(24)], sides=8), "Stem", sway=sway)
+        for n in range(count):
+            t = 0.35 + 0.65 * n / max(1, count - 1)
+            at = pts[min(23, int(t * 23))]
+            turn = math.radians(137.5 * n + phi)
+            out = Vector((math.cos(turn), math.sin(turn), 0))
+            size = 0.27 * (1 - 0.35 * (t - 0.35) / 0.65) + rng.uniform(-0.02, 0.02)
+            axis = out + (0.1 + 0.45 * t) * up + Vector([rng.uniform(-0.12, 0.12) for _ in range(3)])
+            normal = up - 0.4 * out
+            leaf(p, at, axis, normal, size, 0.62 * size, rng.choice(["Leaf", "LeafDark"]), sway)
+    return p.build("PlantFloor", coll, sway=True)
+
+
 def yarn_ball(coll):
     """An amber ball of yarn wound with darker strands, its loose end trailing on the floor."""
     rng = random.Random(7)
@@ -745,6 +796,181 @@ def mouse(coll):
             (-0.057, -0.01, 0.081), (-0.042, -0.01, 0.073), (-0.045, -0.01, 0.061)]
     p.add(*tube(spline(tail, 40), 0.004, sides=8), "MouseTail")
     return p.build("Mouse", coll)
+
+
+# ---------------------------------------------------------------- the shop's caixas and the vida
+
+CAIXAS = {"CaixaComum": 0.15, "CaixaMedia": 0.18, "CaixaPremium": 0.21}  # name: width; each tier is bigger
+
+
+def paw_print(p, x, z, size, y, mat, lift=0.002):
+    """A paw print pressed on a front face at Y = y: a palm and four toes, flat toward -Y."""
+    blob(p, (x, y - lift, z), (size * 0.5, lift * 1.5, size * 0.38), mat)
+    for dx, dz in ((-0.48, 0.42), (-0.17, 0.62), (0.17, 0.62), (0.48, 0.42)):
+        blob(p, (x + dx * size, y - lift, z + dz * size), (size * 0.17, lift * 1.5, size * 0.2), mat)
+
+
+def cat_ears(p, w, d, top, mat, inner):
+    """The box's two back flaps, cut as a cat's ears and folded up, leaning out a little."""
+    h, t = w * 0.36, w * 0.03
+    outline = [(-w * 0.17, 0), (w * 0.17, 0), (w * 0.03, h * 0.94), (0, h), (-w * 0.03, h * 0.94)]
+    hole = [(x * 0.55, z * 0.62 + h * 0.08) for x, z in outline]
+    for side in (-1, 1):
+        m = (Matrix.Translation((side * w * 0.29, d * 0.34, top - h * 0.12)) @ Matrix.Rotation(math.radians(side * -14), 4, "Y")
+             @ Matrix.Rotation(math.radians(-10), 4, "X"))
+        p.add(*upright(outline, t, t * 0.45, m), mat)
+        p.add(*upright(hole, t * 0.4, t * 0.15, m @ Matrix.Translation((0, -t * 0.85, 0))), inner)
+
+
+def ribbon_bow(p, top, size, mat, knot):
+    """A bow on the lid: two puffed loops, a knot and two tails."""
+    for side in (-1, 1):
+        loop = [(side * size * (0.08 + 0.42 * (1 - math.cos(a)) / 2), size * 0.1 * math.sin(a) * 0.4,
+                 top + size * 0.05 + size * 0.32 * math.sin(a) * (1 - 0.35 * math.cos(a)))
+                for a in (math.pi * i / 16 for i in range(17))]
+        p.add(*tube(loop, [size * (0.05 + 0.05 * math.sin(math.pi * i / 16)) for i in range(17)], sides=10), mat)
+        tail = [(side * size * 0.05, -size * 0.02, top + size * 0.04), (side * size * 0.2, -size * 0.18, top + size * 0.012),
+                (side * size * 0.3, -size * 0.32, top + size * 0.006)]
+        p.add(*tube(tail, [size * 0.05, size * 0.045, size * 0.04], sides=8), knot)
+    blob(p, (0, 0, top + size * 0.06), (size * 0.09, size * 0.08, size * 0.08), knot)
+
+
+def caixa(coll, name):
+    """A caixa from the shop, standing with its front to -Y and its origin at the centre of its base. The comum is plain
+    kraft closed with paper tape and a stamped paw; the média is wrapped in violet ribbon with a bow; the premium is
+    lacquered violet with gold edges, a gold bow, a gold paw medallion with an amber gem, and sparkles round it.
+    Its lid, with the ears, the bow and whatever closes it, is a child named <name>Lid whose origin is the hinge along
+    the top of its back: turn it about X to open it. Under it, "CaixaInside" darkens the open top, and the web lights
+    it from within when the caixa opens."""
+    w = CAIXAS[name]
+    d, h = w * 0.9, w * 0.78
+    p, q = Part(), Part()  # the box and its lid
+    premium, media = name == "CaixaPremium", name == "CaixaMedia"
+    board = "Lacquer" if premium else "Cardboard"
+    rim = h * 0.8  # the body's top, under the lid
+    add_box(p, (w, d, rim), (0, 0, rim / 2), board, radius=w * 0.035)
+    add_box(p, (w * 0.9, d * 0.9, 0.002), (0, 0, rim + 0.001), "CaixaInside", radius=0.0008)
+    lid = h * 0.26
+    add_box(q, (w * 1.05, d * 1.05, lid), (0, 0, h - lid / 2), board, radius=w * 0.04)
+    top = h
+    if premium:
+        # Gold along the lid's rim and the base, studs of amber at the front corners.
+        add_box(q, (w * 1.06, d * 1.06, 0.008), (0, 0, h - lid + 0.004), "Gold", radius=0.003)
+        add_box(p, (w * 1.01, d * 1.01, 0.008), (0, 0, 0.006), "Gold", radius=0.003)
+        for x in (-1, 1):
+            add_box(p, (0.008, 0.008, rim - 0.012), (x * w * 0.5, -d * 0.5, rim / 2), "Gold", radius=0.003)
+            blob(q, (x * w * 0.43, -d * 0.53, h - lid / 2), (0.009, 0.005, 0.009), "Gem")
+        # The medallion: a gold disc with a raised paw and an amber gem at its heart.
+        disc = Matrix.Translation((0, -d / 2 - 0.001, h * 0.38)) @ Matrix.Rotation(math.radians(90), 4, "X")
+        add_lathe(p, [(0.0, 0.0), (w * 0.2, 0.0), (w * 0.21, 0.006), (w * 0.19, 0.01), (0.0, 0.01)], "Gold", m=disc, seg=40)
+        paw_print(p, 0, h * 0.35, w * 0.19, -d / 2 - 0.011, "Lacquer", lift=0.002)
+        blob(p, (0, -d / 2 - 0.016, h * 0.345), (w * 0.05, 0.006, w * 0.04), "Gem")
+        ribbon = "Gold"
+    elif media:
+        ribbon = "Ribbon"
+        paw_print(p, w * 0.3, h * 0.25, w * 0.12, -d / 2, "StampInk")
+    else:
+        ribbon = "Tape"
+        paw_print(p, w * 0.22, h * 0.3, w * 0.16, -d / 2, "StampInk")
+    band = w * (0.16 if not premium else 0.14)
+    if media or premium:
+        # Ribbons both ways over the lid and, on the média, down every side of the lid and the box.
+        add_box(q, (band, d * 1.07, 0.006), (0, 0, top + 0.002), ribbon, radius=0.002)
+        add_box(q, (w * 1.07, band, 0.006), (0, 0, top + 0.002), ribbon, radius=0.002)
+        if media:
+            for k, part, z0, z1 in ((0.525, q, h - lid, h), (0.5, p, 0.002, rim)):
+                for y in (-1, 1):
+                    add_box(part, (band, 0.006, z1 - z0), (0, y * (d * k + 0.002), (z0 + z1) / 2), ribbon, radius=0.002)
+                for x in (-1, 1):
+                    add_box(part, (0.006, band, z1 - z0), (x * (w * k + 0.002), 0, (z0 + z1) / 2), ribbon, radius=0.002)
+        ribbon_bow(q, top + 0.004, w * (0.75 if premium else 0.6), ribbon, "RibbonFold" if media else "Gold")
+    else:
+        # Paper tape across the lid and down its front and back: it tears off with the lid.
+        add_box(q, (band, d * 1.07, 0.004), (0, 0, top + 0.001), "Tape", radius=0.0015)
+        for y in (-1, 1):
+            add_box(q, (band, 0.004, lid + 0.03), (0, y * (d * 0.525 + 0.001), h - lid / 2 - 0.012), "Tape", radius=0.0015)
+    cat_ears(q, w, d, top, "Lacquer" if premium else "Cardboard", "Gold" if premium else ("Ribbon" if media else "CardboardEdge"))
+    if premium:
+        # Sparkles round it: four-pointed stars of two crossed spindles.
+        for x, z, s in ((-0.66, 1.05, 0.026), (0.68, 0.8, 0.02), (0.52, 1.32, 0.014), (-0.74, 0.4, 0.013)):
+            c = (x * w, -d * 0.3, z * h)
+            blob(p, c, (s * 0.16, 0.002, s), "Sparkle")
+            blob(p, c, (s, 0.002, s * 0.16), "Sparkle")
+    body = p.build(name, coll)
+    cover = q.build(name + "Lid", coll)
+    hinge = Vector((0, d * 0.525, h - lid))
+    cover.data.transform(Matrix.Translation(-hinge))
+    cover.parent, cover.location = body, hinge
+    return body
+
+
+def marcador(coll):
+    """A marcador de página: a violet satin ribbon with a forked tail and a gold clasp on top, a little bent. Its origin
+    is the centre of its base."""
+    p = Part()
+    w, length, t = 0.026, 0.11, 0.004
+    outline = [(-w / 2, 0.0), (0.0, 0.016), (w / 2, 0.0), (w / 2, length), (-w / 2, length)]
+    lean = Matrix.Rotation(math.radians(-6), 4, "Y")
+    p.add(*upright(outline, t, t * 0.4, Matrix.Translation((0, t / 2, 0)) @ lean), "Ribbon")
+    add_box(p, (w * 1.15, t * 2.2, 0.012), (0, 0, length), "Gold", radius=0.002, m=lean)
+    return p.build("Marcador", coll)
+
+
+def heart(coll):
+    """A vida: a puffy, glossy coral heart, its point down. The classic outline, its notch narrow, made a slab, remeshed
+    fine, then inflated like a cushion: each side bulges by its distance to the outline. Its origin is the centre of its
+    base."""
+    n, k = 96, 0.1 / 34
+    outline = []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        x = 16 * math.sin(a) ** 3
+        y = 13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a) - math.cos(4 * a)
+        outline.append(Vector((x * k, (y + 17) * k, 0)))
+    depth, reach = 0.026, 0.03  # how far each side bulges, and how far in from the outline it reaches that
+    bm = bmesh.new()
+    back = [bm.verts.new((p.x, -0.022, p.y)) for p in reversed(outline)]
+    front = [bm.verts.new((p.x, 0.022, p.y)) for p in reversed(outline)]
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((back[i], back[j], front[j], front[i]))
+    bm.faces.new(front)
+    bm.faces.new(list(reversed(back)))
+    slab = bpy.data.meshes.new("HeartSlab")
+    bm.to_mesh(slab)
+    bm.free()
+    tmp = bpy.data.objects.new("HeartSlab", slab)
+    coll.objects.link(tmp)
+    remesh = tmp.modifiers.new("Remesh", "REMESH")
+    remesh.mode, remesh.voxel_size = "VOXEL", 0.002
+    me = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(tmp)
+    bpy.data.meshes.remove(slab)
+
+    def inward(v):
+        q = Vector((v.co.x, v.co.z, 0))
+        best = 1.0
+        for i in range(n):
+            a, b = outline[i], outline[(i + 1) % n]
+            t = min(max(intersect_point_line(q, a, b)[1], 0.0), 1.0)
+            best = min(best, (q - (a + (b - a) * t)).length)
+        return best
+
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    for v in bm.verts:
+        u = min(inward(v) / reach, 1.0)
+        v.co.y = math.copysign(depth * math.sqrt(1 - (1 - u) ** 2), v.co.y)
+    for _ in range(8):  # soften the crease the distance leaves down its middle
+        bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    low = min(v.co.z for v in bm.verts)
+    p = Part()
+    p.add([(v.co.x, v.co.y, v.co.z - low) for v in bm.verts], [tuple(v.index for v in f.verts) for f in bm.faces], "Heart")
+    bm.free()
+    bpy.data.meshes.remove(me)
+    heart = p.build("Heart", coll)
+    heart.modifiers.clear()  # weighted normals facet a curved mesh like this one
+    return heart
 
 
 # ---------------------------------------------------------------- the room's furniture
@@ -1315,6 +1541,7 @@ LAYOUT = {  # where each prop stands in the Blender scene; the export puts every
     "Fish": (-1.75, 0, 0),
     "Mouse": (-1.62, -0.45, 0),
     "PlantPot": (-0.45, 0, 0.6),
+    "PlantFloor": (5.2, 3.0, 0),
     "LampMushroom": (0.0, 0, 0),
     "LampClassic": (0.45, 0, 0),
     "LampDesk": (0.9, 0, 0),
@@ -1350,6 +1577,12 @@ LAYOUT = {  # where each prop stands in the Blender scene; the export puts every
     "Tv": (-1.5, 4.5, 1.6),
     "GithubPlaque": (4.6, 1.5, 1.2),
     "MottoSign": (5.4, 1.5, 1.6),
+    # the shop's caixas and the vida, a row in front
+    "CaixaComum": (-1.2, -1.2, 0),
+    "CaixaMedia": (-0.85, -1.2, 0),
+    "CaixaPremium": (-0.45, -1.2, 0),
+    "Heart": (-0.05, -1.2, 0),
+    "Marcador": (0.2, -1.2, 0),
 }
 
 
@@ -1376,12 +1609,13 @@ def build():
     coll = reset_collection()
     props = [book(coll, name) for name in BOOKS] + [book_open(coll)]
     props += [shelf(coll, name) for name in SHELVES]
-    props += [f(coll) for f in (plant_pot, lamp_pendant, lamp_mushroom, lamp_classic, lamp_desk, yarn_ball, ball, paw, fish, mouse)]
+    props += [f(coll) for f in (plant_pot, plant_floor, lamp_pendant, lamp_mushroom, lamp_classic, lamp_desk, yarn_ball, ball, paw, fish, mouse)]
     props += [f(coll) for f in (desk, notebook, chair_gamer, sofa, paper_bin, trophy, grad_cap,
                                 pencil_cup, mug, neon_sign, neon_app, farol_santander, tv, side_table, rug, end_table)]
     props += [string_lights(coll, name) for name in STRING_LIGHTS]
     props += [paper_ball(coll, name) for name in PAPER_BALLS] + [pencil(coll, name) for name in PENCILS]
     props += [frame(coll, name) for name in FRAMES] + [github_plaque(coll), motto_sign(coll)]
+    props += [caixa(coll, name) for name in CAIXAS] + [heart(coll), marcador(coll)]
     for obj in props:
         obj.location = LAYOUT[obj.name]
     tris = sum(sum(len(f.vertices) - 2 for f in o.data.polygons) for o in coll.objects if o.type == "MESH")

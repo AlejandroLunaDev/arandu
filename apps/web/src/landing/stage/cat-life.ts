@@ -95,8 +95,8 @@ export type Life = {
   poke(): void;
   /** His toy was thrown, in room i: he goes to fetch it. */
   fetch(room: number, toy: THREE.Object3D): void;
-  /** He gets down to the floor and trots off the screen's right side; then done. Nothing stops him. */
-  exit(done: () => void): void;
+  /** He gets down to the floor and trots off the screen's `side` (right unless told); then done. Nothing stops him. */
+  exit(done: () => void, side?: "left" | "right"): void;
   /** Just entered: he trots in from off the screen's right side, the way he left, to his seat. */
   comeIn(): void;
   /** One frame: idle is how long the page has been quiet, in seconds. */
@@ -661,15 +661,16 @@ export function makeLife(rooms: Room[], world: (room: number) => RoomPhysics | n
     }
   }
 
-  function* trotOff(r: Room, done: () => void): Doing {
+  function* trotOff(r: Room, done: () => void, side: "left" | "right"): Doing {
     try {
       speed = SPEED * HURRY;
       const floor = new THREE.Vector3(pose.pos.x, r.ground ?? 0, r.front ?? pose.pos.z);
       if (Math.abs(pose.pos.y - floor.y) > 0.05) yield* goTo(r, floor);
-      const right = world(room)?.edges().right ?? pose.pos.x + 4;
-      yield* walkTo(right + PAST, pose.pos.z);
+      const edges = world(room)?.edges();
+      const out = side === "left" ? (edges?.left ?? pose.pos.x - 4) - PAST : (edges?.right ?? pose.pos.x + 4) + PAST;
+      yield* walkTo(out, pose.pos.z);
       // Something in his way he could not hop: he goes on past it, out of sight.
-      yield* plod(right + PAST, pose.pos.z);
+      yield* plod(out, pose.pos.z);
     } finally {
       speed = SPEED;
       done();
@@ -747,7 +748,7 @@ export function makeLife(rooms: Room[], world: (room: number) => RoomPhysics | n
       // The pointer that threw it does not call him off it.
       calm = false;
     },
-    exit(done) {
+    exit(done, side = "right") {
       if (exiting) return;
       if (room < 0 || still) {
         done();
@@ -755,7 +756,7 @@ export function makeLife(rooms: Room[], world: (room: number) => RoomPhysics | n
       }
       exiting = true;
       end();
-      job = trotOff(rooms[room]!, done);
+      job = trotOff(rooms[room]!, done, side);
       calm = false;
     },
     comeIn() {

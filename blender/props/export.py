@@ -1,4 +1,4 @@
-"""Build the room props and write public/models/props.glb.
+"""Build the room props and write public/models/props.glb, then the shop's caixas and their prizes to caixas.glb.
 
 Run it inside Blender, for example through the Blender MCP:
     import runpy; runpy.run_path("<repo>/blender/props/export.py", run_name="__main__")
@@ -15,10 +15,14 @@ import bpy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.normpath(os.path.join(HERE, "..", "..", "apps", "web", "public", "models", "props.glb"))
+# The shop's caixas, each with its lid, and what comes out of them: only the caixa opening loads these.
+CAIXAS_OUT = os.path.join(os.path.dirname(OUT), "caixas.glb")
+CAIXAS = {"CaixaComum", "CaixaMedia", "CaixaPremium", "Fish", "Paw", "Heart", "Marcador", "BookThick", "PlantPot"}
+ONLY_CAIXAS = {"CaixaComum", "CaixaMedia", "CaixaPremium", "Heart", "Marcador"}  # left out of props.glb
 
 
-def export(path=OUT):
-    props = runpy.run_path(os.path.join(HERE, "build.py"))["build"]()
+def export(path=OUT, keep=lambda name: name not in ONLY_CAIXAS):
+    props = [obj for obj in runpy.run_path(os.path.join(HERE, "build.py"))["build"]() if keep(obj.name)]
     layout = {obj: obj.location.copy() for obj in props}
     bpy.ops.object.select_all(action="DESELECT")
     for obj in props:
@@ -46,3 +50,4 @@ def export(path=OUT):
 
 if __name__ == "__main__":
     export()
+    export(CAIXAS_OUT, lambda name: name in CAIXAS)

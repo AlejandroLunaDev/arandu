@@ -7,13 +7,12 @@ import { useEffect, useState } from "react";
 import { LEAVE_EVENT, type Leave } from "./walk-off";
 import styles from "./bottom-nav.module.css";
 
-// The app's four places, each a thing from Arandu's own 3D kit (blender/props, rendered): a fish for the Loja (it takes
-// peixinhos), his sofa for the Quarto, a house of the cat tower for the Caminho, a graduation cap for Você. As on Clash
-// Royale: the current one's icon rises out of the bar, named.
+// The app's three places, each a thing from Arandu's own 3D kit (blender/props, rendered): a fish for the Loja (it takes
+// peixinhos), his sofa for the Quarto, a graduation cap for Você. As on Clash Royale: the current one's icon rises out of
+// the bar, named. The Caminho is reached from the Quarto's right arrow (room/home.tsx), with the cat tower's house.
 const PLACES = [
   { href: "/app/loja", label: "Loja", icon: "/img/nav/loja.webp" },
   { href: "/app", label: "Quarto", icon: "/img/nav/quarto.webp" },
-  { href: "/app/caminho", label: "Caminho", icon: "/img/nav/caminho.webp" },
   { href: "/app/voce", label: "Você", icon: "/img/nav/voce.webp" },
 ] as const;
 

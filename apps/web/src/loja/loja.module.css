@@ -1,0 +1,264 @@
+/* L2, the Loja: small cards on ink, prices on violet-rimmed buttons, the week's offer warmed in amber. */
+.loja {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 14px 16px 28px;
+}
+
+.wallet {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.wallet > p {
+  display: inline-flex;
+  margin: 0;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 9px 0 4px;
+  border: 1px solid var(--ink-800);
+  border-radius: 99px;
+  background: var(--ink-850);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.wallet img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.heart,
+.ribbon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.heart,
+.ribbon {
+  object-fit: contain;
+}
+
+.error {
+  margin: 0;
+  color: var(--error);
+  font-size: 14px;
+  text-align: center;
+}
+
+/* The week's promotion: one wide card, its art on the left and its price on the right. */
+.offer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--amber-700);
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--ink-850), var(--ink-900));
+}
+
+.offer .art {
+  width: 64px;
+  height: 64px;
+}
+
+.offerText {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.offerText h2 {
+  margin: 0;
+  font: 800 17px/20px var(--font-bricolage), var(--font-display);
+}
+
+.offerText p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.offerText .cap {
+  color: var(--amber-300);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.title {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 6px 8px;
+  border: 1px solid var(--ink-800);
+  border-radius: 14px;
+  background: var(--ink-850);
+  text-align: center;
+}
+
+.card h3 {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.card p {
+  flex: 1;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.art {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+}
+
+.art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.art .heart,
+.art .ribbon {
+  width: 40px;
+  height: 40px;
+}
+
+.price {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 64px;
+  min-height: 32px;
+  margin-top: 4px;
+  padding: 0 10px;
+  border: 1px solid var(--violet-500);
+  border-radius: 99px;
+  background: var(--violet-900);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.price:disabled {
+  border-color: var(--ink-700);
+  background: var(--ink-800);
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.price img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.coin {
+  width: 20px;
+  height: 20px;
+}
+
+.note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+/* The three caixas show at one height, standing on one line. */
+.art:has(> .caixa) {
+  place-items: end center;
+  width: 100%;
+  height: 72px;
+}
+
+.art > .caixa {
+  width: auto;
+  max-width: none;
+  height: 72px;
+}
+
+/* A bought caixa, alone over the shop until it is opened and its contents taken. */
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  background: color-mix(in srgb, var(--ink-950) 92%, transparent);
+  text-align: center;
+}
+
+.opening {
+  width: min(320px, 86vw);
+}
+
+.sheet h2 {
+  margin: 0;
+  font: 800 20px/24px var(--font-bricolage), var(--font-display);
+}
+
+.won {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 600;
+}
+
+.won li {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.won img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}

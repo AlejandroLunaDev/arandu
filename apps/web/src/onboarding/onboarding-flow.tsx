@@ -1,7 +1,6 @@
 "use client";
 
 import type { AranduProfile, OnboardingAnswer, OnboardingReply } from "@arandu/contracts";
-import Link from "next/link";
 import { useState } from "react";
 import { signInWithGoogle } from "@/auth/actions";
 import { useAttempt } from "@/ui/use-attempt";
@@ -48,21 +47,7 @@ function Flow({ onRestart }: { onRestart: () => void }) {
   if (!turn)
     return <HelloView busy={busy} failed={failed} onStart={() => attempt(async () => setTurn(await startOnboarding()))} onGoogle={() => attempt(signInWithGoogle)} />;
 
-  // At every step after the first, a way out of the onboarding and a way to start it over.
-  const leave = (
-    <nav className={styles.leave} aria-label="Sair ou recomeçar">
-      <button type="button" onClick={onRestart}>
-        Recomeçar
-      </button>
-      <Link href="/">Sair</Link>
-    </nav>
-  );
-  const screen = (view: React.ReactNode) => (
-    <div className={styles.flow}>
-      {view}
-      {leave}
-    </div>
-  );
+  const screen = (view: React.ReactNode) => <div className={styles.flow}>{view}</div>;
 
   if (chosen) return screen(<PathFlow course={chosen} onBack={() => setChosen(null)} />);
 
@@ -102,6 +87,8 @@ function Flow({ onRestart }: { onRestart: () => void }) {
         reply={fixed ? turn.reply : null}
         busy={busy}
         failed={failed}
+        // Starting the conversation over is offered here, where the person sees what Arandu understood of it.
+        onRestart={onRestart}
         // A correction is one more message in the onboarding's conversation: the reply carries the profile read again.
         onFix={(text) =>
           attempt(async () => {

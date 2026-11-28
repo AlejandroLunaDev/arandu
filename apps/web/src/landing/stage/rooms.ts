@@ -61,6 +61,10 @@ export type Room = {
   walk: Walk;
   /** The books next to that stretch, which he may take down to read. */
   reads: Read[];
+  /** Where Sophia sits in this room, on its floor (content, m); none where she is not. */
+  guardian?: THREE.Vector3;
+  /** The study's subject books, out of the physics: run-stage holds one up at a tap. */
+  subjects?: THREE.Object3D[];
   /** The cat's turn about Y while he sits here. */
   face: number;
   /** Pixels per metre. */
@@ -573,5 +577,71 @@ export function quartoRoom(anchor: HTMLElement, kit: Kit): Room {
   // The hanging lamp swings on its own joint (physics.ts), not with the props.
   room.props = room.props.filter((p) => p.object !== lamp);
   room.pendant = { object: lamp, shapes: kit.shapes("LampPendant"), top: QUARTO_PENDANT.y + QUARTO_PENDANT.cord, lift: 0, on: true };
+  return room;
+}
+
+/** The study, the Quarto's width (so Arandu is his size there): its floor, and high in the middle its shelf. */
+const ESTUDO = { width: 3.3, height: 6.5 };
+const ESTUDO_SHELF_Y = 1.85;
+/** How much of the room's width the shelf spans: it is drawn big, a display, out of the floor's scale. */
+const ESTUDO_SPAN = 0.78;
+/** Where Sophia sits, the subjects' keeper, and where he sits: both on the floor, either side of the rug's middle. */
+const ESTUDO_SOPHIA = { x: 1.05, z: 0.85 };
+const ESTUDO_SEAT = { x: 2.25, z: 0.9 };
+/** The subjects' books, in turn: the wider spines, so a title has room. */
+const SUBJECT_SHAPES: BookName[] = ["BookThick", "Book", "BookTall"];
+const SUBJECT_LOOKS = [LOOK.v6, LOOK.a6, LOOK.v4, LOOK.a8, LOOK.c3, LOOK.v8, LOOK.a4, LOOK.i7];
+/** What the page lays on the study's anchor (data-subjects): the subjects, and the one the person is on. */
+export type ShelfSubject = { id: number; name: string };
+
+/**
+ * The app's study (/app/catalogo), where Arandu goes from the Quarto to pick a book. Its floor is at his scale: the
+ * rug where he and Sophia sit (she is the keeper of the subjects) and a tall plant. Over it, out of that scale, one
+ * big shelf with the first semester's subjects, the smallest that holds them, drawn to span the room. It stands out
+ * of the physics; its books are Room.subjects (userData.subject: the discipline id), which run-stage holds up at a tap
+ * and picks at a second. The one the person is on carries his ball.
+ */
+export function estudoRoom(anchor: HTMLElement, kit: Kit): Room {
+  anchor.dataset.metres = String(ESTUDO.width);
+  const room = base(anchor, FACE.left);
+  const { content } = room;
+  const paint = (color: string) => new THREE.MeshStandardMaterial({ color: tokenColor(color), roughness: 0.95 });
+  put(content, new THREE.Mesh(new THREE.PlaneGeometry(ESTUDO.width, ESTUDO.height), paint(WALL_COLOR)), ESTUDO.width / 2, ESTUDO.height / 2, ON_WALL - 0.001);
+  const floor = put(content, new THREE.Mesh(new THREE.PlaneGeometry(ESTUDO.width, FLOOR_DEPTH), paint(FLOOR_COLOR)), ESTUDO.width / 2, 0, ON_WALL + FLOOR_DEPTH / 2);
+  floor.rotation.x = -Math.PI / 2;
+  room.ground = 0;
+  room.front = 1.2;
+  place(content, kit, "Rug", ESTUDO.width / 2, 0, 1.0);
+  place(content, kit, "PlantFloor", 0.4, 0, 0.45);
+
+  // His place is the floor: he sits on the rug and walks its width.
+  room.seat = seatAt(content, ESTUDO_SEAT.x, 0);
+  room.seat.position.z = ESTUDO_SEAT.z;
+  room.walk = { y: 0, from: ESTUDO_SOPHIA.x + 0.4, to: ESTUDO.width - 0.3 };
+  room.guardian = new THREE.Vector3(ESTUDO_SOPHIA.x, 0, ESTUDO_SOPHIA.z);
+
+  // The shelf and its books at their own size, in a group scaled up to span the room; collect() skips it.
+  const subjects = JSON.parse(anchor.dataset.subjects ?? "[]") as ShelfSubject[];
+  const current = Number(anchor.dataset.current);
+  const shapes = subjects.map((_, i) => SUBJECT_SHAPES[i % SUBJECT_SHAPES.length]!);
+  const span = shapes.reduce((sum, name) => sum + kit.size(name).x + GAP, 0);
+  const shelf: PropName = (["ShelfSmall", "ShelfMedium", "ShelfLarge"] as const).find((name) => kit.size(name).x >= span + 0.1) ?? "ShelfLarge";
+  const display = new THREE.Group();
+  display.scale.setScalar((ESTUDO.width * ESTUDO_SPAN) / kit.size(shelf).x);
+  put(content, display, ESTUDO.width / 2, ESTUDO_SHELF_Y);
+  put(display, kit.make(shelf), 0, 0);
+  const row = standBooks(
+    kit,
+    display,
+    -span / 2,
+    0,
+    subjects.map((s, i): Shelved => [shapes[i]!, SUBJECT_LOOKS[i % SUBJECT_LOOKS.length]!, s.name]),
+  );
+  row.books.forEach(({ object, size }, i) => {
+    object.userData.subject = subjects[i]!.id;
+    if (subjects[i]!.id === current) place(display, kit, "Ball", object.position.x, size.y);
+  });
+  room.subjects = row.books.map((b) => b.object);
+  collect(room, kit);
   return room;
 }

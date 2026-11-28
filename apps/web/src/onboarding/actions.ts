@@ -12,11 +12,12 @@ import type {
   OnboardingReply,
   Recommendations,
   ChapterContent,
+  ExplainReply,
 } from "@arandu/contracts";
 import { updateTag } from "next/cache";
 import { MINE, api } from "@/app-shell/api";
 import { ensureGuest } from "@/auth/sign-in";
-import { careerPaths, chapterContent } from "./catalog";
+import { careerPaths, chapterContent, lessonSample } from "./catalog";
 
 // The onboarding's calls (O01-O21), run on this server in the person's session. Each is a public endpoint: the API
 // validates every body, and what ends up in a URL is checked here first.
@@ -65,9 +66,11 @@ export async function getCareerPaths(slug: string): Promise<CareerPaths> {
   return careerPaths(slug);
 }
 
-export async function getChapter(disciplineId: number, topic: number): Promise<ChapterContent> {
-  if (!isIndex(disciplineId) || !isIndex(topic)) throw new Error("Not a chapter");
-  return chapterContent(disciplineId, topic);
+/** The onboarding's sample: the first chapter as its first lesson plays it, its cards and its exercises only. */
+export async function getSample(disciplineId: number): Promise<ChapterContent> {
+  if (!isIndex(disciplineId)) throw new Error("Not a chapter");
+  const [chapter, lesson] = await Promise.all([chapterContent(disciplineId, 0), lessonSample(disciplineId, 0, 1)]);
+  return { ...chapter, cards: lesson.cards, exercises: lesson.exercises };
 }
 
 /** T1: a question about a chapter's cards, asked while reading them (never during the exercises). */
@@ -76,6 +79,14 @@ export async function askAboutChapter(disciplineId: number, topic: number, quest
   const asked = typeof question === "string" ? question.trim().slice(0, 1000) : "";
   if (!asked) throw new Error("No question");
   return api<AskReply>(`/chapters/${disciplineId}/${topic}/ask`, { method: "POST", body: { question: asked } });
+}
+
+/** R12 "Explique para o Arandu": the API reads which of the exercise's ideas the person's own words got. */
+export async function explainToArandu(disciplineId: number, topic: number, answer: string): Promise<ExplainReply> {
+  if (!isIndex(disciplineId) || !isIndex(topic)) throw new Error("Not a chapter");
+  const said = typeof answer === "string" ? answer.trim().slice(0, 1500) : "";
+  if (!said) throw new Error("No answer");
+  return api<ExplainReply>(`/chapters/${disciplineId}/${topic}/explain`, { method: "POST", body: { answer: said } });
 }
 
 /** O20: whether the person still has to link Google (O21), or already came in with it. */

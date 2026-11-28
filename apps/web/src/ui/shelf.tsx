@@ -7,9 +7,19 @@ import styles from "./ui.module.css";
 /**
  * Subjects on a 3D shelf, as the landing's books (props.glb), the first one marked as where the person starts. The
  * titles are also a list for screen readers; the shelf render holds the place until the scene is up. With onPick each
- * book is a button, on the shelf and in the list.
+ * book is a button, on the shelf and in the list. `mark` moves the mark to another book, or off the shelf with -1.
  */
-export function Shelf({ titles, className, onPick }: { titles: string[]; className?: string; onPick?: (index: number) => void }) {
+export function Shelf({
+  titles,
+  className,
+  onPick,
+  mark = 0,
+}: {
+  titles: string[];
+  className?: string;
+  onPick?: (index: number) => void;
+  mark?: number;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const [live, setLive] = useState(false);
   const key = titles.join("\n");
@@ -27,7 +37,7 @@ export function Shelf({ titles, className, onPick }: { titles: string[]; classNa
     let stop: (() => void) | null = null;
     import("./shelf-scene")
       .then(({ runShelf }) =>
-        runShelf(el, key.split("\n"), () => !cancelled && setLive(true), pickable ? (i) => pick.current?.(i) : undefined),
+        runShelf(el, key.split("\n"), () => !cancelled && setLive(true), pickable ? (i) => pick.current?.(i) : undefined, mark),
       )
       .then((run) => {
         if (cancelled) run.stop();
@@ -38,7 +48,7 @@ export function Shelf({ titles, className, onPick }: { titles: string[]; classNa
       cancelled = true;
       stop?.();
     };
-  }, [key, pickable]);
+  }, [key, pickable, mark]);
 
   return (
     <div ref={box} className={`${styles.shelf} ${className ?? ""}`} data-live={live || undefined}>

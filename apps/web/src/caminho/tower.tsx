@@ -47,9 +47,12 @@ const REFUSED: Record<LessonRefusal, string> = {
  */
 export function Tower({
   book,
+  titles,
   wallet,
 }: {
   book: BookProgress;
+  /** Each chapter's lesson titles, by chapter; empty when unknown. */
+  titles: string[][];
   wallet: Wallet;
 }) {
   const router = useRouter();
@@ -169,6 +172,7 @@ export function Tower({
   const chapter = book.chapters[i];
   const state = chapters[i];
   const n = Number(lesson);
+  const lessonTitle = lesson ? titles[i]?.[n - 1] : undefined;
   const lessonState = lesson ? state?.lessons[n - 1] : undefined;
   const closed =
     state?.state === "locked"
@@ -270,7 +274,7 @@ export function Tower({
             className={c.pages}
             data-zoom={(zoom && !failed) || undefined}
             role="dialog"
-            aria-label={`Capítulo ${i + 1}, lição ${n}`}
+            aria-label={`Capítulo ${i + 1}, lição ${n}${lessonTitle ? `: ${lessonTitle}` : ""}`}
             tabIndex={-1}
             ref={pages}
             onKeyDown={(e) => e.key === "Escape" && setPicked(null)}
@@ -279,6 +283,7 @@ export function Tower({
               <p className={c.cap} data-amber>
                 Capítulo {i + 1} de {total} · lição {n} de 3
               </p>
+              {lessonTitle && <h2 className={c.pageTitle}>{lessonTitle}</h2>}
               <p className={c.pageText}>{chapter.text}</p>
             </section>
             <section className={c.page}>{entry}</section>

@@ -4,8 +4,11 @@ import type { Home, League } from "@arandu/contracts";
 import Image from "next/image";
 import Link from "next/link";
 import { Patinha, patinhaWord } from "@/ui/patinha";
+import { useWalkOff } from "@/app-shell/walk-off";
+import { BookPages } from "@/landing/book/book-pages";
 import { DailyGift } from "./daily-gift";
-import { RoomStage } from "./room-stage";
+import { LeagueSheet } from "./league-sheet";
+import { RoomStage, warmStudy, warmTower } from "./room-stage";
 import styles from "./room.module.css";
 
 const DAYS = ["S", "T", "Q", "Q", "S", "S", "D"];
@@ -13,11 +16,23 @@ const DAYS = ["S", "T", "Q", "Q", "S", "S", "D"];
 const dayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" });
 
 // S1, the room: this week's ratinhos and the wallet on one line, the day's gift, and under the room three ways on, as on
-// Clash Royale's home: the catalog, Continuar (the book the person is on, GET /me) and the league (GET /me/league).
+// Clash Royale's home: the catalog (an arrow left: Arandu walks off that way), the league in the middle (a sheet, GET
+// /me/league) and Continuar (an arrow right, the book the person is on, GET /me: he walks off right, to the path).
 // Between them, Arandu's living room in 3D (RoomStage): his sofa, and shelves of professions to open, as the landing's.
+/** A way's outline: an arrow to the side Arandu walks off by, drawn so its line follows the point. */
+const Arrow = ({ to }: { to: "left" | "right" }) => (
+  <svg className={styles.arrow} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+    <polygon points={to === "left" ? "20,1 99,1 99,99 20,99 1,50" : "1,1 80,1 99,50 80,99 1,99"} vectorEffect="non-scaling-stroke" />
+  </svg>
+);
+
 export function HomeView({ home, league }: { home: Home; league: League }) {
   const { wallet, week, current } = home;
   const today = dayFormat.format(new Date());
+  // He walks off towards the way tapped: right to the path, left to the study's catalog, each loading meanwhile, so it
+  // shows no loading.
+  useWalkOff("/app/caminho", "Tô indo pro caminho!", warmTower);
+  useWalkOff("/app/catalogo", "Vou pegar um livro!", warmStudy);
   return (
     <main className={styles.room}>
       <h1 className="sr-only">Quarto</h1>
@@ -44,28 +59,33 @@ export function HomeView({ home, league }: { home: Home; league: League }) {
         </p>
       </header>
       <DailyGift amount={wallet.dailyGift} />
-      <RoomStage />
+      <RoomStage>
+        {/* A book off the shelves opens over the room: its profession's pages (the landing's). */}
+        <BookPages />
+      </RoomStage>
       <nav className={styles.ways} aria-label="Para onde ir">
-        <Link className={styles.side} href="/app/catalogo">
+        <Link className={styles.side} href="/app/catalogo" data-walk="left">
+          <Arrow to="left" />
           <Image src="/img/props/books.webp" alt="" width={41} height={30} />
           Catálogo
         </Link>
-        {current ? (
-          <Link className={styles.go} href="/app/caminho">
-            <strong>{current.nextTopic === null ? "Ver o caminho" : "Continuar"}</strong>
-            <span>{current.nextTopic === null ? `${current.name} · completo` : `${current.name} · capítulo ${current.nextTopic + 1}`}</span>
-          </Link>
-        ) : (
-          <Link className={styles.go} href="/app/catalogo">
-            <strong>Escolher um livro</strong>
-            <span>Viva uma matéria de verdade</span>
-          </Link>
-        )}
-        <Link className={styles.side} href="/app/liga" data-new={league.promotion || undefined}>
-          {/* The leagues go from Calouro to Sábio: a laurel, the crown of the wise, not a trophy. */}
-          <Image src="/img/props/laurel.webp" alt="" width={30} height={30} />
-          {league.league.name}
-          {league.promotion && <span className="sr-only">, nova liga</span>}
+        <LeagueSheet league={league} />
+        {/* The path, or the catalog while there is no book yet: the cat tower's house, as the nav had it. */}
+        <Link
+          className={styles.side}
+          href={current ? "/app/caminho" : "/app/catalogo"}
+          data-to="right"
+          aria-label={
+            !current
+              ? "Escolher um livro"
+              : current.nextTopic === null
+                ? `Ver o caminho: ${current.name}, completo`
+                : `Continuar: ${current.name}, capítulo ${current.nextTopic + 1}`
+          }
+        >
+          <Arrow to="right" />
+          <Image src="/img/nav/caminho.webp" alt="" width={48} height={48} />
+          {current ? "Caminho" : "Escolher"}
         </Link>
       </nav>
     </main>

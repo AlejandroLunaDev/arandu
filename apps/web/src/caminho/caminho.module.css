@@ -389,7 +389,8 @@ a.stat::after {
 .page {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  /* safe: a page too full starts at its top instead of losing it. */
+  justify-content: safe center;
   gap: 10px;
   min-width: 0;
   padding: 8% 9%;
@@ -404,9 +405,29 @@ a.stat::after {
   color: var(--ink-700);
 }
 
+/* The lesson's own title (#157), over the chapter's topic, which stays whole. */
+.pageTitle {
+  margin: 0 0 6px;
+  font: 800 clamp(13px, calc(var(--open, 300) * 0.055px), 18px) / 1.2 var(--font-bricolage), var(--font-display);
+}
+
 .pageText {
+  display: -webkit-box;
   margin: 0;
+  overflow: hidden;
   font: 600 clamp(12px, calc(var(--open, 300) * 0.05px), 16px) / 1.35 var(--font-display);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+}
+
+/* Under a lesson's title the chapter's topic (often a long syllabus line in capitals) is only its context. */
+.pageTitle + .pageText {
+  color: var(--ink-700);
+  font-size: clamp(10px, calc(var(--open, 300) * 0.036px), 12px);
+  font-weight: 500;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -414,4 +435,123 @@ a.stat::after {
     animation: none;
     transition: none;
   }
+}
+
+/* The lesson's caixa, opening where it was won. */
+/* P7, a lesson's end: one screen tall, the caixa taking the room left between the prizes and Arandu. */
+.done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px 16px 0;
+  text-align: center;
+}
+
+.done h1 {
+  margin: 6px 0 0;
+  font: 700 22px/1.2 var(--font-bricolage), var(--font-display);
+}
+
+/* What the lesson gave, as small pills in a row. */
+.prizes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prizes li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px 3px 5px;
+  border: 1px solid var(--ink-700);
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--ink-900) 55%, transparent);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.prizes img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.prizes strong {
+  color: var(--text);
+  font: 800 14px/1 var(--font-bricolage), var(--font-display);
+}
+
+.doneCaixa {
+  display: grid;
+  flex: 1 1 auto;
+  place-items: center;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  cursor: pointer;
+}
+
+.doneCaixa:disabled {
+  cursor: default;
+}
+
+.doneCaixa:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.caixaOpening {
+  width: min(240px, 64vw, 34dvh);
+}
+
+.doneCat {
+  flex: none;
+  width: 110px;
+  margin-top: 4px;
+}
+
+/* The catalog: its title over Arandu's study (room-stage), the subject tapped and its start under it. */
+.estante {
+  height: 100%;
+}
+
+.estante h1 {
+  margin: 4px 0 0;
+  font: 800 20px/24px var(--font-bricolage), var(--font-display);
+  text-wrap: balance;
+}
+
+.estante header,
+.estantePick {
+  position: relative;
+  z-index: 6;
+}
+
+.estantePick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 92px;
+  justify-content: flex-end;
+  text-align: center;
+}
+
+.estanteName {
+  margin: 0;
+  font: 700 16px/20px var(--font-bricolage), var(--font-display);
+  text-wrap: balance;
+}
+
+.estanteError {
+  margin: 0;
+  color: var(--error);
+  font-size: 13px;
+  text-align: center;
 }
