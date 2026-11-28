@@ -138,15 +138,16 @@
   z-index: 6;
 }
 
-/* Under the room, as on Clash Royale's home: the catalog, the big way on, the league. */
+/* Under the room, as on Clash Royale's home: the catalog (an arrow left), the league, the big way on (an arrow right). */
 .ways {
   display: flex;
   justify-content: center;
-  gap: 10px;
+  align-items: center;
+  gap: 8px;
 }
 
 .side,
-.go {
+.league {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -157,15 +158,37 @@
   text-decoration: none;
 }
 
+/* The ways off the room are arrows to the side Arandu walks off by: the catalog points left, the path right. Their
+   outline is an SVG (home.tsx Arrow), so the violet line follows the point. */
 .side {
   position: relative;
+  isolation: isolate;
   flex: none;
   gap: 2px;
-  width: 64px;
-  border: 1.5px solid var(--violet-400);
-  background: var(--ink-850);
+  width: 84px;
+  padding-left: 14px;
   font-size: 10px;
   font-weight: 700;
+}
+
+.side[data-to="right"] {
+  padding: 0 14px 0 0;
+}
+
+.arrow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.arrow polygon {
+  fill: color-mix(in srgb, var(--ink-850) 80%, transparent);
+  stroke: var(--violet-400);
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
 }
 
 .side img {
@@ -174,19 +197,43 @@
   object-fit: contain;
 }
 
-.side img[src*="laurel"] {
+.side img[src*="caminho"] {
   width: 30px;
   height: 30px;
 }
 
+.league {
+  position: relative;
+  flex: none;
+  gap: 2px;
+  width: 64px;
+  border: 1.5px solid var(--violet-400);
+  background: var(--ink-850);
+  color: var(--text);
+  font: 700 10px / 1.2 var(--font-display);
+  cursor: pointer;
+}
+
+.league img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
 /* A promotion not seen yet: the league glows and its laurel sways, never a dot. */
-.side[data-new] {
+.league[data-new] {
   border-color: var(--amber-400);
   animation: glow 1.6s ease-in-out infinite;
 }
 
-.side[data-new] img {
+.league[data-new] img {
   animation: sway 1.6s ease-in-out infinite;
+}
+
+.side:focus-visible,
+.league:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 @keyframes glow {
@@ -204,35 +251,6 @@
   }
 }
 
-/* As wide as its words need, not the row: the sides frame it. */
-.go {
-  flex: 0 1 180px;
-  min-width: 0;
-  gap: 2px;
-  padding: 0 12px;
-  background: var(--amber-400);
-  color: var(--ink-950);
-}
-
-.go strong {
-  font: 700 19px/1.1 var(--font-bricolage), var(--font-display);
-}
-
-/* The book and its chapter: up to two lines, then cut. */
-.go span {
-  display: -webkit-box;
-  max-width: 100%;
-  overflow: hidden;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.2;
-  text-align: center;
-  opacity: 0.75;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-
 /* While a book lies open over the room, the room's own things step back from it. */
 :global(html[data-book="open"]) .top,
 :global(html[data-book="open"]) .ways {
@@ -245,8 +263,6 @@
   transition: opacity 0.3s ease-out;
 }
 
-.side:focus-visible,
-.go:focus-visible,
 .gift:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
@@ -435,5 +451,133 @@
   .gift .swim,
   .caught .swim {
     animation: none;
+  }
+}
+
+/* The league's table, rising from the bottom over the room (league-sheet.tsx). */
+.sheet {
+  width: min(100%, 480px);
+  max-width: none;
+  max-height: 78dvh;
+  margin: auto auto 0;
+  padding: 16px 16px max(16px, env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  background: var(--ink-900);
+  color: var(--text);
+}
+
+.sheet::backdrop {
+  background: color-mix(in srgb, var(--ink-950) 70%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sheet[open] {
+    animation: rise 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+@keyframes rise {
+  from {
+    translate: 0 100%;
+  }
+}
+
+.sheet header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.sheet h2 {
+  margin: 0;
+  font: 800 18px/22px var(--font-bricolage), var(--font-display);
+}
+
+.sheet header p {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.sheet ol {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sheet li {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.sheet li b {
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.sheet li span:last-child {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* Those who move up at the end of the round. */
+.sheet li[data-up] b {
+  color: var(--amber-400);
+}
+
+.sheet li[data-you] {
+  background: color-mix(in srgb, var(--violet-500) 22%, transparent);
+  font-weight: 700;
+}
+
+.sheet form {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.close {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: 600 13px / 1 var(--font-display);
+  cursor: pointer;
+}
+
+/* After Google loaded the account the person already had (auth/callback): a line over the room, then it fades. */
+.existing {
+  position: absolute;
+  top: 54px;
+  left: 50%;
+  z-index: 6;
+  translate: -50% 0;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: var(--ink-850);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+  animation: fade-out 0.4s ease 5s forwards;
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
   }
 }

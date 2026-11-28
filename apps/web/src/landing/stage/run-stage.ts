@@ -13,13 +13,15 @@ import {
   preload,
   PRINT_EVENT,
   SHUT_EVENT,
+  SUBJECT_EVENT,
   TURN,
   TURN_EVENT,
   UNZOOM_EVENT,
   type OpenedBook,
   type PagePrint,
+  type TappedSubject,
 } from "../book/book-data";
-import { makeCat } from "./cat";
+import { makeCat, type CatPose } from "./cat";
 import { catUrl, leagueOf } from "./cat-url";
 import { CARRY, HELD_SCALE, makeLife, OPEN_HEIGHT, openTo, SHUT } from "./cat-life";
 import { tokenColor } from "./palette";
@@ -27,8 +29,8 @@ import { loadRapier, roomPhysics, type RoomPhysics } from "./physics";
 import { GET_APP_EVENT } from "@/install/download-button";
 import { LEAVE_EVENT, type Leave, walkedTo } from "@/app-shell/walk-off";
 import { GITHUB_URL } from "../links";
-import { FRAME_PHOTOS, makeKit, type Kit } from "./props";
-import { heroRoom, quartoRoom, TILT, type Room } from "./rooms";
+import { FRAME_PHOTOS, makeKit, type Kit, type PropName } from "./props";
+import { estudoRoom, heroRoom, quartoRoom, TILT, type Room } from "./rooms";
 
 // The landing's 3D layer: one fixed canvas over the page that never takes clicks. Each scene with a
 // [data-room] anchor gets its room of shelves, and Arandu follows the scroll from room to room. While
@@ -42,6 +44,7 @@ import { heroRoom, quartoRoom, TILT, type Room } from "./rooms";
 const BUILD: Record<string, (anchor: HTMLElement, kit: Kit) => Room> = {
   hero: heroRoom,
   quarto: quartoRoom,
+  estudo: estudoRoom,
 };
 
 /** How bright the room's ambient lights are at night: the sky, the key light and the back light. */
@@ -93,6 +96,20 @@ const GAZE = 4;
 const SHADE_GLOW = 0.8;
 /** What a tap goes to, not to the stage. */
 const CONTROLS = "a, button, input, textarea, select, label, iframe, dialog";
+/** Sophia's turn about Y: facing the camera (-π/2), a little towards Arandu on her right. */
+const SOPHIA_YAW = -Math.PI / 2 + 0.6;
+/** How bright a subject's book held up in the study glows in its own colours (run-stage holdSubject). */
+const HELD_GLOW = 0.55;
+/** What he says to Sophia on sitting down in the study, how long it stays up, and her slow blink back (s). */
+const GREET = "Oi, Sophia!";
+const GREET_FOR = 2.5;
+/** Sophia's answer, which asks the person to pick, and how long it stays up (s). */
+const REPLY = "Oi, Arandu! Qual matéria vocês vão escolher?";
+const REPLY_FOR = 4;
+const SLOW_BLINK = 0.9;
+/** Where Sophia's head starts (m over her feet), and how long her startle clip runs (s; 37 frames, animate.py). */
+const SOPHIA_HEAD = 0.3;
+const STARTLE_TIME = 1.2;
 /** How tall (m) a prop must be for a tap to knock it at full strength; smaller ones get a gentler push. */
 const POKE_TALL = 0.32;
 /** What the pointer picks up and throws, and the cat fetches: his yarn and the crumpled sheets. */
@@ -179,11 +196,13 @@ export function runStage(host: HTMLElement): () => void {
   const loader = new GLTFLoader().setDRACOLoader(draco);
   // The books print their titles in the page's display font: wait for it too.
   const league = leagueOf(host);
-  Promise.all([loader.loadAsync(catUrl(league)), loader.loadAsync("/models/props.glb"), document.fonts.ready])
-    .then(([catGltf, propsGltf]) => {
+  // Sophia only where a room keeps her (the study).
+  const sophia = shownRooms().some((a) => a.dataset.room === "estudo") ? loader.loadAsync("/models/sophia.glb") : null;
+  Promise.all([loader.loadAsync(catUrl(league)), loader.loadAsync("/models/props.glb"), sophia, document.fonts.ready])
+    .then(([catGltf, propsGltf, sophiaGltf]) => {
       draco.dispose();
       if (cancelled) return;
-      stops.push(start(renderer, catGltf, propsGltf, league));
+      stops.push(start(host, renderer, catGltf, propsGltf, league, sophiaGltf));
       // The page can stop showing its loading: the room draws from the next frame on.
       host.dataset.ready = "";
     })
@@ -199,7 +218,10 @@ export function runStage(host: HTMLElement): () => void {
 
 type Gltf = Awaited<ReturnType<GLTFLoader["loadAsync"]>>;
 
-function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf, league: string | null): () => void {
+// The app keeps the screens it left in the page, hidden (Next's Activity): only the rooms on show are this stage's.
+const shownRooms = () => [...document.querySelectorAll<HTMLElement>("[data-room]")].filter((a) => a.getClientRects().length > 0);
+
+function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf, league: string | null, sophiaGltf: Gltf | null): () => void {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const scene = new THREE.Scene();
@@ -222,7 +244,7 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf, le
   scene.add(back);
 
   const kit = makeKit(propsGltf);
-  const rooms = [...document.querySelectorAll<HTMLElement>("[data-room]")].map((anchor) => {
+  const rooms = shownRooms().map((anchor) => {
     const build = BUILD[anchor.dataset.room ?? ""];
     if (!build) throw new Error(`Unknown room: ${anchor.dataset.room}`);
     const room = build(anchor, kit);
@@ -270,8 +292,8 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf, le
     }),
   );
 
-  // Only the room with a floor (the desktop hero) has a window off its left, and its side table a light on the right.
-  const windowRoom = rooms.find((r) => r.ground !== null);
+  // Only the desktop hero has a window off its left, and its side table a light on the right (the study has a floor too).
+  const windowRoom = rooms.find((r) => r.ground !== null && r.anchor.dataset.room === "hero");
   const beams = ([WINDOW, TABLE_LIGHT] as const).map((spec) => {
     const from = new THREE.Object3D();
     const light = new THREE.SpotLight(tokenColor(spec.color), spec.power, 0, spec.angle, 1, 0);
@@ -287,6 +309,15 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf, le
   const cat = makeCat(catGltf);
   cat.wear(league);
   scene.add(cat.root);
+  // Sophia, the keeper of the subjects, sits where her room keeps her, turned a little towards him, and watches him.
+  const keeper = rooms.find((r) => r.guardian);
+  const sophia = sophiaGltf && keeper?.guardian ? makeCat(sophiaGltf) : null;
+  const sophiaPose: CatPose = { sit: 1, leap: 0, air: 0, stride: 0, tap: 0, lids: 0, ears: 0, hold: 0, lie: 0, look: null };
+  if (sophia && keeper?.guardian) {
+    sophia.root.position.copy(keeper.guardian);
+    sophia.yaw.rotation.y = SOPHIA_YAW;
+    keeper.content.add(sophia.root);
+  }
   // The cat's soft shadow, 1 m by 1 m, lying flat under him.
   const shadowTex = shadowTexture();
   const shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -527,11 +558,30 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf, le
       if (!target?.closest("[data-pages]")) shutBook();
       return;
     }
+    // A held subject: a tap on it picks it, a tap off it (not on the page's own buttons) puts it back.
+    if (held) {
+      if (target?.closest(CONTROLS)) return;
+      const { rect, prop } = held;
+      if (Math.abs(e.clientX - rect.x) < rect.w / 2 && Math.abs(e.clientY - rect.y) < rect.h / 2)
+        dispatchEvent(new CustomEvent<TappedSubject>(SUBJECT_EVENT, { detail: { id: prop.userData.subject as number, name: String(prop.userData.career), pick: true } }));
+      else putBack();
+      return;
+    }
     // The right button only backs out (onMenu): it grabs, zooms and opens nothing.
     if (e.button === 2) return;
     if (e.pointerType === "mouse") {
       lastMove = lastInput;
       Object.assign(pointer, { x: e.clientX, y: e.clientY, on: true });
+    }
+    // Sophia: a tap on her head and she slow-blinks, pleased; anywhere else on her she startles.
+    const onSophia = sophia && !target?.closest(CONTROLS) ? overSophia(e.clientX, e.clientY) : null;
+    if (onSophia && keeper) {
+      const now = performance.now() / 1000;
+      if (keeper.content.worldToLocal(onSophia.clone()).y > SOPHIA_HEAD) {
+        blinkFrom = now;
+        blinkUntil = now + SLOW_BLINK;
+      } else sophiaPoked = now;
+      return;
     }
     if (!target?.closest(CONTROLS) && overCat(e.clientX, e.clientY)) {
       // On his head the tap is a stroke: he purrs. Anywhere else it startles him.
@@ -580,6 +630,9 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf, le
       appPressed = true;
       return;
     }
+    // A subject's book in the study does not open: it is held up, shut, to be read.
+    const subject = pickSubject(e.clientX, e.clientY);
+    if (subject) return holdSubject(subject);
     const hit = pick(e.clientX, e.clientY);
     if (!hit) {
       if (free && camera.zoom > 1 && !zoomed && target && free.scene.contains(target)) pan = { wx: worldX(e.clientX), wy: worldY(e.clientY) };
@@ -775,6 +828,67 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf, le
         `-=${PRINT_EARLY * pace}`,
       );
   };
+  // A subject's book in the study (rooms.ts estudoRoom): a first tap brings it, shut, to the middle of the screen, its
+  // front cover turned out so its title reads; the page offers it then, and a second tap on it picks it (onDown).
+  // They stand out of the physics, on the study's big shelf (Room.subjects).
+  const subjectBooks = keeper?.subjects ?? [];
+  const pickSubject = (sx: number, sy: number) => {
+    if (subjectBooks.length === 0) return null;
+    ndc.set((sx / W) * 2 - 1, 1 - (sy / H) * 2);
+    raycaster.setFromCamera(ndc, camera);
+    let o: THREE.Object3D | null = raycaster.intersectObjects(subjectBooks, true)[0]?.object ?? null;
+    while (o && !subjectBooks.includes(o)) o = o.parent;
+    return o;
+  };
+  let held: { prop: THREE.Object3D; copy: THREE.Object3D; tween: gsap.core.Tween; rect: { x: number; y: number; w: number; h: number } } | null = null;
+  const putBack = () => {
+    if (!held) return;
+    const { prop, copy, tween } = held;
+    held = null;
+    dispatchEvent(new CustomEvent<TappedSubject>(SUBJECT_EVENT, { detail: null }));
+    tween.eventCallback("onReverseComplete", () => {
+      scene.remove(copy);
+      copy.traverse((o) => void (o instanceof THREE.Mesh && (o.material as THREE.Material).dispose()));
+      prop.visible = true;
+    });
+    tween.reverse();
+  };
+  const holdSubject = (prop: THREE.Object3D) => {
+    putBack();
+    const size = kit.size(prop.userData.prop as PropName);
+    const from = prop.getWorldPosition(new THREE.Vector3());
+    const fromQ = prop.getWorldQuaternion(new THREE.Quaternion());
+    const fromS = prop.getWorldScale(new THREE.Vector3()).x;
+    // Held, it stands 42% of the screen tall, its foot under the middle; a quarter turn brings its front cover round.
+    const tall = Math.min(H * 0.42, (W * 0.7 * size.y) / size.z);
+    const s1 = tall / size.y / camera.zoom;
+    const to = new THREE.Vector3(camera.position.x, camera.position.y - tall / 2 / camera.zoom, 600);
+    const toQ = new THREE.Quaternion().setFromAxisAngle(Y, -Math.PI / 2);
+    // Held out of the room's light, it would read dark: its own materials glow in their own colours, its print too.
+    const copy = prop.clone();
+    copy.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const m = (o.material as THREE.MeshStandardMaterial).clone();
+      m.emissive.copy(m.color);
+      m.emissiveMap = m.map;
+      m.emissiveIntensity = HELD_GLOW;
+      o.material = m;
+    });
+    scene.add(copy);
+    prop.visible = false;
+    const s = { t: 0 };
+    const apply = () => {
+      copy.position.lerpVectors(from, to, s.t);
+      copy.position.y += 0.1 * tall * Math.sin(Math.PI * s.t) / camera.zoom;
+      copy.quaternion.slerpQuaternions(fromQ, toQ, s.t);
+      copy.scale.setScalar(fromS + (s1 - fromS) * s.t);
+    };
+    apply();
+    const tween = gsap.to(s, { t: 1, duration: 0.55 * (reduce ? 0.01 : 1), ease: "power2.inOut", onUpdate: apply });
+    held = { prop, copy, tween, rect: { x: W / 2, y: H / 2, w: size.z * s1 * camera.zoom, h: tall } };
+    dispatchEvent(new CustomEvent<TappedSubject>(SUBJECT_EVENT, { detail: { id: prop.userData.subject as number, name: String(prop.userData.career), pick: false } }));
+  };
+
   const shutBook = () => {
     if (!book) return;
     dispatchEvent(new CustomEvent(BOOK_EVENT, { detail: null }));
@@ -966,10 +1080,27 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf, le
   let seen = { x: -1, y: -1 };
   let last = performance.now();
   let raf = 0;
-  const bubble = document.querySelector<HTMLElement>("[data-say]");
+  const bubble = host.querySelector<HTMLElement>("[data-say]");
   // A quiet bubble (the Quarto's) holds only what he says leaving; `leaving` is that line.
   const chatty = !bubble?.hasAttribute("data-quiet");
   let leaving = "";
+  // In the study he says hello to Sophia once he sits, even in a quiet bubble; she answers with a slow blink.
+  let greet = keeper ? GREET : "";
+  let greeting = false;
+  // Then she answers him, asking the person to pick: the bubble moves over her.
+  let replying = false;
+  let blinkFrom = 0;
+  let blinkUntil = 0;
+  const sophiaHead = new THREE.Vector3();
+  const sophiaLook = new THREE.Vector3();
+  let sophiaPoked = -10;
+  /** The world point of Sophia under a screen point, or null. */
+  const overSophia = (sx: number, sy: number) => {
+    if (!sophia) return null;
+    ndc.set((sx / W) * 2 - 1, 1 - (sy / H) * 2);
+    raycaster.setFromCamera(ndc, camera);
+    return raycaster.intersectObject(sophia.root, true)[0]?.point ?? null;
+  };
   let sayAt = last / 1000 + SAY_FIRST;
   let sayUntil = 0;
   let said = -1;
@@ -1139,9 +1270,9 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf, le
   // The app is about to go to the next screen: he walks off first, and it goes once he is out of sight.
   const onLeave = (e: Event) => {
     e.preventDefault();
-    const { say, go } = (e as CustomEvent<Leave>).detail;
+    const { say, go, side } = (e as CustomEvent<Leave>).detail;
     leaving = say;
-    life.exit(go);
+    life.exit(go, side);
   };
   addEventListener(LEAVE_EVENT, onLeave);
   addEventListener("scroll", unzoom, { passive: true });
@@ -1299,7 +1430,7 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf, le
       lift = p.lift;
       // While he talks he turns to face you.
       // Talking he turns to the person; on his way out he keeps walking side-on, the bubble going with him.
-      toUser += ((sayUntil > 0 && !leaving ? 1 : 0) - toUser) * Math.min(1, dt * 3);
+      toUser += ((sayUntil > 0 && !leaving && !greeting && !replying ? 1 : 0) - toUser) * Math.min(1, dt * 3);
       yawNow = p.yaw + Math.atan2(Math.sin(-Math.PI / 2 - p.yaw), Math.cos(-Math.PI / 2 - p.yaw)) * toUser;
       stride += p.stride - lifeStride;
       lifeStride = p.stride;
@@ -1345,6 +1476,7 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf, le
     let gaze: THREE.Vector3 | null = null;
     if (own && p.look) gaze = rooms[life.room]!.content.localToWorld(look.copy(p.look));
     else if (sayUntil > 0 && hinting && neons[0]) gaze = neons[0].getWorldPosition(neonAt).setZ(700);
+    else if ((greeting || replying) && keeper?.guardian) gaze = keeper.content.localToWorld(sophiaHead.copy(keeper.guardian).setY(0.3));
     else if (sayUntil > 0 && !leaving) gaze = look.set(catAt.x, catAt.y + 0.3 * k, 2000);
     else if (pointer.on && sitNow > 0.5 && t - lastMove < GAZE) gaze = look.set(worldX(pointer.x), worldY(pointer.y), 700);
     cat.update(
@@ -1363,6 +1495,16 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf, le
       dt,
       t,
     );
+    if (sophia) {
+      // The pointer while it moves, as he does; else him.
+      // Asking, she looks out at the person; else at the pointer while it moves, as he does; else at him.
+      if (replying) sophia.root.getWorldPosition(sophiaLook).setZ(2000).y += 0.4 * (keeper?.k ?? 0);
+      else if (pointer.on && t - lastMove < GAZE) sophiaLook.set(worldX(pointer.x), worldY(pointer.y), 700);
+      sophiaPose.look = replying || (pointer.on && t - lastMove < GAZE) ? sophiaLook : catAt;
+      sophiaPose.startle = t - sophiaPoked < STARTLE_TIME ? (t - sophiaPoked) / STARTLE_TIME : 0;
+      sophiaPose.lids = t > blinkFrom && t < blinkUntil ? 0.85 : 0;
+      sophia.update(sophiaPose, dt, t);
+    }
     // What he carries sits in his mouth, where the pose just put it: its origin is at its bottom.
     if (own && life.carried) {
       cat.root.updateMatrixWorld(true);
@@ -1421,7 +1563,18 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf, le
       // Once he has started a line he finishes it, even if he gets up meanwhile.
       const done = t - sayFrom >= line.length * pace;
       // On his way out the line stays up until the screen goes.
-      if (sayUntil > 0 && !leaving && (t > sayUntil || (!sitting && done))) {
+      if (sayUntil > 0 && !leaving && greeting && t > sayUntil) {
+        greeting = false;
+        replying = true;
+        line = REPLY;
+        said1.textContent = "";
+        said2.textContent = line;
+        typed = 0;
+        sayFrom = t;
+        sayUntil = t + line.length * pace + REPLY_FOR;
+      } else if (sayUntil > 0 && !leaving && (t > sayUntil || (!sitting && done && !replying))) {
+        greeting = false;
+        replying = false;
         delete bubble.dataset.on;
         sayUntil = 0;
         sayAt = t + SAY_EVERY[0] + Math.random() * (SAY_EVERY[1] - SAY_EVERY[0]);
@@ -1434,6 +1587,20 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf, le
         sayFrom = t;
         bubble.dataset.on = "";
         sayUntil = Infinity;
+      } else if (greet && sayUntil === 0 && sitting && life.pose.sit > 0.9) {
+        // pose.sit, not sitNow: walking in he starts off screen still eased to sitting.
+        line = greet;
+        greet = "";
+        greeting = true;
+        said1.textContent = "";
+        said2.textContent = line;
+        typed = 0;
+        sayFrom = t;
+        bubble.dataset.on = "";
+        sayUntil = t + line.length * pace + GREET_FOR;
+        // She blinks back as soon as he has said it.
+        blinkFrom = t + line.length * pace + 0.3;
+        blinkUntil = blinkFrom + SLOW_BLINK;
       } else if (chatty && sayUntil === 0 && sitting && t > sayAt) {
         hinting = !hinted && life.room === 0 && neons.length > 0 && !zoomed && shelfView() !== null;
         if (hinting) {
@@ -1460,7 +1627,10 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf, le
           said2.textContent = text.slice(n);
         }
         const half = bubble.offsetWidth / 2 + 8;
-        bubble.style.translate = `${clamp(screenX(catAt.x), half, W - half).toFixed(1)}px ${screenY(catAt.y + 0.5 * k).toFixed(1)}px`;
+        const above = replying && sophia ? sophia.root.getWorldPosition(sophiaHead).setY(sophiaHead.y + 0.5 * (keeper?.k ?? 0)) : null;
+        const sx = above ? screenX(above.x) : screenX(catAt.x);
+        const sy = above ? screenY(above.y) : screenY(catAt.y + 0.5 * k);
+        bubble.style.translate = `${clamp(sx, half, W - half).toFixed(1)}px ${sy.toFixed(1)}px`;
       }
     }
 
@@ -1516,6 +1686,7 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf, le
     removeEventListener("pointermove", onPointer);
     watcher.disconnect();
     cat.dispose();
+    sophia?.dispose();
     kit.dispose();
     shadowTex.dispose();
     tvTween?.kill();

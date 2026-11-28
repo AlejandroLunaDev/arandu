@@ -18,6 +18,7 @@ export type PropName =
   | "LampMushroom"
   | "LampPendant"
   | "PlantPot"
+  | "PlantFloor"
   | "YarnBall"
   | "Ball"
   | "BookOpen"
@@ -476,7 +477,15 @@ export function makeKit(gltf: GLTF): Kit {
       g.fillRect(w * 0.12, h * 0.14, w * 0.76, h * 0.01);
       g.fillRect(w * 0.12, h * 0.46, w * 0.76, h * 0.01);
       g.translate(w / 2, h * 0.3);
-      write(g, career, w * 0.17, w * 0.76);
+      // A long title goes on two lines, so a book held up close (shelf-scene.ts) can be read.
+      const lines = spineLines(g, career, w * 0.17, w * 0.76);
+      const size = lines.length === 1 ? w * 0.17 : w * 0.12;
+      lines.forEach((line, i) => {
+        g.save();
+        g.translate(0, (i - (lines.length - 1) / 2) * size * 1.15);
+        write(g, line, size, w * 0.76);
+        g.restore();
+      });
     });
     // Named as the blanks' materials, so an open copy of the book can wear them too.
     spine.name = "BookSpine";

@@ -33,6 +33,16 @@
   letter-spacing: -0.01em;
 }
 
+/* P7: the lesson's own title, over the chapter's topic. */
+.lessonTitle {
+  margin: 6px 0 0;
+  color: var(--violet-200);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 18px;
+  text-wrap: balance;
+}
+
 .meta {
   margin: 6px 0 0;
   color: var(--text-muted);
@@ -651,14 +661,15 @@
   gap: 2px;
 }
 
-.lives svg {
+.lives img {
   width: 26px;
   height: 26px;
-  fill: var(--amber-400);
+  object-fit: contain;
 }
 
-.lives svg[data-off] {
-  fill: var(--ink-600);
+/* No lives left: the heart goes grey. */
+.lives img[data-off] {
+  filter: grayscale(1) brightness(0.6);
 }
 
 .lives b {
@@ -729,4 +740,176 @@
 .slot:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+
+/* toque_no_trecho: the sentence's segments, each a tap target that still reads as one sentence. */
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+}
+
+.segment {
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1.5px dashed var(--ink-600);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: 500 15px/1.4 var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.segment[aria-pressed="true"] {
+  border-style: solid;
+  border-color: var(--violet-400);
+  background: var(--violet-900);
+}
+
+/* monte_a_frase: the line being built, over the word bank. */
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 6px;
+  min-height: 92px;
+  margin: 0;
+  padding: 10px;
+  border: 1.5px solid var(--ink-700);
+  border-radius: 12px;
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* na_grade and separe_nas_cestas: places to drop the picked item, each holding what was put there. */
+.baskets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.grid > b {
+  align-self: center;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.place {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 96px;
+  padding: 8px;
+  border: 1.5px solid var(--ink-700);
+  border-radius: 12px;
+}
+
+/* The whole place is the drop button; its items sit over it. */
+.placeName {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 8px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--violet-200);
+  font: 700 13px/1.2 var(--font-body);
+  cursor: pointer;
+}
+
+.placeName:disabled {
+  cursor: default;
+}
+
+.placeName:not(:disabled) {
+  background: color-mix(in srgb, var(--violet-900) 40%, transparent);
+}
+
+.baskets .placed {
+  margin-top: 22px;
+}
+
+.placed {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* explique_para_o_arandu: the person's own words, then what Arandu read in them. */
+.explain {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1.5px solid var(--ink-700);
+  border-radius: 12px;
+  background: var(--ink-850);
+  color: var(--text);
+  font: 400 16px/1.45 var(--font-body);
+  resize: vertical;
+}
+
+.explain:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.explained {
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.ideas {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ideas li {
+  display: flex;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* A ring for an idea left out, a check for one the person said. */
+.ideas li::before {
+  flex: none;
+  width: 18px;
+  content: "○";
+  color: var(--ink-500);
+  text-align: center;
+}
+
+.ideas li[data-got] {
+  color: var(--text);
+}
+
+.ideas li[data-got]::before {
+  content: "✓";
+  color: var(--success);
+  font-weight: 800;
 }

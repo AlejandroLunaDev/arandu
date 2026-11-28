@@ -210,6 +210,16 @@
   filter: drop-shadow(0 0 4px color-mix(in srgb, var(--amber-400) 45%, transparent));
 }
 
+/* A lesson's reading steps, apart from its exercises. */
+.steps svg[data-study] {
+  fill: var(--violet-800);
+}
+
+.steps svg[data-study][data-on] {
+  fill: var(--violet-300);
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--violet-300) 45%, transparent));
+}
+
 /* The newest print lands. */
 @media (prefers-reduced-motion: no-preference) {
   .steps svg[data-now] {
@@ -633,4 +643,9 @@
   width: 26px;
   height: 26px;
   object-fit: contain;
+}
+
+/* A caixa's opening (caixa.tsx): its light and sparks fade out before the canvas edge instead of stopping at it. */
+.caixa > canvas {
+  mask-image: radial-gradient(closest-side, black 55%, transparent);
 }

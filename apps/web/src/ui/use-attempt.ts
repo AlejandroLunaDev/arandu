@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
 
 /**
@@ -16,7 +17,9 @@ export function useAttempt() {
     startTransition(async () => {
       try {
         await call();
-      } catch {
+      } catch (error) {
+        // A server action's redirect (Google's sign-in) rejects its promise while Next navigates: not a failure.
+        unstable_rethrow(error);
         setFailed(true);
       }
     });

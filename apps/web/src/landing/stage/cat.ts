@@ -121,21 +121,22 @@ export function makeCat(gltf: GLTF, rim = "violet-400"): Cat {
     if (!(o instanceof THREE.Mesh)) return;
     o.frustumCulled = false;
     const m = o.material as THREE.MeshStandardMaterial;
-    if (m.name === "AranduFur" && o instanceof THREE.SkinnedMesh) {
+    // Arandu<Part>, or Sophia<Part>: she is built on his rig (blender/sophia).
+    if (m.name.endsWith("Fur") && o instanceof THREE.SkinnedMesh) {
       furs.push(o);
       addRim(m, rim);
     }
-    if (m.name === "AranduEye") {
+    if (m.name.endsWith("Eye")) {
       m.emissive = tokenColor("amber-300");
       m.emissiveIntensity = 0.35;
     }
-    if (m.name === "AranduGlint") {
+    if (m.name.endsWith("Glint")) {
       m.emissive = tokenColor("cream-100");
       m.emissiveIntensity = 1;
     }
   });
   const furMesh = furs[0];
-  if (!furMesh) throw new Error("arandu.glb has no AranduFur skinned mesh");
+  if (!furMesh) throw new Error("The cat model has no <Name>Fur skinned mesh");
   const outfits: THREE.Object3D[] = [];
   model.traverse((o) => {
     if (o.name.startsWith("Outfit_")) outfits.push(o);

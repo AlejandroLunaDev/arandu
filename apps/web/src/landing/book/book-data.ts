@@ -12,6 +12,12 @@ export const PRODUCT = "Produto";
 /** What run-stage tells the page when a book is tapped and starts to open (a book) or starts to shut (null). */
 export type OpenedBook = { title: string; slug: string | null; research: boolean; product: boolean } | null;
 export const BOOK_EVENT = "arandu:book";
+/**
+ * What run-stage tells the page about a subject's book in the study (rooms.ts estudoRoom): held up to be read (pick
+ * false), tapped again to be picked (pick true), or put back (null).
+ */
+export type TappedSubject = { id: number; name: string; pick: boolean } | null;
+export const SUBJECT_EVENT = "arandu:subject";
 /** What the page tells run-stage once a page of the open book is drawn: its number and its picture, for the 3D pages. */
 export type PagePrint = { page: number; image: HTMLCanvasElement };
 export const PRINT_EVENT = "arandu:print";
@@ -27,7 +33,9 @@ export const TURN = 0.7;
 /** How tall the open book stands on a width by height screen: half its height, never wider (1.4 times
  * its height) than 70% of its width, or 96% on a narrow one. The 3D book and its pages both use it. */
 /** The width the open book has to fit: the app's column where the page has one (data-sides), else the window's. */
-export const bookWidth = () => document.querySelector("[data-sides]")?.getBoundingClientRect().width ?? innerWidth;
+// The one on show: the app keeps the screens it left in the page, hidden.
+export const bookWidth = () =>
+  [...document.querySelectorAll("[data-sides]")].find((el) => el.getClientRects().length > 0)?.getBoundingClientRect().width ?? innerWidth;
 export const openHeight = (width: number, height: number) => Math.min(height * 0.78, (width * (width < 640 ? 0.96 : 0.86)) / 1.4);
 
 /** Only https links and images reach the page: the API is a trust boundary. */

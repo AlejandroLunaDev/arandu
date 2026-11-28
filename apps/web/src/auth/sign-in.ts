@@ -1,6 +1,7 @@
 import "server-only";
 import type { Me, TokenPair } from "@arandu/contracts";
 import { createServerClient } from "@supabase/ssr";
+import { decodeJwt } from "jose";
 import { cookies } from "next/headers";
 import { ApiError, authApi } from "@/app-shell/api";
 import { getSession, setSession } from "./session";
@@ -42,14 +43,18 @@ export async function supabaseServer() {
 /**
  * Exchanges a Google sign-in for an API session: a guest becomes that Google's user, or gives way to the account it
  * already has (the API decides). A session the API no longer honors is not worth keeping, so the sign-in goes on as
- * a plain one.
+ * a plain one. Returns whether the session gave way to an account that Google already had (another user), which the
+ * person is told about.
  */
-export async function signInWithIdentity(supabaseToken: string): Promise<void> {
-  const current = (await getSession())?.accessToken ?? null;
+export async function signInWithIdentity(supabaseToken: string): Promise<boolean> {
+  let current = (await getSession())?.accessToken ?? null;
   const body = { supabaseToken };
   const pair = await authApi<TokenPair>("/auth/session", current, { method: "POST", body }).catch((error: unknown) => {
-    if (current && error instanceof ApiError && error.code === "unauthorized") return authApi<TokenPair>("/auth/session", null, { method: "POST", body });
-    throw error;
+    if (!(current && error instanceof ApiError && error.code === "unauthorized")) throw error;
+    current = null;
+    return authApi<TokenPair>("/auth/session", null, { method: "POST", body });
   });
   await setSession(pair);
+  // Both tokens are the API's own, just exchanged with it: their subject (the user id) needs no verifying here.
+  return current !== null && decodeJwt(current).sub !== decodeJwt(pair.accessToken).sub;
 }

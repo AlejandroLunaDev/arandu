@@ -48,8 +48,10 @@ const BOOK = 0.36;
 const theme = (text: string) => text.replace(/^\s*\d+[.)]\s*/, "").split(/[.(:;]/)[0]!.trim();
 /** How far a book turns from its storey's front (rad), its spine to the camera's side. */
 const TURN = -0.45;
-/** The covers of each chapter's books, in turn: a storey's lessons read as one chapter. */
-const COVERS = ["chart-2", "chart-3", "chart-4", "chart-5", "chart-1"];
+/** The covers of each chapter's books, in turn: a storey's lessons read as one chapter. No violet: that one is done's. */
+const COVERS = ["chart-2", "chart-3", "chart-4", "chart-5"];
+/** What is done turns violet: a lesson's book and the spot it stands on, and a finished chapter's whole storey. */
+const DONE_COVER = "violet-500";
 /** What a special lesson's book says, on an amber cover: it is not built yet, so it reads as locked. */
 const SPECIAL = "Especial";
 const SPECIAL_COVER = "amber-500";
@@ -248,7 +250,8 @@ export async function runTower(
   /** A spot: a house with a sign, or a lesson with a book standing on it. `cover` is its chapter's colour. */
   const spots: { key: string; module: THREE.Object3D; name: string; index: number; text: string; state: SpotState; cover?: string; shut?: boolean }[] = [];
   const shut = (c: number) => book.chapters[c]?.state === "locked";
-  const coverOf = (c: number) => (shut(c) ? LOCKED_COVER : COVERS[c % COVERS.length]!);
+  const coverOf = (c: number) =>
+    shut(c) ? LOCKED_COVER : book.chapters[c]?.state === "done" ? DONE_COVER : COVERS[c % COVERS.length]!;
 
   // Each storey's height, and its floor's, from the top: a storey's posts rise from its floor to the one over it.
   const heights = bays.map((storey) => ("title" in storey ? TITLE_BAY : BAY));
@@ -298,13 +301,17 @@ export async function runTower(
     const right = new THREE.Group(); // a side module is built for the left post: mirrored, it hangs on the right
     right.scale.x = -1;
     bay.add(right);
+    const done: THREE.Object3D[] = [];
     [pick("side", SIDES), pick("side", SIDES), pick("front", FRONTS)].forEach((name, n) => {
       // A locked chapter's books are blank and cannot be taken: what it holds shows once it opens.
       const text = shut(c) ? "" : theme(chapter?.text ?? "");
-      spot(lessonKey(c, n + 1), name, n === 1 ? right : bay, text, chapter?.lessons[n] ?? "locked", coverOf(c), shut(c));
+      const state = chapter?.lessons[n] ?? "locked";
+      spot(lessonKey(c, n + 1), name, n === 1 ? right : bay, text, state, state === "done" ? DONE_COVER : coverOf(c), shut(c));
+      if (state === "done") done.push(spots.at(-1)!.module);
     });
     spot(chapterKey(c), pick("house", HOUSES), bay, `Capítulo ${c + 1}\n${theme(chapter?.text ?? "")}`, chapter?.state ?? "locked", coverOf(c));
     tint(bay, coverOf(c));
+    for (const part of done) tint(part, DONE_COVER);
   });
   // A board roofs the first storey; the pompom of the book's end hangs under the last floor, and two storeys of bare
   // posts run on under it: the tower shows no foot.
@@ -318,13 +325,10 @@ export async function runTower(
   for (const k of [1, 2]) place("Posts", bay).position.y = -k * BAY;
   tower.updateMatrixWorld(true);
 
-  // A lesson's book: the landing's grand book in its chapter's cover, scaled to BOOK. Locked, it is dark; done, an amber
-  // bookmark rises out of its top.
+  // A lesson's book: the landing's grand book in its chapter's cover (violet once done), scaled to BOOK. Locked, it is
+  // dark.
   const grand = props.size("BookGrand");
   const scale = BOOK / grand.y;
-  const ribbon = new THREE.BoxGeometry(0.006 / scale, 0.16 / scale, 0.035 / scale);
-  const ribbonInk = new THREE.MeshStandardMaterial({ color: tokenColor("amber-400"), roughness: 0.6 });
-  owned.push(ribbon, ribbonInk);
   const volume = (title: string, cover: string, state: SpotState) => {
     const v = props.book("BookGrand", { cover, band: "cream-50" }, title);
     v.scale.setScalar(scale);
@@ -333,11 +337,6 @@ export async function runTower(
       const m = o.material as THREE.MeshStandardMaterial;
       if (state === "locked") m.color.setScalar(0.45);
     });
-    if (state === "done") {
-      const mark = new THREE.Mesh(ribbon, ribbonInk);
-      mark.position.set(0, grand.y, 0);
-      v.add(mark);
-    }
     return v;
   };
 

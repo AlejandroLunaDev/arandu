@@ -1,6 +1,6 @@
 "use client";
 
-import type { AskReply, Exercise, ChapterContent, Wallet } from "@arandu/contracts";
+import type { AskReply, Exercise, ChapterContent, ExplainReply, Wallet } from "@arandu/contracts";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { OutOfLives } from "@/caminho/out-of-lives";
@@ -11,7 +11,7 @@ import { MainButton } from "@/ui/main-button";
 import { PawSteps } from "@/ui/paw-steps";
 import ui from "@/ui/ui.module.css";
 import { useAttempt } from "@/ui/use-attempt";
-import { askAboutChapter } from "./actions";
+import { askAboutChapter, explainToArandu } from "./actions";
 import { Answer } from "./course-view";
 import styles from "./onboarding.module.css";
 import p from "./path.module.css";
@@ -41,12 +41,19 @@ function Stage({ turn }: { turn: number }) {
   );
 }
 
-const KIND: Partial<Record<Exercise["kind"], string>> = {
+const KIND: Record<Exercise["kind"], string> = {
   escolha_uma: "escolha uma",
   una_os_pares: "una os pares",
   verdadeiro_ou_falso: "verdadeiro ou falso",
   complete_a_frase: "complete a frase",
+  monte_a_frase: "monte a frase",
+  escolha_a_frase_certa: "escolha a frase certa",
+  na_grade: "na grade",
+  separe_nas_cestas: "separe nas cestas",
+  toque_no_trecho: "toque no trecho",
   ordene: "ordene",
+  explique_para_o_arandu: "explique para o Arandu",
+  resolva: "resolva",
 };
 
 /** Off the onboarding a lesson has lives: a missed exercise costs one (P5), and after the last one the lesson stops (P6). */
@@ -64,8 +71,7 @@ export type Lives = {
 
 // O14-O18: the chapter's cards, then its exercises. A missed exercise comes back at the end until it is right; in the
 // first chapter mistakes cost no life. Every word on screen comes from the chapter or the lesson the API served.
-// shortcut: the onboarding's first chapters hold only the first four kinds (measured: all 125 of them) and P4 adds
-// ordene; the other six are skipped as right until the R01-R12 screens are built.
+// The onboarding's sample keeps only four kinds (path-flow.tsx SAMPLE); a lesson in the app plays all twelve.
 type Props = {
   chapter: ChapterContent;
   caption: string;
@@ -130,17 +136,16 @@ export function ChapterView({ chapter, caption, busy, failed, lives, onClose, on
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
         </button>
-        {/* A print per card and per exercise: the cards first, then the exercises as they are got right. */}
+        {/* A print per card and per exercise: the cards first (violet), then the exercises as they are got right. */}
         <PawSteps
           total={chapter.cards.length + total}
+          study={chapter.cards.length}
           at={inCards ? card + 1 : chapter.cards.length + Math.min(total, total - left + 1)}
           label={inCards ? `Leitura ${card + 1} de ${chapter.cards.length}` : `Exercício ${Math.min(total, total - left + 1)} de ${total}`}
         />
         {lives ? (
           <span className={p.lives} aria-label={`${hearts} ${hearts === 1 ? "vida" : "vidas"}`}>
-            <svg viewBox="0 0 24 24" aria-hidden="true" data-off={hearts === 0 || undefined}>
-              <path d="M12 20.5C5 15.5 3 12 3 8.8a4.8 4.8 0 0 1 9-2.3 4.8 4.8 0 0 1 9 2.3c0 3.2-2 6.7-9 11.7z" />
-            </svg>
+            <Image src="/img/props/heart.webp" alt="" width={75} height={64} data-off={hearts === 0 || undefined} />
             <b>{hearts}</b>
           </span>
         ) : (
@@ -170,10 +175,10 @@ export function ChapterView({ chapter, caption, busy, failed, lives, onClose, on
             <div className={styles.body} inert={sheet !== null || ended}>
               <div className={p.chapter}>
                 <p className={p.caption}>
-                  {total - left + 1} de {total} · {KIND[exercise.kind] ?? exercise.kind}
+                  {total - left + 1} de {total} · {KIND[exercise.kind]}
                   <span className={p.mode}>{exercise.mode}</span>
                 </p>
-                <ExerciseView key={`${current}-${attempt}`} exercise={exercise} onDone={finish} />
+                <ExerciseView key={`${current}-${attempt}`} chapter={chapter} exercise={exercise} onDone={finish} />
                 {!sheet && <Stage turn={total - left} />}
               </div>
             </div>
@@ -266,10 +271,11 @@ function Card({ chapter, card, caption, onNext }: { chapter: ChapterContent; car
   );
 }
 
-function ExerciseView({ exercise, onDone }: { exercise: Exercise; onDone: Done }) {
+function ExerciseView({ chapter, exercise, onDone }: { chapter: ChapterContent; exercise: Exercise; onDone: Done }) {
   switch (exercise.kind) {
     case "escolha_uma":
     case "escolha_a_frase_certa":
+    case "resolva":
       return <Choose exercise={exercise} onDone={onDone} />;
     case "una_os_pares":
       return <Pairs exercise={exercise} onDone={onDone} />;
@@ -279,13 +285,256 @@ function ExerciseView({ exercise, onDone }: { exercise: Exercise; onDone: Done }
       return <Sentence exercise={exercise} onDone={onDone} />;
     case "ordene":
       return <Order exercise={exercise} onDone={onDone} />;
+    case "monte_a_frase":
+      return <Build exercise={exercise} onDone={onDone} />;
+    case "toque_no_trecho":
+      return <Tap exercise={exercise} onDone={onDone} />;
+    case "na_grade":
+      return (
+        <Sort
+          prompt={exercise.prompt}
+          items={exercise.items.map(({ text, cell: [row, column] }) => ({ text, place: row * 2 + column }))}
+          places={exercise.rows.flatMap((row) => exercise.columns.map((column) => `${row} · ${column}`))}
+          grid={{ rows: exercise.rows, columns: exercise.columns }}
+          onDone={onDone}
+        />
+      );
+    case "separe_nas_cestas":
+      return <Sort prompt={exercise.prompt} items={exercise.items.map(({ text, basket }) => ({ text, place: basket }))} places={exercise.baskets} onDone={onDone} />;
+    case "explique_para_o_arandu":
+      return <Explain chapter={chapter} exercise={exercise} onDone={onDone} />;
     default:
-      // A kind the first chapter doesn't hold: skipped as right rather than blocking the chapter.
+      // A kind newer than this screen: skipped as right rather than blocking the lesson.
       return <MainButton onClick={() => onDone(true, 0)}>Continuar</MainButton>;
   }
 }
 
-function Choose({ exercise, onDone }: { exercise: Of<"escolha_uma"> | Of<"escolha_a_frase_certa">; onDone: Done }) {
+// R07 toque_no_trecho: the sentence in segments, and the person taps the one asked for.
+function Tap({ exercise, onDone }: { exercise: Of<"toque_no_trecho">; onDone: Done }) {
+  const [pick, setPick] = useState<number | null>(null);
+  const [checked, setChecked] = useState(false);
+  return (
+    <>
+      <h1 className={p.prompt}>{exercise.prompt}</h1>
+      <p className={p.segments}>
+        {exercise.segments.map((segment, i) => (
+          <button
+            key={i}
+            type="button"
+            className={p.segment}
+            aria-pressed={pick === i}
+            data-state={!checked ? undefined : i === exercise.answer ? "ok" : i === pick ? "no" : undefined}
+            disabled={checked}
+            onClick={() => setPick(i)}
+          >
+            {segment}
+          </button>
+        ))}
+      </p>
+      {!checked && (
+        <div className={p.action}>
+          <MainButton
+            disabled={pick === null}
+            onClick={() => {
+              setChecked(true);
+              onDone(pick === exercise.answer, pick === exercise.answer ? 0 : 1);
+            }}
+          >
+            Verificar
+          </MainButton>
+        </div>
+      )}
+    </>
+  );
+}
+
+// R05 monte_a_frase: the sentence's words and some distractors, shuffled; a tap adds a word to the line, a tap on the
+// line takes it back.
+function Build({ exercise, onDone }: { exercise: Of<"monte_a_frase">; onDone: Done }) {
+  const [bank] = useState(() => shuffled([...exercise.answer, ...exercise.distractors]));
+  const [placed, setPlaced] = useState<number[]>([]);
+  const [checked, setChecked] = useState(false);
+  const words = placed.map((i) => bank[i]!);
+  const right = words.length === exercise.answer.length && words.every((word, i) => word === exercise.answer[i]);
+  return (
+    <>
+      <h1 className={p.prompt}>{exercise.prompt}</h1>
+      <p className={p.line} data-state={checked ? (right ? "ok" : "no") : undefined} aria-live="polite">
+        {placed.length === 0 && <span className={p.hint}>Toque nas palavras na ordem.</span>}
+        {placed.map((tile, at) => (
+          <button key={tile} type="button" className={p.tile} disabled={checked} aria-label={`${bank[tile]}. Toque para tirar.`} onClick={() => setPlaced(placed.filter((_, s) => s !== at))}>
+            {bank[tile]}
+          </button>
+        ))}
+      </p>
+      <div className={p.bank}>
+        {bank.map((word, i) => (
+          <button key={i} type="button" className={p.tile} data-state={placed.includes(i) ? "done" : undefined} disabled={checked || placed.includes(i)} onClick={() => setPlaced([...placed, i])}>
+            {word}
+          </button>
+        ))}
+      </div>
+      {!checked && (
+        <div className={p.action}>
+          <MainButton
+            disabled={placed.length === 0}
+            onClick={() => {
+              setChecked(true);
+              onDone(right, right ? 0 : 1, right ? undefined : `Quase. A frase é: ${exercise.answer.join(" ")}`);
+            }}
+          >
+            Verificar
+          </MainButton>
+        </div>
+      )}
+    </>
+  );
+}
+
+// R08 na_grade and R09 separe_nas_cestas: the person picks an item, then the place it goes (a cell of the 2x2 grid, or
+// a basket); a tap on a placed item takes it back. Each item put in the wrong place counts as a mistake.
+function Sort({
+  prompt,
+  items,
+  places,
+  grid,
+  onDone,
+}: {
+  prompt: string;
+  items: { text: string; place: number }[];
+  /** Each place's name, read out; for the grid, row by row. */
+  places: readonly string[];
+  grid?: { rows: readonly string[]; columns: readonly string[] };
+  onDone: Done;
+}) {
+  const [order] = useState(() => shuffled(items.map((_, i) => i)));
+  const [at, setAt] = useState<(number | null)[]>(() => items.map(() => null));
+  const [held, setHeld] = useState<number | null>(null);
+  const [checked, setChecked] = useState(false);
+  const loose = order.filter((i) => at[i] === null);
+
+  const drop = (place: number) => {
+    if (held === null) return;
+    setAt(at.map((a, i) => (i === held ? place : a)));
+    setHeld(null);
+  };
+  const tile = (i: number) => (
+    <button
+      key={i}
+      type="button"
+      className={p.tile}
+      aria-pressed={held === i}
+      data-state={checked ? (at[i] === items[i]!.place ? "ok" : "no") : undefined}
+      disabled={checked}
+      onClick={() => {
+        if (at[i] === null) setHeld(held === i ? null : i);
+        else setAt(at.map((a, j) => (j === i ? null : a)));
+      }}
+    >
+      {items[i]!.text}
+    </button>
+  );
+  const place = (n: number) => (
+    <div key={n} className={p.place}>
+      <button type="button" className={p.placeName} disabled={checked || held === null} aria-label={`Pôr em ${places[n]}`} onClick={() => drop(n)}>
+        {grid ? <span className="sr-only">{places[n]}</span> : places[n]}
+      </button>
+      <div className={p.placed}>{order.filter((i) => at[i] === n).map(tile)}</div>
+    </div>
+  );
+
+  return (
+    <>
+      <h1 className={p.prompt}>{prompt}</h1>
+      {grid ? (
+        <div className={p.grid}>
+          <span />
+          {grid.columns.map((column) => (
+            <b key={column}>{column}</b>
+          ))}
+          {grid.rows.map((row, r) => [<b key={row}>{row}</b>, place(r * 2), place(r * 2 + 1)])}
+        </div>
+      ) : (
+        <div className={p.baskets}>{places.map((_, n) => place(n))}</div>
+      )}
+      {loose.length > 0 && <div className={p.bank}>{loose.map(tile)}</div>}
+      {!checked && (
+        <div className={p.action}>
+          <MainButton
+            disabled={loose.length > 0}
+            onClick={() => {
+              setChecked(true);
+              const wrong = items.filter((item, i) => at[i] !== item.place).length;
+              onDone(wrong === 0, wrong, wrong === 0 ? undefined : `Quase. ${items.length - wrong} de ${items.length} no lugar certo.`);
+            }}
+          >
+            Verificar
+          </MainButton>
+        </div>
+      )}
+    </>
+  );
+}
+
+// R12 "Explique para o Arandu": the person explains in their own words and the API reads which of the exercise's ideas
+// they got. It is a reading, never a score: it never costs a life.
+function Explain({ chapter, exercise, onDone }: { chapter: ChapterContent; exercise: Of<"explique_para_o_arandu">; onDone: Done }) {
+  const [text, setText] = useState("");
+  const [reply, setReply] = useState<ExplainReply | null>(null);
+  const send = useAttempt();
+  return (
+    <>
+      <h1 className={p.prompt}>{exercise.prompt}</h1>
+      {reply ? (
+        <>
+          <p className={p.explained}>{reply.reply}</p>
+          {/* What Arandu looked for, as a checklist to read, not options to tap. */}
+          <p className={p.label}>As ideias da lição</p>
+          <ul className={p.ideas}>
+            {reply.ideas.map((idea) => (
+              <li key={idea.text} data-got={idea.got || undefined}>
+                <span className="sr-only">{idea.got ? "Você falou: " : "Faltou: "}</span>
+                {idea.text}
+              </li>
+            ))}
+          </ul>
+          <div className={p.action}>
+            <MainButton onClick={() => onDone(true, 0, "Valeu pela explicação!")}>Continuar</MainButton>
+          </div>
+        </>
+      ) : (
+        <>
+          <textarea
+            className={p.explain}
+            value={text}
+            maxLength={1500}
+            rows={5}
+            placeholder="Explique com as suas palavras"
+            aria-label={exercise.prompt}
+            disabled={send.busy}
+            onChange={(e) => setText(e.target.value)}
+          />
+          {send.failed && (
+            <p className={styles.error} role="alert">
+              Não consegui ler agora. Tenta de novo?
+            </p>
+          )}
+          <div className={p.action}>
+            <MainButton
+              disabled={send.busy || !text.trim()}
+              onClick={() => send.attempt(async () => setReply(await explainToArandu(chapter.discipline.id, chapter.topic.index, text)))}
+            >
+              {send.busy ? "Lendo…" : "Explicar"}
+            </MainButton>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+// escolha_uma, escolha_a_frase_certa and R10 resolva, whose wrong options each name the typical mistake behind them.
+function Choose({ exercise, onDone }: { exercise: Of<"escolha_uma"> | Of<"escolha_a_frase_certa"> | Of<"resolva">; onDone: Done }) {
   const [pick, setPick] = useState<number | null>(null);
   const [checked, setChecked] = useState(false);
   const state = (i: number) => (!checked ? undefined : i === exercise.answer ? "ok" : i === pick ? "no" : undefined);
@@ -306,7 +555,9 @@ function Choose({ exercise, onDone }: { exercise: Of<"escolha_uma"> | Of<"escolh
             disabled={pick === null}
             onClick={() => {
               setChecked(true);
-              onDone(pick === exercise.answer, pick === exercise.answer ? 0 : 1);
+              const right = pick === exercise.answer;
+              const mistake = exercise.kind === "resolva" && pick !== null ? exercise.mistakes[pick] : null;
+              onDone(right, right ? 0 : 1, mistake ? `Quase. ${mistake}` : undefined);
             }}
           >
             Verificar

@@ -26,13 +26,20 @@ const CAT_ROOM = 0.26;
 /** Air above the tallest book, for the ball on the first one, and plank shown below its top. */
 const ABOVE = 0.12;
 const BELOW = 0.06;
+/** A tapped book comes off the shelf to the front, cover out, this share of the frame's height; seconds it takes. */
+const HELD = 0.88;
+const FLY = 0.4;
+/** How far a book under the pointer rises, and how far in front of the others a held book stands. */
+const LIFT = 0.012;
+const FRONT = 0.5;
 
 /**
- * Subjects as the landing's 3D books, standing on its shelf: each title down its spine, the first one glowing with
- * the cat's toy ball on it (where the person starts; the paw is the game's currency, so it marks nothing). Still:
- * drawn once, and again when the canvas changes size.
+ * Subjects as the landing's 3D books, standing on its shelf: each title down its spine, the one at `mark` (the first
+ * unless told; none when out of range) glowing with the cat's toy ball on it (where the person starts or is; the paw
+ * is the game's currency, so it marks nothing). Still: drawn once, and again when the canvas changes size. With onPick
+ * a first tap brings the book to the front, its cover out, to be read; a second tap on it picks it.
  */
-export async function runShelf(host: HTMLElement, titles: string[], onReady: () => void, onPick?: (index: number) => void) {
+export async function runShelf(host: HTMLElement, titles: string[], onReady: () => void, onPick?: (index: number) => void, mark = 0) {
   // The spines print in the page's display font: wait for it, or they print in a fallback.
   const [gltf] = await Promise.all([load(), document.fonts.ready]);
   const kit = makeKit(gltf);
@@ -69,8 +76,9 @@ export async function runShelf(host: HTMLElement, titles: string[], onReady: () 
   row.position.x = -length / 2 + 0.05;
   scene.add(row);
 
-  // The first book glows a little, and the ball rests on it.
-  const first = books[0];
+  // The marked book glows a little, and the ball rests on it.
+  const first = books[mark];
+  let ball: THREE.Object3D | null = null;
   if (first) {
     first.book.traverse((o) => {
       if (o instanceof THREE.Mesh && o.material.userData.print) {
@@ -78,7 +86,7 @@ export async function runShelf(host: HTMLElement, titles: string[], onReady: () 
         o.material.emissiveIntensity = 0.22;
       }
     });
-    const ball = kit.make("Ball");
+    ball = kit.make("Ball");
     ball.position.set(row.position.x + first.book.position.x, first.s.y, 0);
     scene.add(ball);
   }
@@ -92,6 +100,11 @@ export async function runShelf(host: HTMLElement, titles: string[], onReady: () 
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -10, 10);
   camera.position.set(center.x, center.y + 0.2, 3);
   camera.lookAt(center);
+
+  // Where each book stands on the plank, and where a held one stands: centred in the frame, as tall as HELD of it.
+  const rest = books.map(({ book }) => book.position.x);
+  const heldX = center.x - row.position.x;
+  const heldHeight = size.y * HELD;
 
   const draw = () => {
     const { width, height } = canvas.getBoundingClientRect();
@@ -122,17 +135,57 @@ export async function runShelf(host: HTMLElement, titles: string[], onReady: () 
     return null;
   };
   let hot: number | null = null;
+  /** The book held up front, and how far each one is on its way there (0 on the shelf, 1 held). */
+  let held: number | null = null;
+  const flight = books.map(() => 0);
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const place = (i: number) => {
+    const { book, s } = books[i]!;
+    const t = flight[i]!;
+    const f = 1 - (1 - t) ** 3;
+    const k = 1 + (heldHeight / s.y - 1) * f;
+    book.position.set(rest[i]! + (heldX - rest[i]!) * f, (i === hot ? LIFT : 0) * (1 - f) + (center.y - heldHeight / 2) * f, FRONT * f);
+    // A quarter turn brings its front cover round to the camera.
+    book.rotation.y = (-Math.PI / 2) * f;
+    book.scale.setScalar(k);
+  };
+  let frame = 0;
+  let last = 0;
+  const tick = (time: number) => {
+    const step = Math.min((time - last) / 1000, 0.05) / FLY;
+    last = time;
+    let moving = false;
+    for (let i = 0; i < books.length; i++) {
+      const goal = i === held ? 1 : 0;
+      const t = flight[i]!;
+      if (t !== goal) {
+        flight[i] = still ? goal : goal > t ? Math.min(1, t + step) : Math.max(0, t - step);
+        moving = true;
+      }
+      place(i);
+    }
+    if (ball) ball.visible = flight[mark] === 0;
+    renderer.render(scene, camera);
+    frame = moving ? requestAnimationFrame(tick) : 0;
+  };
+  const animate = () => {
+    if (frame) return;
+    last = performance.now();
+    frame = requestAnimationFrame(tick);
+  };
   const onMove = (e: PointerEvent) => {
     const now = under(e);
     if (now === hot) return;
     hot = now;
-    books.forEach(({ book }, i) => (book.position.y = i === hot ? 0.012 : 0));
     canvas.toggleAttribute("data-hot", hot !== null);
-    draw();
+    animate();
   };
+  // A first tap holds the book up front; a tap on the held one picks it; a tap off the books puts it back.
   const onClick = (e: MouseEvent) => {
     const index = under(e);
-    if (index !== null) onPick?.(index);
+    if (index !== null && index === held) return onPick?.(index);
+    held = index;
+    animate();
   };
   if (onPick) {
     canvas.addEventListener("pointermove", onMove);
@@ -143,6 +196,7 @@ export async function runShelf(host: HTMLElement, titles: string[], onReady: () 
     stop() {
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("click", onClick);
+      cancelAnimationFrame(frame);
       observer.disconnect();
       kit.dispose();
       renderer.dispose();

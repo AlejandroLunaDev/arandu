@@ -1,38 +1,51 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useWalkOff } from "@/app-shell/walk-off";
-import { BookPages } from "@/landing/book/book-pages";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { leagueOf } from "@/landing/stage/cat-url";
 import { FrameCredits } from "@/landing/stage/stage";
 import stage from "@/landing/stage/stage.module.css";
 import { Loading } from "@/ui/loading";
 import styles from "./room.module.css";
 
-// Whether the room has been up once in this page's life: only the first entry shows the loading, as coming back
-// from the path he walks in and covers it.
-let shown = false;
+// The rooms that have been up once in this page's life, or that he is walking to: only a room's first entry shows the
+// loading, as walking in he covers it.
+const shown = new Set<string>();
 
-// The Quarto's 3D room: the landing's stage (run-stage) with one room, "quarto" (rooms.ts), on an anchor along the
+// One of the app's 3D rooms: the landing's stage (run-stage) with one room, "quarto" or "estudo" (rooms.ts), on an anchor along the
 // bottom of the space between the top line and the ways on. The scene bounds its physics (data-pin: its top is the
 // ceiling; data-sides: its sides are the walls) and, on a wide screen, the canvas is cut to its column. three.js loads
 // in its own chunk, after the page is up.
 
-const warmTower = () => {
+/** Starts the path's downloads, so the tower is up when Arandu has walked off to it. */
+export const warmTower = () => {
   const room = document.querySelector("[data-room]");
   import("@/caminho/tower-scene")
     .then(({ preloadTower }) => preloadTower(room && leagueOf(room)))
     .catch((error: unknown) => console.error("The path's tower could not preload", error));
 };
 
-export function RoomStage() {
+/** Starts the study's downloads (Sophia; the rest the Quarto already has) while he walks off to it: no loading there. */
+export const warmStudy = () => {
+  shown.add("estudo");
+  fetch("/models/sophia.glb").catch((error: unknown) => console.error("The study could not preload", error));
+};
+
+/**
+ * `room`: which one. `subjects`: for the study, its shelf's books and the one the person is on (rooms.ts
+ * estudoRoom), read once when the stage starts. `children`: what lies over the room (the Quarto's open book).
+ */
+export function RoomStage({
+  room = "quarto",
+  subjects,
+  children,
+}: {
+  room?: "quarto" | "estudo";
+  subjects?: { list: { id: number; name: string }[]; current: number | null };
+  children?: ReactNode;
+}) {
   const scene = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
-  const [first] = useState(() => !shown);
-
-  // A way to the path: he gets down and walks off to the right, as the path's tower has him come in from the left. The
-  // tower's 3D loads meanwhile, so the path shows no loading.
-  useWalkOff("/app/caminho", "Tô indo pro caminho!", warmTower);
+  const [first] = useState(() => !shown.has(room));
 
   useEffect(() => {
     const el = host.current;
@@ -52,7 +65,7 @@ export function RoomStage() {
       .then(({ runStage }) => {
         if (cancelled) return;
         stop = runStage(el);
-        shown = true;
+        shown.add(room);
       })
       .catch((error: unknown) => console.error("The 3D room could not load", error));
     return () => {
@@ -60,11 +73,18 @@ export function RoomStage() {
       watcher.disconnect();
       stop?.();
     };
+    // The stage starts once per room; it reads the anchor's data then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
     <div ref={scene} data-scene data-pin data-sides className={styles.scene}>
-      <span data-room="quarto" className={styles.anchor} />
+      <span
+        data-room={room}
+        data-subjects={subjects && JSON.stringify(subjects.list)}
+        data-current={subjects?.current ?? undefined}
+        className={styles.anchor}
+      />
       {first && (
         <div className={styles.wait}>
           <Loading />
@@ -75,8 +95,7 @@ export function RoomStage() {
         <p data-say data-quiet className={`${stage.say} type-small`} />
       </div>
       <FrameCredits />
-      {/* A book off the shelves opens over the room: its profession's pages (the landing's). */}
-      <BookPages />
+      {children}
     </div>
   );
 }

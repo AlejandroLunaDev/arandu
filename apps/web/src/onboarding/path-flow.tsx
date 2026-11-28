@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { signInWithGoogle } from "@/auth/actions";
 import { useAttempt } from "@/ui/use-attempt";
-import { getCareerPaths, getChapter, isGuest, saveJourney } from "./actions";
+import { getCareerPaths, getSample, isGuest, saveJourney } from "./actions";
 import { AgeView, DoneView, GoogleView, HowView, RhythmView, SemesterView } from "./path-steps";
 import { Loading } from "@/ui/loading";
 import type { PlaceCourse } from "./places";
@@ -17,7 +17,7 @@ type Step = "semester" | "rhythm" | "how" | "chapter" | "done" | "age" | "google
 const SAMPLE = new Set<ChapterContent["exercises"][number]["kind"]>(["escolha_uma", "una_os_pares", "verdadeiro_ou_falso", "complete_a_frase"]);
 const sample = (c: ChapterContent): ChapterContent => ({ ...c, exercises: c.exercises.filter((e) => SAMPLE.has(e.kind)) });
 
-// O11-O21, after the person picked a course at O10: its first semester, the weekly goal, a sample of the first chapter
+// O11-O21, after the person picked a course at O10: its first semester, the weekly goal, a sample of the first chapter (its first lesson)
 // (its cards and basic exercises), its end, the age and Google. Each choice is saved to the journey as it is made;
 // the sample is not: inside the app, chapter 1 starts from zero as a full round.
 export function PathFlow({ course, onBack }: { course: PlaceCourse; onBack: () => void }) {
@@ -49,7 +49,7 @@ export function PathFlow({ course, onBack }: { course: PlaceCourse; onBack: () =
   useEffect(() => {
     // A failed prefetch is not an error yet: "Continuar" asks again.
     if (firstId !== undefined)
-      getChapter(firstId, 0).then((s) => setLoaded({ id: firstId, chapter: sample(s) }), () => undefined);
+      getSample(firstId).then((s) => setLoaded({ id: firstId, chapter: sample(s) }), () => undefined);
   }, [firstId]);
 
   if (!path || !first)
@@ -112,7 +112,7 @@ export function PathFlow({ course, onBack }: { course: PlaceCourse; onBack: () =
         onBack={() => setStep("rhythm")}
         onNext={() =>
           attempt(async () => {
-            if (!chapter) setLoaded({ id: first.disciplineId, chapter: sample(await getChapter(first.disciplineId, 0)) });
+            if (!chapter) setLoaded({ id: first.disciplineId, chapter: sample(await getSample(first.disciplineId)) });
             setStep("chapter");
           })
         }

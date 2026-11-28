@@ -94,10 +94,18 @@ export async function runCat(host: HTMLElement, mood: CatMood, onReady: () => vo
   // Framed on him sitting, skinned (the bind pose stands taller): feet near the bottom, a little air above for a hop.
   cat.update({ sit: 1, lie: 0, hold: 0, lids: 0, leap: 0, air: 0, stride: 0, tap: 0, ears: 0, look: null }, 0, 0);
   cat.root.updateMatrixWorld(true);
-  cat.root.traverse((o) => {
-    if (o instanceof THREE.SkinnedMesh) o.computeBoundingBox();
-  });
-  const box = new THREE.Box3().setFromObject(cat.root);
+  // On his body alone: the dressed model's outfits (worn or not) bind far from him, mestre's tassel some 54 m away,
+  // and would frame him as a dot.
+  const box = new THREE.Box3();
+  const body = (o: THREE.Object3D) => {
+    if (o.name.startsWith("Outfit_")) return;
+    if (o instanceof THREE.SkinnedMesh) {
+      o.computeBoundingBox();
+      box.expandByObject(o);
+    }
+    o.children.forEach(body);
+  };
+  body(cat.root);
   const size = box.getSize(new THREE.Vector3());
   const half = Math.max(size.x, size.y * 1.1) * 0.54;
   const camera = new THREE.OrthographicCamera(-half, half, half, -half, -10, 10);

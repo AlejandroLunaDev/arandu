@@ -8,7 +8,8 @@ import { useEffect } from "react";
  * calls `go` once he is out of sight; the nav marks `href` as current meanwhile.
  */
 export const LEAVE_EVENT = "arandu:leave";
-export type Leave = { href: string; say: string; go: () => void };
+/** `side`: the screen side he walks off by, the side of the link that was tapped (its `data-walk`, right unless "left"). */
+export type Leave = { href: string; say: string; go: () => void; side: "left" | "right" };
 /** The longest his walk may hold the app back (ms). */
 const LEAVE_MAX = 6000;
 /** How long after a walk-off the next screen may still take him as walking in (ms). */
@@ -50,7 +51,8 @@ export function useWalkOff(href: string, say: string, warm?: () => void) {
       };
       const timer = setTimeout(go, LEAVE_MAX);
       // No scene took it (no WebGL, or not up yet): straight there.
-      if (dispatchEvent(new CustomEvent<Leave>(LEAVE_EVENT, { detail: { href, say, go }, cancelable: true }))) go();
+      const side = link.dataset.walk === "left" ? "left" : "right";
+      if (dispatchEvent(new CustomEvent<Leave>(LEAVE_EVENT, { detail: { href, say, go, side }, cancelable: true }))) go();
     };
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);

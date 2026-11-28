@@ -10,7 +10,7 @@ import c from "./caminho.module.css";
 // per lesson, and Arandu on the next one. The wallet rides along at the top.
 // shortcut: the board's parts ("Parte 1 · Membro superior"), class hours and "Pausa pra rever" chapters are not in the
 // API yet; the path shows the chapters and their lessons alone until they are.
-export function PathMap({ home, book, course, next }: { home: Home; book: BookProgress; course: string | null; next: PathSubject | null }) {
+export function PathMap({ home, book, titles, course, next }: { home: Home; book: BookProgress; titles: string[][]; course: string | null; next: PathSubject | null }) {
   const { wallet, week } = home;
   const total = book.chapters.length;
   const done = book.chapters.filter((chapter) => chapter.state === "done").length;
@@ -47,7 +47,7 @@ export function PathMap({ home, book, course, next }: { home: Home; book: BookPr
         </p>
       </header>
 
-      <Tower book={book} wallet={wallet} />
+      <Tower book={book} titles={titles} wallet={wallet} />
       {next && <NextBook subject={next} />}
     </main>
   );

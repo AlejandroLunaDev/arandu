@@ -63,7 +63,7 @@ export function SemesterView({ course, path, onPick, ...next }: Next & { course:
         </div>
         {first &&
           (path.subjects.length > 1 ? (
-            <p className={p.why}>Toca num livro pra começar por ele.</p>
+            <p className={p.why}>Toca num livro pra ver de perto, e de novo pra começar por ele.</p>
           ) : (
             <p className={p.why}>
               A bolinha marca onde você começa: <strong className={p.paw}>{first.name}</strong>.
