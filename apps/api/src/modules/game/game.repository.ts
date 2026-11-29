@@ -142,12 +142,15 @@ export class GameRepository {
     return row;
   }
 
-  /** A round's seats, with each player's nickname; `personality` marks an NPC. */
+  /** A round's seats, with each player's nickname and avatar; `personality` marks an NPC. */
   private seats(tx: Tx, round: string) {
-    return tx<(Member & { nickname: string | null })[]>`
-      select m.user_id as id, m.league::int as league, m.room::int as room, n.personality, p.nickname
+    return tx<
+      (Member & { nickname: string | null; avatar_url: string | null })[]
+    >`
+      select m.user_id as id, m.league::int as league, m.room::int as room, n.personality, p.nickname, u.avatar_url
       from public.league_members m
       join public.players p using (user_id)
+      join public.users u on u.id = m.user_id
       left join public.npcs n using (user_id)
       where m.round = ${round}`;
   }
@@ -299,6 +302,7 @@ export class GameRepository {
       return {
         position: r.position,
         nickname: seat.nickname ?? defaultNickname(r.id),
+        avatarUrl: seat.avatar_url,
         sabedoria: r.sabedoria,
         you: r.id === userId,
         demo: r.npc,
