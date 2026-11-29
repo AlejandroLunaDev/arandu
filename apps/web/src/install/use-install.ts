@@ -42,9 +42,23 @@ const subscribe = (listener: () => void) => {
 };
 const never = () => () => {};
 
+let chosen = false;
+const inBrowserNow = () => {
+  try {
+    return (chosen ||= localStorage.getItem(IN_BROWSER) !== null);
+  } catch {
+    return chosen;
+  }
+};
+
 /** "Usar no navegador": from now on this phone's browser opens the app instead of how to install it. */
 export function chooseBrowser() {
-  localStorage.setItem(IN_BROWSER, "1");
+  chosen = true;
+  try {
+    localStorage.setItem(IN_BROWSER, "1");
+  } catch {
+    // No storage (blocked site data, quota): the choice holds for this visit only.
+  }
   emit();
 }
 
@@ -55,7 +69,7 @@ export function chooseBrowser() {
 export function useInstall() {
   const at = useSyncExternalStore(never, where, () => null);
   const prompt = useSyncExternalStore(subscribe, () => deferred, () => null);
-  const inBrowser = useSyncExternalStore(subscribe, () => localStorage.getItem(IN_BROWSER) !== null, () => false);
+  const inBrowser = useSyncExternalStore(subscribe, inBrowserNow, () => false);
   const install = prompt
     ? async () => {
         await prompt.prompt();
