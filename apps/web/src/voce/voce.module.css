@@ -401,8 +401,28 @@
   max-height: 38px;
 }
 
-.ach li[data-off] {
-  color: var(--border-strong);
+.ach b {
+  font-weight: 600;
+}
+
+.ach small {
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 13px;
+}
+
+/* How far a locked one is (4 de 7), under how it is earned. */
+.ach em {
+  margin-top: auto;
+  color: var(--amber-300);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ach li[data-off] b {
+  color: var(--text-muted);
 }
 
 .ach li[data-off] > span:first-child {
