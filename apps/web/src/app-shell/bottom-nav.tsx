@@ -4,7 +4,7 @@ import type { League } from "@arandu/contracts";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { LeagueSheet } from "@/room/league-sheet";
 import { NavSheet } from "./nav-sheet";
 import { LEAVE_EVENT, type Leave } from "./walk-off";
@@ -14,6 +14,11 @@ import styles from "./bottom-nav.module.css";
 // over the screen the person is on (nav-sheet.tsx): a fish for the Loja (it takes peixinhos), a graduation cap for
 // Você, and between them the person's league, its laurel. As on Clash Royale: an open place's thing rises out of the
 // bar, named, and lives in a loop.
+
+/** A sideways swipe that takes a way: the least distance (CSS px), how much straighter than up or down, the most time (ms). */
+const SWIPE = { min: 70, straight: 1.8, ms: 600 };
+// Where a swipe may not start: the page's own controls, the sheets, the caixa over the screen, an open book's pages.
+const NO_SWIPE = 'a, button, input, textarea, dialog, [role="dialog"], [data-pages]';
 
 type Way = { href: string; label: string; icon: string; side: "left" | "right" };
 // Each way's own thing from the 3D kit, over its name on the board: the sofa, the books, the cat tower.
@@ -50,8 +55,53 @@ export function BottomNav({ league, loja, voce }: { league: League; loja: ReactN
     return () => removeEventListener(LEAVE_EVENT, onLeave);
   }, []);
   const goingTo = going?.from === pathname ? going.href : null;
+
+  // A sideways swipe across the screen takes the way on that side, as on a phone's home screens: the finger going left
+  // brings the screen on the right, by its board's link, so Arandu walks off as at a tap. Not while the finger is
+  // something else's: a toy held or the room panned (run-stage: data-grab), a book held or open, a shelf zoomed in, or
+  // a sheet open.
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    let from: { x: number; y: number; t: number } | null = null;
+    const busy = () => {
+      const html = document.documentElement.dataset;
+      return (
+        "grab" in html || "held" in html || "book" in html || "zoom" in html || !!document.querySelector("dialog[open]")
+      );
+    };
+    const onStart = (e: TouchEvent) => {
+      const touch = e.touches[0];
+      const target = e.target instanceof Element ? e.target : null;
+      from =
+        e.touches.length === 1 && touch && !target?.closest(NO_SWIPE) && !busy()
+          ? { x: touch.clientX, y: touch.clientY, t: e.timeStamp }
+          : null;
+    };
+    const onMove = (e: TouchEvent) => {
+      if (from && (e.touches.length > 1 || busy())) from = null;
+    };
+    const onEnd = (e: TouchEvent) => {
+      const touch = e.changedTouches[0];
+      const start = from;
+      from = null;
+      if (!start || !touch) return;
+      const dx = touch.clientX - start.x;
+      const dy = touch.clientY - start.y;
+      if (Math.abs(dx) < SWIPE.min || Math.abs(dx) < Math.abs(dy) * SWIPE.straight || e.timeStamp - start.t > SWIPE.ms)
+        return;
+      nav.current?.querySelector<HTMLAnchorElement>(`[data-side="${dx < 0 ? "right" : "left"}"] a`)?.click();
+    };
+    addEventListener("touchstart", onStart, { passive: true });
+    addEventListener("touchmove", onMove, { passive: true });
+    addEventListener("touchend", onEnd, { passive: true });
+    return () => {
+      removeEventListener("touchstart", onStart);
+      removeEventListener("touchmove", onMove);
+      removeEventListener("touchend", onEnd);
+    };
+  }, []);
   return (
-    <nav aria-label="Principal" className={`${styles.nav} pb-safe`}>
+    <nav ref={nav} aria-label="Principal" className={`${styles.nav} pb-safe`}>
       {/* The ways on: a wooden board at each edge, staked on the bar and pointing out, the side Arandu walks off by. */}
       {(["left", "right"] as const).map((side) => (
         <div key={side} className={styles.edge} data-side={side}>

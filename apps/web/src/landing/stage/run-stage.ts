@@ -655,7 +655,11 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
     if (subject) return holdSubject(subject);
     const hit = pick(e.clientX, e.clientY);
     if (!hit) {
-      if (free && camera.zoom > 1 && !zoomed && target && free.scene.contains(target)) pan = { wx: worldX(e.clientX), wy: worldY(e.clientY) };
+      if (free && camera.zoom > 1 && !zoomed && target && free.scene.contains(target)) {
+        pan = { wx: worldX(e.clientX), wy: worldY(e.clientY) };
+        // The finger is the room's: the nav's sideways swipe (bottom-nav.tsx) leaves it alone.
+        document.documentElement.dataset.grab = "";
+      }
       return;
     }
     const name = String(hit.prop.userData.prop ?? "");
@@ -667,6 +671,7 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
       // No text selection while it is held.
       e.preventDefault();
       holding = { i: hit.i, prop: hit.prop };
+      document.documentElement.dataset.grab = "";
       document.body.style.cursor = "grabbing";
       return;
     }
@@ -1075,6 +1080,7 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
     fingers.delete(e.pointerId);
     if (fingers.size < 2) pinch = nearPinch = null;
     pan = null;
+    delete document.documentElement.dataset.grab;
     if (plaquePressed) {
       plaquePressed = false;
       if (e.type === "pointerup" && overPlaque(e.clientX, e.clientY)) window.open(GITHUB_URL, "_blank", "noopener,noreferrer");
@@ -1774,6 +1780,7 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
     delete document.documentElement.dataset.zoom;
     delete document.documentElement.dataset.book;
     delete document.documentElement.dataset.held;
+    delete document.documentElement.dataset.grab;
     if (site) delete site.dataset.on;
     document.body.style.cursor = "";
     removeEventListener("pointerdown", onDown);
