@@ -68,8 +68,11 @@ type Props = {
   failed: boolean;
   lives?: Lives;
   onClose: () => void;
-  /** `missed`: the exercises missed at least once, by their place in the chapter's list. */
-  onDone: (mistakes: number, missed: number[]) => void;
+  /**
+   * `missed`: the exercises missed at least once, by their place in the chapter's list. `livesLost`: the exercises
+   * answered wrong, each a life (an exercise missed twice is two); `mistakes` also counts slips inside an exercise.
+   */
+  onDone: (mistakes: number, missed: number[], livesLost: number) => void;
 };
 
 export function ChapterView({ chapter, caption, busy, failed, lives, onClose, onDone }: Props) {
@@ -77,6 +80,7 @@ export function ChapterView({ chapter, caption, busy, failed, lives, onClose, on
   const [queue, setQueue] = useState(() => chapter.exercises.map((_, i) => i));
   const [attempt, setAttempt] = useState(0);
   const [mistakes, setMistakes] = useState(0);
+  const [livesLost, setLivesLost] = useState(0);
   const [sheet, setSheet] = useState<{ right: boolean; title: string } | null>(null);
   // Every exercise is right: the result is being saved, or failed to and waits for another try.
   const [ended, setEnded] = useState(false);
@@ -95,13 +99,14 @@ export function ChapterView({ chapter, caption, busy, failed, lives, onClose, on
     setSheet({ right, title: title ?? (right ? "Isso!" : "Quase.") });
     if (right) return;
     if (current !== undefined && !missed.includes(current)) setMissed([...missed, current]);
+    setLivesLost(livesLost + 1);
     if (!lives) return;
     const left = Math.max(0, hearts - 1);
     setHearts(left);
     lives.onLeft(left);
   };
-  // The API takes up to 100 mistakes a chapter.
-  const save = () => onDone(Math.min(mistakes, 100), missed);
+  // The API takes up to 100 mistakes and 100 lives lost a chapter.
+  const save = () => onDone(Math.min(mistakes, 100), missed, Math.min(livesLost, 100));
   /** `reread`: back to the cards first, then on with the exercises. */
   const next = (reread = false) => {
     const rest = afterAnswer(queue, sheet!.right);

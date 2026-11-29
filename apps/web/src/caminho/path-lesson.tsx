@@ -84,7 +84,7 @@ export function PathLesson({ wallet }: { wallet: Wallet }) {
         goOn: () => continueLesson(disciplineId, topic, lesson.index),
       }}
       onClose={back}
-      onDone={(_, missed) =>
+      onDone={(_, missed, livesLost) =>
         attempt(async () => {
           const saved = await finishLesson(
             disciplineId,
@@ -96,6 +96,7 @@ export function PathLesson({ wallet }: { wallet: Wallet }) {
                 ? [{ topic: exercise.topic, index: exercise.index }]
                 : [];
             }),
+            livesLost,
           );
           const now = { ...saved, caixa: null };
           keepLesson({ finished: now });
