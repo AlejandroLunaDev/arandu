@@ -43,12 +43,12 @@ A decisão é sua: continuar, experimentar outro curso ou voltar a um que já te
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src=".github/readme/sonho.webp" alt="Um toque no almofada do sofá e o Arandu dorme; no sonho dele, uma conversa de verdade" width="220"></td>
+    <td align="center" width="33%"><img src=".github/readme/sonho.webp" alt="Um toque na almofada do sofá e o Arandu dorme; no sonho dele, uma conversa de verdade" width="220"></td>
     <td align="center" width="33%"><img src=".github/readme/loja.webp" alt="A Loja: a oferta da semana, caixas e itens comprados com peixinhos e patinhas" width="220"></td>
     <td align="center" width="33%"><img src=".github/readme/liga.webp" alt="A Liga Calouro: a tabela, com o gato de cada participante" width="220"></td>
   </tr>
   <tr>
-    <td valign="top"><b>Conversar no sonho.</b> Um toque no almofada e o Arandu dorme: no sonho dele, vocês conversam. Ele lembra do que você contou.</td>
+    <td valign="top"><b>Conversar no sonho.</b> Um toque na almofada e o Arandu dorme: no sonho dele, vocês conversam. Ele lembra do que você contou.</td>
     <td valign="top"><b>A Loja.</b> Peixinhos e patinhas viram caixas surpresa e itens.</td>
     <td valign="top"><b>A Liga.</b> Quem aprende ganha sabedoria e sobe de liga.</td>
   </tr>

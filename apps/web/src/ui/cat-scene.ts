@@ -12,7 +12,7 @@ import { TILT } from "@/landing/stage/rooms";
  * last. "surprised" jerks upright once and then sits wide-eyed; "angry" is a playful cross, never at the person.
  * "walk" steps on the spot, seen from the side and headed right: whoever shows him moves his box along.
  */
-export type CatMood = "sit" | "lie" | "read" | "hop" | "stand" | "walk" | "surprised" | "angry" | "sad";
+export type CatMood = "sit" | "lie" | "sleep" | "read" | "hop" | "stand" | "walk" | "surprised" | "angry" | "sad";
 
 // One download of each model for every cat on the page; each cat gets its own copy of the skinned model.
 const models = new Map<string, Promise<GLTF>>();
@@ -31,6 +31,7 @@ type Target = { sit: number; lie: number; hold: number; lids: number; ears: numb
 const TARGET: Record<CatMood, Target> = {
   sit: { sit: 1, lie: 0, hold: 0, lids: 0, ears: 0, arch: 0 },
   lie: { sit: 1, lie: 1, hold: 0, lids: 0.35, ears: 0, arch: 0 },
+  sleep: { sit: 1, lie: 1, hold: 0, lids: 1, ears: 0, arch: 0 },
   read: { sit: 1, lie: 0, hold: 1, lids: 0.25, ears: 0, arch: 0 },
   hop: { sit: 0, lie: 0, hold: 0, lids: 0, ears: 0, arch: 0 },
   stand: { sit: 0, lie: 0, hold: 0, lids: 0, ears: 0, arch: 0 },

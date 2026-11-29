@@ -49,11 +49,18 @@ export function DreamChat({ onWake }: { onWake: () => void }) {
     if (erasing) cancel.current?.focus();
   }, [erasing]);
 
+  // The chat on screen, for a reply that comes back after the person moved to another one (or deleted them all).
+  const shown = useRef(chat);
+  useEffect(() => {
+    shown.current = chat;
+  }, [chat]);
+
   const send = (text: string) => {
     const asked: Chat = { ...chat, said: [...chat.said, { who: "you", text, sources: [] }] };
     setChat(asked);
     talk.attempt(async () => {
       const { sessionId, reply, sources } = await talkHome(text, asked.sessionId);
+      if (shown.current !== asked) return;
       setChat({ sessionId, said: [...asked.said, { who: "arandu", text: reply, sources }] });
       setFresh(asked.said.length);
     });
@@ -84,7 +91,8 @@ export function DreamChat({ onWake }: { onWake: () => void }) {
       // can outlive it, so the list is asked again rather than emptied.
       await forgetChats();
       setErasing(false);
-      if (chat.sessionId) setChat(NEW);
+      setChat(NEW);
+      setFresh(-1);
       await listChats();
     });
 
@@ -132,7 +140,7 @@ export function DreamChat({ onWake }: { onWake: () => void }) {
           (it is his dream) and sits up to think a reply; he is the way back: a tap wakes him on his sofa. */}
       <div className={styles.foot}>
         <button type="button" className={styles.wake} aria-label="Acordar o Arandu e voltar pro quarto" onClick={() => dialog.current?.close()}>
-          <Cat mood={talk.busy ? "sit" : "lie"} size={72} label="" className={styles.cat} />
+          <Cat mood={talk.busy ? "sit" : "sleep"} size={72} label="" className={styles.cat} />
           <span aria-hidden="true">Acordar</span>
         </button>
         <Composer placeholder="Mensagem" busy={talk.busy} onSend={send} echo={false} />

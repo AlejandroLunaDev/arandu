@@ -1412,7 +1412,9 @@ ${shader.fragmentShader}`.replace(
     const y = Math.round(screenY(chatAt.y));
     const size = Math.round(CHAT_PILLOW.size * chatRoom.k);
     if (x === chatSeen.x && y === chatSeen.y && size === chatSeen.size) return;
-    Object.assign(chatSeen, { x, y, size });
+    chatSeen.x = x;
+    chatSeen.y = y;
+    chatSeen.size = size;
     chatButton.style.setProperty("--chat-x", `${x}px`);
     chatButton.style.setProperty("--chat-y", `${y}px`);
     chatButton.style.setProperty("--chat-size", `${size}px`);
@@ -1438,6 +1440,7 @@ ${shader.fragmentShader}`.replace(
   const onWake = () => {
     chatHot.dream = false;
     leaving = "";
+    line = ""; // so the next way into the dream is said again
     sayUntil = 0;
     if (bubble) delete bubble.dataset.on;
     life.wake();

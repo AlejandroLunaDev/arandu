@@ -9,15 +9,13 @@ import { BookPages } from "@/landing/book/book-pages";
 import { greetHome } from "./actions";
 import { DailyGift } from "./daily-gift";
 import { DreamChat } from "./dream-chat";
-import { greetingSaid, keepGreeting, readGreeting, sayGreeting, watchGreeting } from "./home-chat";
+import { askGreeting, greetingSaid, keepGreeting, readGreeting, sayGreeting, watchGreeting } from "./home-chat";
 import { RoomStage, warmStudy, warmTower } from "./room-stage";
 import styles from "./room.module.css";
 
 const DAYS = ["S", "T", "Q", "Q", "S", "S", "D"];
 // The API counts the week in São Paulo time (progress.repository TIME_ZONE), so "today" is that date there.
 const dayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" });
-// Asked once per tab: a remount (strict mode, a way back to the Quarto) must not greet again while it is on its way.
-let greetingAsked = false;
 
 // S1, the room: this week's ratinhos and the wallet on one line, the day's gift, and Arandu's living room in 3D
 // (RoomStage): his sofa and shelves of professions to open, as the landing's. The ways on are the bottom nav's signpost.
@@ -33,15 +31,14 @@ export function HomeView({ home, existing }: { home: Home; existing: boolean }) 
   // shows no loading.
   useWalkOff("/app/caminho", "Tô indo pro caminho!", warmTower);
   useWalkOff("/app/catalogo", "Vou pegar um livro!", warmStudy);
-  // Arandu greets the person once per app entry (the tab), with what he remembers of them.
+  // Arandu greets the person once per page load, with what he remembers of them.
   const stored = useSyncExternalStore(watchGreeting, readGreeting, () => "");
   // Once per page load: back from another screen, he is past it.
   const [greeting] = useState(() => (greetingSaid() ? "" : null));
   const hello = greeting ?? (stored || undefined);
   useEffect(() => () => void (hello && sayGreeting()), [hello]);
   useEffect(() => {
-    if (readGreeting() || greetingAsked) return;
-    greetingAsked = true;
+    if (!askGreeting()) return;
     greetHome()
       .then(({ reply }) => keepGreeting(reply))
       .catch((error: unknown) => console.error("Arandu's greeting could not load", error));

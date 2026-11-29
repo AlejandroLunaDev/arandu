@@ -493,7 +493,8 @@ export function makeLife(rooms: Room[], world: (room: number) => RoomPhysics | n
       speed = SPEED;
       lidsTo = 0;
       lieTo = 0;
-      if (!told) asleep();
+      // Cut short by a walk-off (a tap on the nav while he dozes), the app is leaving: no dream to open.
+      if (!told && !exiting) asleep();
     }
   }
 

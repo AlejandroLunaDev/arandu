@@ -1,20 +1,18 @@
-// Arandu's greeting as the person comes into the app, held by the tab: asked once per tab, so a reload shows the same
-// one instead of asking the API again. He says it once: a walk to the path and back finds him past it.
+// Arandu's greeting as the person comes into the app, held by the page load: asked once, said once (a walk to the path
+// and back finds him past it). Never stored past the page: it is one person's, and the next one to come in on this
+// device starts over (onboarding forgets it; a Google sign-in reloads the page).
 
-const KEY = "arandu:greeting";
 let kept = "";
+let asked = false;
+let said = false;
 const listeners = new Set<() => void>();
 
-/** The greeting as stored, "" when there is none: the same string between reads, for useSyncExternalStore. */
-export const readGreeting = () => {
-  try {
-    return (kept ||= sessionStorage.getItem(KEY) ?? "");
-  } catch {
-    return kept;
-  }
-};
+/** The greeting, "" while there is none: the same string between reads, for useSyncExternalStore. */
+export const readGreeting = () => kept;
 
-let said = false;
+/** True the first time on this page load: the one call that asks the API for it. */
+export const askGreeting = () => !asked && (asked = true);
+
 /** Whether he already said it on this page load (said once a Quarto that showed it is left). */
 export const greetingSaid = () => said;
 export const sayGreeting = () => void (said = true);
@@ -26,10 +24,12 @@ export const watchGreeting = (listener: () => void) => {
 
 export function keepGreeting(text: string) {
   kept = text;
-  try {
-    sessionStorage.setItem(KEY, kept);
-  } catch {
-    // No storage (private mode, quota): the tab's copy holds it until a reload.
-  }
   listeners.forEach((listener) => listener());
+}
+
+/** A new person is coming in: what was asked and said for the last one goes. */
+export function forgetGreeting() {
+  kept = "";
+  asked = false;
+  said = false;
 }

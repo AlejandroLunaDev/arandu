@@ -1,8 +1,9 @@
 "use client";
 
 import type { AranduProfile, OnboardingAnswer, OnboardingReply } from "@arandu/contracts";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { signInWithGoogle } from "@/auth/actions";
+import { forgetGreeting } from "@/room/home-chat";
 import { useAttempt } from "@/ui/use-attempt";
 import { answerOnboarding, recommend, saveJourney, startOnboarding } from "./actions";
 import { nextQuestion, toProfileInput, withAnswer } from "./answers";
@@ -25,6 +26,8 @@ const heard = (p: AranduProfile) =>
   [p.likedSubjects, p.hardSubjects, p.interests, p.workStyle, p.admired].some((list) => list.length > 0);
 
 export function OnboardingFlow() {
+  // Someone new: the greeting kept for whoever used the app last on this page load is not theirs.
+  useEffect(forgetGreeting, []);
   // Recomeçar mounts the flow anew: a new conversation, nothing of the last one on screen.
   const [run, setRun] = useState(0);
   return <Flow key={run} onRestart={() => setRun((n) => n + 1)} />;
