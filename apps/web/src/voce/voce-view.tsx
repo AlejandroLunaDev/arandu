@@ -1,4 +1,4 @@
-import type { AchievementCode, Home, League, Me, Summary, Wardrobe } from "@arandu/contracts";
+import type { AchievementCode, Home, League, Me, Summary } from "@arandu/contracts";
 import Image from "next/image";
 import { mine } from "@/app-shell/api";
 import { signOut } from "@/auth/actions";
@@ -23,16 +23,14 @@ const ACHIEVEMENTS: { code: AchievementCode; name: string; art: string }[] = [
  * nav's own reads.
  */
 export async function VoceView({ league, home }: { league: League; home: Home }) {
-  const [summary, me, wardrobe] = await Promise.all([
-    mine<Summary>("/me/summary"),
-    mine<Me>("/auth/me"),
-    mine<Wardrobe>("/me/wardrobe"),
-  ]);
+  const [summary, me] = await Promise.all([mine<Summary>("/me/summary"), mine<Me>("/auth/me")]);
+  // The person's row is always among the league's rows: its nickname is the one the league shows.
+  const nickname = league.rows.find((row) => row.you)?.nickname ?? "";
   const earned = new Set(summary.achievements.map((a) => a.code));
 
   return (
     <div className={styles.voce}>
-      <ProfileEditor cat={catOf(me.avatarUrl)} nickname={wardrobe.nickname} league={league.league} />
+      <ProfileEditor cat={catOf(me.avatarUrl)} nickname={nickname} league={league.league} />
 
       <ul className={styles.nums} aria-label="Seus números">
         <li>

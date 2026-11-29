@@ -17,20 +17,21 @@ export function ProfileEditor({
   league,
 }: {
   cat: CatAvatar | null;
-  nickname: string | null;
+  /** The name the league shows: the one chosen, or the API's "Leitor NNNN" before any. */
+  nickname: string;
   league: { id: LeagueId; name: string };
 }) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState(cat ?? CATS[0]!);
-  const [name, setName] = useState(nickname ?? "");
+  const [name, setName] = useState(nickname);
   const [refused, setRefused] = useState(false);
   const [saving, startSaving] = useTransition();
   const valid = NICKNAME.test(name.trim());
-  const changed = picked !== cat || name.trim() !== (nickname ?? "");
+  const changed = picked !== cat || name.trim() !== nickname;
 
   const save = () =>
     startSaving(async () => {
-      const result = await saveProfile(picked, name);
+      const result = await saveProfile(picked, name.trim() === nickname ? null : name);
       setRefused(result !== null);
       if (!result) setOpen(false);
     });
@@ -52,7 +53,7 @@ export function ProfileEditor({
           </svg>
         </button>
         <div>
-          <h2>{nickname ?? "Sem nome na liga"}</h2>
+          <h2>{nickname}</h2>
           {cat && <p>{BREEDS[cat]}</p>}
           <p className={styles.league}>
             <Image src={`/img/leagues/${league.id}.webp`} alt="" width={22} height={22} />
