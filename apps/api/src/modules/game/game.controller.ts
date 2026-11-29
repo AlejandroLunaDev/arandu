@@ -75,14 +75,14 @@ export class GameController {
     return { experiences, achievements, caixas };
   }
 
-  /** L1: this round's league of LEAGUE_SIZE; reading it settles a finished round. */
+  /** L1: the person's room this round (joined on the first read); reading it settles every finished round. */
   @SkipThrottle({ burst: true, daily: true })
   @Get('league')
   league(@UserId() userId: string): Promise<League> {
     return this.game.league(userId);
   }
 
-  /** L7 was shown. */
+  /** L7, or the demotion, was shown. */
   @Post('league/promotion/seen')
   @HttpCode(204)
   promotionSeen(@UserId() userId: string): Promise<void> {

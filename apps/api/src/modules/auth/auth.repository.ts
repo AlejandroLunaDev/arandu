@@ -89,10 +89,11 @@ export class AuthRepository {
   }
 
   /** Every table holding the person's data cascades from users. Only while still a guest: a parallel sign-in may have
-   * just promoted it into a real account. */
+   * just promoted it into a real account. Never a league NPC, which has no Google identity either. */
   async deleteGuest(id: string): Promise<void> {
     await this
-      .sql`delete from public.users where id = ${id} and google_sub is null`;
+      .sql`delete from public.users u where u.id = ${id} and u.google_sub is null
+        and not exists (select 1 from public.npcs n where n.user_id = u.id)`;
   }
 
   /** Ended sessions are never read again; this keeps them from piling up per user. */

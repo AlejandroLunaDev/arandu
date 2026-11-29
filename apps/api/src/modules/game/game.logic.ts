@@ -17,50 +17,10 @@ export const LEAGUES: { id: LeagueId; name: string }[] = [
   { id: 'filosofo', name: 'Filósofo' },
   { id: 'sabio', name: 'Sábio' },
 ];
-// Small for the demo, so a few test accounts fill a league (#150).
-export const LEAGUE_SIZE = 6;
-export const PROMOTE_TOP = 3;
 
-const RIVALS = [
-  'Coruja Noturna',
-  'Lápis Veloz',
-  'Marca-Texto',
-  'Nota Dez',
-  'Café e Livros',
-  'Pergunta Boa',
-  'Caderno Azul',
-  'Leitora Voraz',
-  'Rascunho',
-  'Ideia Fixa',
-  'Sublinhado',
-  'Ponto e Vírgula',
-  'Fichamento',
-  'Biblioteca Viva',
-];
-
-function seeded(...parts: (string | number)[]): number {
+/** A stable 32-bit number from its parts. */
+export function seeded(...parts: (string | number)[]): number {
   return createHash('sha256').update(parts.join(':')).digest().readUInt32BE(0);
-}
-
-/**
- * Demo rivals of a league round: stable names and a weekly pace of sabedoria, times the weeks of the round gone by
- * (a full 1-day round is 1/7), so a short round asks as much per day as a week does.
- * shortcut: they stand in while there are few people; drop them once leagues fill with real ones.
- */
-export function rivals(
-  rank: number,
-  start: string,
-  count: number,
-  weeks: number,
-) {
-  return Array.from({ length: count }, (_, i) => {
-    const seed = seeded(rank, start, i);
-    const total = (rank - 1) * 15 + (seed % 120);
-    return {
-      nickname: RIVALS[(seed >>> 8) % RIVALS.length] ?? 'Leitor',
-      sabedoria: Math.round(total * weeks),
-    };
-  });
 }
 
 /** The name others see when the person chose none. */
