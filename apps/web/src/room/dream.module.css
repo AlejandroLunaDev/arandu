@@ -143,11 +143,18 @@
   text-underline-offset: 2px;
 }
 
+/* The composer and Arandu on it: he sits on its top edge, so a field that grows with a long message lifts him with it. */
+.foot {
+  position: relative;
+  flex: none;
+}
+
 /* Small, at the bottom of the cat's column by the newest lines, over the composer: a tap wakes him. */
 .wake {
   position: absolute;
-  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 46px);
-  left: max(4px, calc((100% - 480px) / 2 + 4px));
+  bottom: calc(100% + 4px);
+  left: 4px;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;

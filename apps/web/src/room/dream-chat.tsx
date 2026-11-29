@@ -3,7 +3,7 @@
 import type { Conversations, Source } from "@arandu/contracts";
 import { useEffect, useRef, useState } from "react";
 import { safeUrl } from "@/landing/book/book-data";
-import { Said, useReveal } from "@/ui/arandu-says";
+import { useReveal } from "@/ui/arandu-says";
 import { Cat } from "@/ui/cat";
 import { Composer } from "@/ui/composer";
 import { useAttempt } from "@/ui/use-attempt";
@@ -12,9 +12,7 @@ import styles from "./dream.module.css";
 
 type Line = { who: "arandu" | "you"; text: string; sources: Source[] };
 type Chat = { sessionId: string | null; said: Line[] };
-// shortcut: the API adds sessionId to each conversation (#192, backend); until it does, a past chat opens to read and a
-// new line in it starts a new chat. Drop the `& { sessionId?: string }` once the contract has it.
-type Past = Conversations["conversations"][number] & { sessionId?: string };
+type Past = Conversations["conversations"][number];
 
 const NEW: Chat = { sessionId: null, said: [] };
 const day = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", timeZone: "America/Sao_Paulo" });
@@ -60,14 +58,15 @@ export function DreamChat({ onWake }: { onWake: () => void }) {
       setFresh(asked.said.length);
     });
   };
+  // His greeting alone opens a home session too: only the chats the person said something in are theirs to see.
+  const listChats = async () => {
+    const { conversations } = await pastConversations();
+    setChats(conversations.filter((c) => c.kind === "home" && c.messages.some((m) => m.role === "user")));
+  };
   const openMenu = () => {
     setMenu(true);
     setErasing(false);
-    past.attempt(async () => {
-      const { conversations } = await pastConversations();
-      // His greeting alone opens a home session too: only the chats the person said something in are theirs to see.
-      setChats(conversations.filter((c) => c.kind === "home" && c.messages.some((m) => m.role === "user")));
-    });
+    past.attempt(listChats);
   };
   const start = (next: Chat) => {
     setChat(next);
@@ -76,15 +75,17 @@ export function DreamChat({ onWake }: { onWake: () => void }) {
   };
   const reopen = (c: Past) =>
     start({
-      sessionId: c.sessionId ?? null,
+      sessionId: c.sessionId,
       said: c.messages.map((m) => ({ who: m.role === "user" ? "you" : "arandu", text: m.text, sources: [] })),
     });
   const forget = () =>
     erase.attempt(async () => {
+      // It folds what he has not learned yet into his memory first: a couple of seconds. A chat written to meanwhile
+      // can outlive it, so the list is asked again rather than emptied.
       await forgetChats();
-      setChats([]);
       setErasing(false);
-      if (chat.sessionId) start(NEW);
+      if (chat.sessionId) setChat(NEW);
+      await listChats();
     });
 
   return (
@@ -129,11 +130,13 @@ export function DreamChat({ onWake }: { onWake: () => void }) {
 
       {/* One Arandu for the whole talk, by the newest lines: a cat per message would start a 3D scene each. He sleeps
           (it is his dream) and sits up to think a reply; he is the way back: a tap wakes him on his sofa. */}
-      <button type="button" className={styles.wake} aria-label="Acordar o Arandu e voltar pro quarto" onClick={() => dialog.current?.close()}>
-        <Cat mood={talk.busy ? "sit" : "lie"} size={72} label="" className={styles.cat} />
-        <span aria-hidden="true">Acordar</span>
-      </button>
-      <Composer placeholder="Mensagem" busy={talk.busy} onSend={send} echo={false} />
+      <div className={styles.foot}>
+        <button type="button" className={styles.wake} aria-label="Acordar o Arandu e voltar pro quarto" onClick={() => dialog.current?.close()}>
+          <Cat mood={talk.busy ? "sit" : "lie"} size={72} label="" className={styles.cat} />
+          <span aria-hidden="true">Acordar</span>
+        </button>
+        <Composer placeholder="Mensagem" busy={talk.busy} onSend={send} echo={false} />
+      </div>
 
       {menu && (
         <>
@@ -152,7 +155,7 @@ export function DreamChat({ onWake }: { onWake: () => void }) {
                   <button
                     type="button"
                     className={styles.chat}
-                    aria-current={c.sessionId !== undefined && c.sessionId === chat.sessionId ? "true" : undefined}
+                    aria-current={c.sessionId !== null && c.sessionId === chat.sessionId ? "true" : undefined}
                     onClick={() => reopen(c)}
                   >
                     <span>{c.messages.find((m) => m.role === "user")?.text}</span>
@@ -178,7 +181,7 @@ export function DreamChat({ onWake }: { onWake: () => void }) {
                     Cancelar
                   </button>
                   <button type="button" className={styles.erase} disabled={erase.busy} onClick={forget}>
-                    Apagar
+                    {erase.busy ? "Apagando…" : "Apagar"}
                   </button>
                 </div>
               </section>
@@ -196,12 +199,26 @@ export function DreamChat({ onWake }: { onWake: () => void }) {
   );
 }
 
-/** One of Arandu's lines, with the sources it rests on once it is all out. `typed`: he says it word by word. */
+/**
+ * One of Arandu's lines, with the sources it rests on once it is all out. `typed`: he says it word by word, and his
+ * bubble grows with the words (not laid out whole and filled in), the newest word kept in sight.
+ */
 function His({ line, typed }: { line: Line; typed: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
   const { shown, done } = useReveal(typed ? line.text : "");
+  useEffect(() => {
+    if (typed) box.current?.scrollIntoView({ block: "end" });
+  }, [typed, shown]);
   return (
-    <div className={styles.his}>
-      <p>{typed ? <Said text={line.text} shown={shown} /> : line.text}</p>
+    <div ref={box} className={styles.his}>
+      {typed ? (
+        <p>
+          <span className="sr-only">{shown > 0 && line.text}</span>
+          <span aria-hidden="true">{line.text.split(" ").slice(0, shown).join(" ")}</span>
+        </p>
+      ) : (
+        <p>{line.text}</p>
+      )}
       {(!typed || done) &&
         line.sources.map((source) => {
           const url = safeUrl(source.url);
