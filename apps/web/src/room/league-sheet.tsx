@@ -162,8 +162,12 @@ export function LeagueSheet({ league: initial, className }: { league: League; cl
             )}
             <li data-you={row.you || undefined}>
               <b>{row.position}</b>
-              <Avatar src={row.avatarUrl} name={row.you ? "Você" : row.nickname} />
-              <span>{row.you ? "Você" : row.nickname}</span>
+              <Avatar src={row.avatarUrl} name={row.nickname} />
+              {/* The person by the nickname they chose in Você, told apart by the row's highlight. */}
+              <span>
+                {row.nickname}
+                {row.you && <span className="sr-only">, você</span>}
+              </span>
               <span>{row.sabedoria} de sabedoria</span>
             </li>
           </Fragment>
