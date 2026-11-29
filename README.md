@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://aranduvocacional.com"><img src=".github/readme/quarto.png" alt="O quarto do Arandu no site: a TV, o neon, as estantes de livros e o gato" width="100%"></a>
+  <a href="https://aranduvocacional.com"><img src=".github/readme/quarto.webp" alt="O quarto do Arandu no site: a TV, o neon, as estantes de livros, o sofá e o gato andando" width="100%"></a>
 </p>
 
 O **Arandu** é um app de orientação vocacional com inteligência artificial para quem está escolhendo um curso superior no Brasil, em qualquer momento da vida. Quem acompanha é o próprio Arandu, um gato preto curioso e honesto. "Arandu" vem do guarani e quer dizer **sabedoria**.
@@ -26,18 +26,36 @@ Escolhe-se pelo nome da profissão, sem nunca ter experimentado o que se estuda.
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src=".github/readme/conhecer.webp" alt="O Arandu pergunta o que você curte fazer no tempo livre" width="220"></td>
-    <td align="center" width="33%"><img src=".github/readme/opcoes.webp" alt="O curso de Psicologia da USP, com as matérias do primeiro semestre como livros numa estante" width="220"></td>
-    <td align="center" width="33%"><img src=".github/readme/experimentar.webp" alt="Um exercício de Psicologia: Pavlov estudou o condicionamento clássico com quais animais" width="220"></td>
+    <td align="center" width="33%"><img src=".github/readme/conhecer.webp" alt="O Arandu conversa com uma pessoa nova: ela responde do seu jeito e ele pergunta o que a prende" width="220"></td>
+    <td align="center" width="33%"><img src=".github/readme/opcoes.webp" alt="O gato vai até a Biblioteca, onde as matérias do 1º semestre de Jornalismo são livros numa estante" width="220"></td>
+    <td align="center" width="33%"><img src=".github/readme/experimentar.webp" alt="O Caminho: uma torre de gato com os capítulos de uma matéria" width="220"></td>
   </tr>
   <tr>
-    <td valign="top"><b>1 · Conhecer você.</b> O Arandu conversa com você, uma pergunta de cada vez.</td>
-    <td valign="top"><b>2 · Opções reais.</b> Cursos que combinam com você, com as matérias reais do primeiro semestre.</td>
-    <td valign="top"><b>3 · Experimentar.</b> Exercícios curtos de uma matéria de verdade.</td>
+    <td valign="top"><b>1 · Conhecer você.</b> O Arandu conversa com você, do seu jeito, escrevendo ou falando.</td>
+    <td valign="top"><b>2 · Matérias reais.</b> Cada curso abre com as matérias do primeiro semestre.</td>
+    <td valign="top"><b>3 · Experimentar.</b> Capítulos curtos de uma matéria de verdade, no Caminho.</td>
   </tr>
 </table>
 
 A decisão é sua: continuar, experimentar outro curso ou voltar a um que já testou. Cada dado tem fonte pública, e quando um dado não existe, ele não aparece.
+
+## Dá vontade de voltar
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src=".github/readme/sonho.webp" alt="Um toque no almofada do sofá e o Arandu dorme; no sonho dele, uma conversa de verdade" width="220"></td>
+    <td align="center" width="33%"><img src=".github/readme/loja.webp" alt="A Loja: a oferta da semana, caixas e itens comprados com peixinhos e patinhas" width="220"></td>
+    <td align="center" width="33%"><img src=".github/readme/liga.webp" alt="A Liga Calouro: a tabela, com o gato de cada participante" width="220"></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Conversar no sonho.</b> Um toque no almofada e o Arandu dorme: no sonho dele, vocês conversam. Ele lembra do que você contou.</td>
+    <td valign="top"><b>A Loja.</b> Peixinhos e patinhas viram caixas surpresa e itens.</td>
+    <td valign="top"><b>A Liga.</b> Quem aprende ganha sabedoria e sobe de liga.</td>
+  </tr>
+</table>
+
+<p align="center"><img src=".github/readme/ligas.webp" alt="O Arandu em cada uma das seis ligas, de Calouro a Sábio, cada vez mais bem vestido" width="100%"></p>
+<p align="center">Calouro, Veterano, Monitor, Mestre, Filósofo e Sábio: o Arandu se veste melhor a cada liga.</p>
 
 **Feito com dados reais:** 540+ instituições e 7.800+ cursos de São Paulo ([INEP](https://download.inep.gov.br/microdados/microdados_censo_da_educacao_superior_2024.zip)), 66 mil+ matérias das grades de 24 instituições e 2 mil+ fontes públicas citadas.
 
@@ -46,8 +64,9 @@ A decisão é sua: continuar, experimentar outro curso ou voltar a um que já te
 Em desenvolvimento para o **Hack Brasil 2026**, na trilha Acesso à educação.
 
 - ✅ O site, [aranduvocacional.com](https://aranduvocacional.com): o quarto do Arandu em 3D, com os livros dos cursos.
-- ✅ Os dados e a API que conversa com a pessoa.
-- 🛠️ O app ainda está sendo construído.
+- ✅ O app: a conversa de entrada, a Biblioteca, o Caminho com os dois primeiros capítulos de cada matéria dos cursos da demo, a Loja, a Liga e a conversa no sonho.
+- ✅ Os dados e a API que conversa com a pessoa e lembra dela.
+- 🛠️ Mais cursos e capítulos.
 
 ## Para desenvolver
 
