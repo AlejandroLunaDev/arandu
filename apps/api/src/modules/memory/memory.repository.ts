@@ -166,8 +166,8 @@ export class MemoryRepository {
           const off = await tx`
             select 1 from public.arandu_memories where user_id = ${userId} and not enabled for update`;
           if (off.length) {
-            await tx`update public.arandu_sessions set summarized_at = now()
-              where user_id = ${userId} and summarized_at is null`;
+            // Every session, picked-up talks included: nothing said up to now is ever learned.
+            await tx`update public.arandu_sessions set summarized_at = now() where user_id = ${userId}`;
             await tx`update public.chapter_questions set summarized_at = now()
               where user_id = ${userId} and summarized_at is null`;
           }
@@ -254,12 +254,9 @@ export class MemoryRepository {
   }
 
   async addMessages(sessionId: string, messages: ChatMessage[]): Promise<void> {
-    // A talk picked up after its fold is unfolded again, so the next fold learns what was said since (#199).
-    await this.sql`
-      with unfolded as (update public.arandu_sessions set summarized_at = null where id = ${sessionId})
-      insert into public.arandu_messages ${this.sql(
-        messages.map((m) => ({ session_id: sessionId, ...m })),
-      )}`;
+    await this.sql`insert into public.arandu_messages ${this.sql(
+      messages.map((m) => ({ session_id: sessionId, ...m })),
+    )}`;
   }
 
   /** The onboarding topics the session has covered so far. */
@@ -283,14 +280,18 @@ export class MemoryRepository {
       on conflict (user_id) do update set profile = excluded.profile, updated_at = now()`);
   }
 
-  /** The person's sessions not yet folded into the summary, and their newest messages as one transcript. */
+  /**
+   * The person's sessions with messages not yet folded into the summary, and those messages as one transcript. A
+   * session is folded up to its last message: a talk picked up later gives only what was said since (#199).
+   */
   async unsummarized(userId: string): Promise<{
     sessionIds: string[];
     questionIds: number[];
     transcript: string;
   }> {
     const sessions = await this.sql<{ id: string }[]>`
-      select id from public.arandu_sessions where user_id = ${userId} and summarized_at is null`;
+      select s.id from public.arandu_sessions s
+      where s.user_id = ${userId} and (s.summarized_at is null or exists (select 1 from public.arandu_messages m where m.session_id = s.id and m.created_at > s.summarized_at))`;
     const questions = await this.sql<
       { id: number; topic_text: string; question: string }[]
     >`
@@ -318,7 +319,7 @@ export class MemoryRepository {
       select * from (
         select s.id, s.kind, s.profession_slug as slug, m.role, m.content, s.started_at, m.id as message_id
         from public.arandu_sessions s join public.arandu_messages m on m.session_id = s.id
-        where s.user_id = ${userId} and s.summarized_at is null
+        where s.user_id = ${userId} and (s.summarized_at is null or m.created_at > s.summarized_at)
         order by s.started_at desc, m.id desc limit ${MESSAGES_SUMMARIZED}
       ) newest order by started_at, message_id`;
     const sessionIds = sessions.map((r) => r.id);
@@ -358,8 +359,8 @@ export class MemoryRepository {
         const sessions = sessionIds.length
           ? (
               await tx`
-                select 1 from public.arandu_sessions
-                where user_id = ${userId} and summarized_at is null and id in ${tx(sessionIds)} for update`
+                select 1 from public.arandu_sessions s
+                where s.user_id = ${userId} and (s.summarized_at is null or exists (select 1 from public.arandu_messages m where m.session_id = s.id and m.created_at > s.summarized_at)) and s.id in ${tx(sessionIds)} for update`
             ).length
           : 0;
         const questions = questionIds.length
@@ -393,7 +394,8 @@ export class MemoryRepository {
             })),
           )}`;
         if (sessionIds.length)
-          await tx`update public.arandu_sessions set summarized_at = now() where id in ${tx(sessionIds)}`;
+          // Folded up to its last message, so what comes after is learned next time.
+          await tx`update public.arandu_sessions s set summarized_at = coalesce((select max(m.created_at) from public.arandu_messages m where m.session_id = s.id), now()) where s.id in ${tx(sessionIds)}`;
         if (questionIds.length)
           await tx`update public.chapter_questions set summarized_at = now() where id in ${tx(questionIds)}`;
         return true;
@@ -402,13 +404,14 @@ export class MemoryRepository {
   }
 
   /**
-   * Deletes the person's home talks and their messages (#199): the ones already folded into the facts, or all of them
-   * with memory off, when Arandu learns nothing from them. Facts, profile and the other sessions stay.
+   * Deletes the person's home talks and their messages (#199): the ones folded into the facts up to their last
+   * message, or all of them with memory off, when Arandu learns nothing from them. Facts, profile and the other
+   * sessions stay.
    */
   async deleteHomeSessions(userId: string, all: boolean): Promise<void> {
     await this.sql`
-      delete from public.arandu_sessions
-      where user_id = ${userId} and kind = 'home' and (${all} or summarized_at is not null)`;
+      delete from public.arandu_sessions s
+      where s.user_id = ${userId} and s.kind = 'home' and (${all} or not (s.summarized_at is null or exists (select 1 from public.arandu_messages m where m.session_id = s.id and m.created_at > s.summarized_at)))`;
   }
 
   /** Forgets the person: their profile, facts, sessions, messages and what was kept for recall. Their account stays. */

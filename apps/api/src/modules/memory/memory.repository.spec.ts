@@ -228,7 +228,7 @@ describe('MemoryRepository saveFacts', () => {
     expect(writes).toEqual([
       'delete from public.arandu_facts where id in ?',
       'insert into public.arandu_facts ?',
-      'update public.arandu_sessions set summarized_at = now() where id in ?',
+      'update public.arandu_sessions s set summarized_at = coalesce((select max(m.created_at) from public.arandu_messages m where m.session_id = s.id), now()) where s.id in ?',
       'update public.chapter_questions set summarized_at = now() where id in ?',
     ]);
     expect(helpers).toContainEqual([1]);
@@ -410,22 +410,16 @@ describe('MemoryRepository home talks (#199)', () => {
     expect(query?.text).toContain('delete from public.arandu_sessions');
     expect(query?.text).toContain('user_id = ?');
     expect(query?.text).toContain("kind = 'home'");
-    expect(query?.text).toContain('summarized_at is not null');
+    expect(query?.text).toContain('m.created_at > s.summarized_at');
     expect(query?.values).toEqual(['u', false]);
   });
 
-  it('a new message unfolds its session, so a talk picked up after its fold is learned', async () => {
+  it('reads only what a session got after its last fold, so a talk picked up later is never read whole again', async () => {
     const { repo, queries } = recording();
 
-    await repo.addMessages('s1', [{ role: 'user', content: 'Oi' }]);
+    await repo.unsummarized('u');
 
-    const insert = queries.find((q) =>
-      q.text.includes('insert into public.arandu_messages'),
-    );
-    expect(insert?.text).toContain(
-      'update public.arandu_sessions set summarized_at = null where id = ?',
-    );
-    expect(insert?.values[0]).toBe('s1');
+    expect(queries[0]?.text).toContain('m.created_at > s.summarized_at');
   });
 });
 
