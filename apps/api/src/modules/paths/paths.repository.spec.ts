@@ -135,11 +135,13 @@ describe('PathsRepository.finishLesson', () => {
     },
   );
 
-  it('opens lesson 2 before lesson 1', async () => {
-    const { repo } = txRepo(state([], false));
+  it('opens lesson 2 before lesson 1, storing its 25 for its caixa to show', async () => {
+    const { repo, into } = txRepo(state([], false));
     await expect(repo.finishLesson('u', 7, 1, 2, [])).resolves.toMatchObject({
-      sabedoria: 4,
+      sabedoria: 0,
+      caixaId: 9,
     });
+    expect(into('lesson_results')?.values.at(-1)).toBe(25);
   });
 
   it('does not lock a finished chapter and gives it no sabedoria', async () => {
@@ -155,11 +157,11 @@ describe('PathsRepository.finishLesson', () => {
     [false, true],
     [true, false],
   ])(
-    'first finish of lesson 1 gives 4 and a caixa (studied %s, patinha %s)',
+    'first finish of lesson 1 with a life lost stores 20, shown by its caixa (studied %s, patinha %s)',
     async (studied, patinha) => {
       const { repo, into } = txRepo(state([], false, studied));
       expect(await repo.finishLesson('u', 7, 1, 1, [miss(2)])).toEqual({
-        sabedoria: 4,
+        sabedoria: 0,
         patinha,
         caixaId: 9,
         chapterDone: false,
@@ -171,7 +173,7 @@ describe('PathsRepository.finishLesson', () => {
         1,
         1,
         { json: [miss(2)] },
-        4,
+        20,
       ]);
       expect(into('caixas')?.values).toEqual(['u', 'lesson:7:1:1']);
     },
@@ -190,6 +192,39 @@ describe('PathsRepository.finishLesson', () => {
       experienceDone: false,
     });
     expect(into('caixas')).toBeUndefined();
+    expect(into('lesson_replays')).toBeUndefined();
+  });
+
+  it.each([
+    [30, -10],
+    [3, -3],
+  ])(
+    'takes 5 per life lost on a replay, never more than the %i held (%i)',
+    async (total, lost) => {
+      const { repo, into } = txRepo({
+        ...state([1], false),
+        'into public.lesson_results': [],
+        'sum(sabedoria)': [{ total }],
+      });
+      await expect(
+        repo.finishLesson('u', 7, 1, 1, [miss(1), miss(2)]),
+      ).resolves.toMatchObject({ sabedoria: lost, caixaId: null });
+      expect(into('lesson_replays')?.values).toEqual(['u', 7, 1, 1, lost]);
+    },
+  );
+
+  it('records a first finish below 0 after continuing, capped at what is held', async () => {
+    const { repo, into } = txRepo({
+      ...state([], false),
+      'sum(sabedoria)': [{ total: 4 }],
+    });
+    const missed = [1, 2, 3, 4, 5, 6, 7].map(miss);
+    await expect(
+      repo.finishLesson('u', 7, 1, 1, missed),
+    ).resolves.toMatchObject({
+      sabedoria: -4,
+    });
+    expect(into('lesson_results')?.values.at(-1)).toBe(-4);
   });
 
   it('finishes the chapter at lesson 3 with the distinct mistakes of its lessons', async () => {
@@ -198,7 +233,7 @@ describe('PathsRepository.finishLesson', () => {
       'count(distinct': [{ mistakes: 2 }],
     });
     expect(await repo.finishLesson('u', 7, 1, 3, [miss(1)])).toEqual({
-      sabedoria: 4,
+      sabedoria: 0,
       patinha: false,
       caixaId: 9,
       chapterDone: true,
@@ -217,9 +252,10 @@ describe('PathsRepository.finishLesson', () => {
 });
 describe('PathsRepository.finishChapter', () => {
   it.each([
-    [12, 3],
-    [0, 15],
-    [20, 0],
+    [45, 30],
+    [0, 75],
+    [75, 0],
+    [-10, 75],
   ])(
     'with %i earned in lessons gives and stores %i sabedoria',
     async (earned, sabedoria) => {
