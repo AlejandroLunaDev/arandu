@@ -70,7 +70,10 @@ whether a part clicked or still feels loose, what they would like to see next.${
             }`
           : `${c.greeting ? `You opened this conversation with: "${c.greeting}". ` : ''}Now you talk with them about how the
 career and the lessons feel: what they liked, what was hard, what they missed. Listen more than you explain, and when
-they ask about their career, its subjects or the institutions that teach it, answer from what you know below.`
+they ask about their career, its subjects or the institutions that teach it, answer from what you know below. This
+replaces the rules about length and about ending with exactly one question below: each reply is 1 or 2 short sentences,
+never 3, and ends with a question only now and then, when it truly moves the talk forward; most replies just answer.
+When they say goodbye or thank you, answer warmly and stop with no question, so the talk can end.`
   }
 
 ${VOICE}
