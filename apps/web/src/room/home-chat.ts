@@ -5,13 +5,22 @@
 let kept = "";
 let asked = false;
 let said = false;
+/** Whose greeting it is: forgetGreeting moves on to the next person, so one still on its way for the last is dropped. */
+let person = 0;
 const listeners = new Set<() => void>();
 
 /** The greeting, "" while there is none: the same string between reads, for useSyncExternalStore. */
 export const readGreeting = () => kept;
 
-/** True the first time on this page load: the one call that asks the API for it. */
-export const askGreeting = () => !asked && (asked = true);
+/** The first time for this person, how to keep their greeting once it comes; null when it was already asked. */
+export function askGreeting(): ((text: string) => void) | null {
+  if (asked) return null;
+  asked = true;
+  const asking = person;
+  return (text) => {
+    if (asking === person) keepGreeting(text);
+  };
+}
 
 /** Whether he already said it on this page load (said once a Quarto that showed it is left). */
 export const greetingSaid = () => said;
@@ -22,13 +31,14 @@ export const watchGreeting = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 
-export function keepGreeting(text: string) {
+function keepGreeting(text: string) {
   kept = text;
   listeners.forEach((listener) => listener());
 }
 
 /** A new person is coming in: what was asked and said for the last one goes. */
 export function forgetGreeting() {
+  person += 1;
   kept = "";
   asked = false;
   said = false;

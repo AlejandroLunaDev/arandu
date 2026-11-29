@@ -9,7 +9,7 @@ import { BookPages } from "@/landing/book/book-pages";
 import { greetHome } from "./actions";
 import { DailyGift } from "./daily-gift";
 import { DreamChat } from "./dream-chat";
-import { askGreeting, greetingSaid, keepGreeting, readGreeting, sayGreeting, watchGreeting } from "./home-chat";
+import { askGreeting, greetingSaid, readGreeting, sayGreeting, watchGreeting } from "./home-chat";
 import { RoomStage, warmStudy, warmTower } from "./room-stage";
 import styles from "./room.module.css";
 
@@ -38,9 +38,10 @@ export function HomeView({ home, existing }: { home: Home; existing: boolean }) 
   const hello = greeting ?? (stored || undefined);
   useEffect(() => () => void (hello && sayGreeting()), [hello]);
   useEffect(() => {
-    if (!askGreeting()) return;
+    const keep = askGreeting();
+    if (!keep) return;
     greetHome()
-      .then(({ reply }) => keepGreeting(reply))
+      .then(({ reply }) => keep(reply))
       .catch((error: unknown) => console.error("Arandu's greeting could not load", error));
   }, []);
   // The "Chat" pillow: he dozes off on the sofa, and his dream opens once his eyes shut (straight away without the 3D room).
