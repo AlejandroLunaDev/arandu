@@ -61,11 +61,14 @@ export function useWalkOff(href: string, say: string, warm?: () => void) {
 /** Arandu walks off this screen to `href`, saying `say`, as a tap on its link does; the app goes there once he is gone. */
 export function walkOff(router: ReturnType<typeof useRouter>, href: string, say: string, side: Leave["side"]) {
   router.prefetch(href);
+  const from = location.pathname;
   let gone = false;
   const go = () => {
     if (gone) return;
     gone = true;
     clearTimeout(timer);
+    // The person left this screen meanwhile (another tap took them on, or back): this walk leads nowhere now.
+    if (location.pathname !== from) return;
     walked = { href, at: performance.now(), side };
     router.push(href);
   };

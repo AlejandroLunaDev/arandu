@@ -75,7 +75,13 @@ export async function finishLesson(
 export async function openCaixa(id: number): Promise<CaixaContents> {
   if (!isIndex(id)) throw new Error("Not a caixa");
   try {
-    const { contents } = await api<Caixa>(`/me/caixas/${id}/open`, { method: "POST" });
+    const { contents } = await api<Caixa>(`/me/caixas/${id}/open`, { method: "POST" }).catch(async (error: unknown) => {
+      // Opened already, its reply lost on the way: show what it held instead of a screen with no way out.
+      if (!(error instanceof ApiError && error.code === "caixa_open")) throw error;
+      const opened = (await api<Caixa[]>("/me/caixas")).find((caixa) => caixa.id === id);
+      if (!opened) throw error;
+      return opened;
+    });
     if (!contents) throw new Error("The caixa came back closed");
     return contents;
   } finally {
