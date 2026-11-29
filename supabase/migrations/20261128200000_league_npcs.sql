@@ -77,7 +77,9 @@ with npc (nickname, email, personality, league) as (
     ('Hora do Estudo', 'hora-do-estudo@npc.arandu.invalid', 'spiky', 6)
 ),
 made as (
-  insert into public.users (email, name) select email, nickname from npc returning id, email
+  -- Each NPC's avatar is an image of the web, named after its email.
+  insert into public.users (email, name, avatar_url)
+  select email, nickname, '/img/npcs/' || split_part(email, '@', 1) || '.webp' from npc returning id, email
 ),
 played as (
   insert into public.players (user_id, nickname, league, league_week)
