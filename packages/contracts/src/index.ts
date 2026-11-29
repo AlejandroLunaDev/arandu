@@ -228,6 +228,8 @@ export interface Recommendations {
 /** GET /arandu/memory/conversations (S2): what the person and Arandu said, as text, newest first. */
 export interface Conversations {
   conversations: {
+    /** The session to go on with (POST /arandu/home for a home talk); null for a card question, which has none. */
+    sessionId: string | null;
     /** The onboarding, a talk about a career, one among the recommended careers (O10), the home talk, or a question on a chapter's card (T1). */
     kind: "onboarding" | "career" | "choosing" | "home" | "card";
     startedAt: string;

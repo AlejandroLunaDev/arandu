@@ -54,6 +54,7 @@ export const fakeMemoryRepository = () => ({
     .mockResolvedValue({ sessionIds: [], questionIds: [], transcript: '' }),
   saveFacts: vi.fn().mockResolvedValue(true),
   forget: vi.fn().mockResolvedValue(undefined),
+  deleteHomeSessions: vi.fn().mockResolvedValue(undefined),
 });
 
 export const withMemory = (

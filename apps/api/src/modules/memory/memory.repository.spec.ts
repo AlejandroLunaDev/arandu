@@ -228,7 +228,7 @@ describe('MemoryRepository saveFacts', () => {
     expect(writes).toEqual([
       'delete from public.arandu_facts where id in ?',
       'insert into public.arandu_facts ?',
-      'update public.arandu_sessions set summarized_at = now() where id in ?',
+      'update public.arandu_sessions s set summarized_at = coalesce((select max(m.created_at) from public.arandu_messages m where m.session_id = s.id), now()) where s.id in ?',
       'update public.chapter_questions set summarized_at = now() where id in ?',
     ]);
     expect(helpers).toContainEqual([1]);
@@ -281,6 +281,7 @@ describe('MemoryRepository saveFacts', () => {
 
 describe('MemoryRepository conversations', () => {
   const session = (startedAt: string, kind = 'career') => ({
+    id: 's1',
     kind,
     professionSlug: 'direito',
     startedAt: new Date(startedAt),
@@ -315,6 +316,7 @@ describe('MemoryRepository conversations', () => {
 
     expect(conversations).toEqual([
       {
+        sessionId: null,
         kind: 'card',
         startedAt: '2026-11-02T00:00:00.000Z',
         professionSlug: null,
@@ -334,6 +336,7 @@ describe('MemoryRepository conversations', () => {
     ).conversations('u');
 
     expect(conversations[0]).toMatchObject({
+      sessionId: 's1',
       kind: 'career',
       professionSlug: 'direito',
       chapter: null,
@@ -384,6 +387,39 @@ describe('MemoryRepository saveCovered', () => {
 
     expect(tag.mock.calls[0]?.slice(1)).toEqual([covered, 's1']);
     expect(array).not.toHaveBeenCalled();
+  });
+});
+
+describe('MemoryRepository home talks (#199)', () => {
+  /** A sql tag that records every query's text and values. */
+  const recording = () => {
+    const queries: { text: string; values: unknown[] }[] = [];
+    const tag = vi.fn((strings: TemplateStringsArray, ...values: unknown[]) => {
+      queries.push({ text: strings.join('?'), values });
+      return Promise.resolve([]);
+    });
+    return { repo: new MemoryRepository(tag as unknown as Sql), queries };
+  };
+
+  it('deletes only the home talks of the person, and with memory on only the folded ones', async () => {
+    const { repo, queries } = recording();
+
+    await repo.deleteHomeSessions('u', false);
+
+    const [query] = queries;
+    expect(query?.text).toContain('delete from public.arandu_sessions');
+    expect(query?.text).toContain('user_id = ?');
+    expect(query?.text).toContain("kind = 'home'");
+    expect(query?.text).toContain('m.created_at > s.summarized_at');
+    expect(query?.values).toEqual(['u', false]);
+  });
+
+  it('reads only what a session got after its last fold, so a talk picked up later is never read whole again', async () => {
+    const { repo, queries } = recording();
+
+    await repo.unsummarized('u');
+
+    expect(queries[0]?.text).toContain('m.created_at > s.summarized_at');
   });
 });
 
