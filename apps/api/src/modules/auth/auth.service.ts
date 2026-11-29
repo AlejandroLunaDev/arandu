@@ -11,6 +11,7 @@ import {
   type Client,
   SessionsService,
 } from './sessions.service.js';
+import { SignupNotifier } from './signup-notifier.js';
 import { SupabaseIdentity } from './supabase-identity.js';
 
 /**
@@ -23,6 +24,7 @@ export class AuthService {
     private readonly repository: AuthRepository,
     private readonly sessions: SessionsService,
     private readonly supabase: SupabaseIdentity,
+    private readonly signups: SignupNotifier,
   ) {}
 
   async guest(client: Client): Promise<TokenPair> {
@@ -52,6 +54,8 @@ export class AuthService {
       (await this.repository.promote(current.userId, identity))
         ? current.userId
         : await this.repository.saveGoogleUser(identity);
+    // A Google nobody had is a new account. Two simultaneous first sign-ins may both tell it, which is harmless.
+    if (!owner) void this.signups.notify(identity.name);
 
     if (current?.guest && current.userId !== userId)
       await this.repository.deleteGuest(current.userId);

@@ -34,6 +34,8 @@ const env = z.object({
     .pipe(z.array(z.string()).max(3)),
   /** Firecrawl, for the pages chapters are written from: only the generation script uses it, never a request. */
   FIRECRAWL_API_KEY: z.string().min(1).optional(),
+  /** The owner's Discord webhook, told of each new Google account. Unset: no notice (dev, tests). */
+  SIGNUP_NOTIFY_URL: z.url().optional(),
   /** Origins allowed to call the API from a browser, comma-separated (the web app). */
   CORS_ORIGINS: z.string().default('http://localhost:3000').transform(list),
 });

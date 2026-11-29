@@ -4,6 +4,7 @@ import { AuthGuard } from './auth.guard.js';
 import { AuthRepository } from './auth.repository.js';
 import { AuthService } from './auth.service.js';
 import { SessionsService } from './sessions.service.js';
+import { SignupNotifier } from './signup-notifier.js';
 import { SupabaseIdentity } from './supabase-identity.js';
 
 /** The API owns users and sessions; Supabase Auth only proves the Google identity at sign-in. */
@@ -14,6 +15,7 @@ import { SupabaseIdentity } from './supabase-identity.js';
     AuthRepository,
     AuthService,
     SessionsService,
+    SignupNotifier,
     SupabaseIdentity,
   ],
   exports: [AuthGuard],

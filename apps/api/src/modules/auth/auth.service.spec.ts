@@ -5,6 +5,7 @@ import type {
 } from './auth.repository.js';
 import { AuthService } from './auth.service.js';
 import type { Caller, SessionsService } from './sessions.service.js';
+import type { SignupNotifier } from './signup-notifier.js';
 import type { SupabaseIdentity } from './supabase-identity.js';
 
 const identity: GoogleIdentity = {
@@ -34,6 +35,7 @@ describe('AuthService.signIn', () => {
   };
   const sessions = { open: vi.fn(), revoke: vi.fn() };
   const supabase = { verify: vi.fn() };
+  const signups = { notify: vi.fn() };
   let service: AuthService;
 
   beforeEach(() => {
@@ -41,6 +43,7 @@ describe('AuthService.signIn', () => {
       ...Object.values(repository),
       ...Object.values(sessions),
       ...Object.values(supabase),
+      ...Object.values(signups),
     ])
       fn.mockReset();
     supabase.verify.mockResolvedValue(identity);
@@ -52,7 +55,24 @@ describe('AuthService.signIn', () => {
       repository as unknown as AuthRepository,
       sessions as unknown as SessionsService,
       supabase as unknown as SupabaseIdentity,
+      signups as unknown as SignupNotifier,
     );
+  });
+
+  it('tells the owner of a new Google account, whether a guest was promoted or none was signed in', async () => {
+    await service.signIn('tok', guest, client);
+    await service.signIn('tok', null, client);
+
+    expect(signups.notify).toHaveBeenCalledTimes(2);
+    expect(signups.notify).toHaveBeenCalledWith('Ana');
+  });
+
+  it('tells nothing when the Google already has a user', async () => {
+    repository.findUserByGoogle.mockResolvedValue(owner());
+
+    await service.signIn('tok', guest, client);
+
+    expect(signups.notify).not.toHaveBeenCalled();
   });
 
   it('promotes a guest signing in with an unknown Google: same user, old session revoked as switched', async () => {
