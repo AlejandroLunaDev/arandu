@@ -40,7 +40,7 @@ export const studyRows = (sql: Tx) => sql`(
 
 /**
  * Everything that gave sabedoria, aliased by the caller: studying, and the caixas opened (#145), on the day they were
- * opened. League, season and totals read this, never chapter_results alone.
+ * opened, and the league NPCs' steps (#176). League, season and totals read this, never chapter_results alone.
  */
 export const sabedoriaRows = (sql: Tx) => sql`(
   select user_id, sabedoria, completed_at from public.chapter_results
@@ -48,7 +48,9 @@ export const sabedoriaRows = (sql: Tx) => sql`(
   select user_id, sabedoria, completed_at from public.lesson_results
   union all
   select user_id, (contents ->> 'sabedoria')::int, opened_at from public.caixas
-  where opened_at is not null and contents ? 'sabedoria')`;
+  where opened_at is not null and contents ? 'sabedoria'
+  union all
+  select user_id, sabedoria, completed_at from public.npc_lessons)`;
 
 /** The wallet columns every query returns, for toWallet; `giftDue` while the São Paulo day's gift is not given. */
 export const walletColumns = (sql: Tx) => sql`peixinhos, currency, marcadores,
