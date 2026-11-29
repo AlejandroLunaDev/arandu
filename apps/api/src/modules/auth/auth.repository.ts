@@ -87,6 +87,14 @@ export class AuthRepository {
     return row.id;
   }
 
+  async countGoogleUsers(): Promise<number> {
+    const row = one(
+      await this.sql<{ count: number }[]>`
+      select count(*)::int as count from public.users where google_sub is not null`,
+    );
+    return row.count;
+  }
+
   /** Every table holding the person's data cascades from users. Only while still a guest: a parallel sign-in may have
    * just promoted it into a real account. Never a league NPC, which has no Google identity either. */
   async deleteGuest(id: string): Promise<void> {
