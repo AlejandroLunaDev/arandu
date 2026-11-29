@@ -16,6 +16,8 @@ describe('paths and journey routes', () => {
     finishes: vi.fn(),
     achievements: vi.fn(),
     topicCounts: vi.fn(),
+    saveAchievements: vi.fn(),
+    achievementRows: vi.fn().mockResolvedValue([]),
     questionTimes: vi.fn(),
     studyTimes: vi.fn(),
   };
@@ -45,6 +47,7 @@ describe('paths and journey routes', () => {
     paths.subjectPieces.mockResolvedValue([]);
     progress.finishes.mockResolvedValue([]);
     progress.topicCounts.mockResolvedValue(new Map());
+    progress.achievementRows.mockResolvedValue([]);
     progress.questionTimes.mockResolvedValue([]);
     progress.studyTimes.mockResolvedValue([]);
     paths.finishChapter.mockResolvedValue({

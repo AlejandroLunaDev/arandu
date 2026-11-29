@@ -5,7 +5,21 @@ export type Database = {
   
   "public": {
           Tables: {
-            "arandu_facts": {
+            "achievements": {
+                  Row: {
+                    "code": string,"description": string,"name": string,"position": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"description": string,"name": string,"position": number
+                  }
+                  Update: {
+                    "code"?: string,"description"?: string,"name"?: string,"position"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"arandu_facts": {
                   Row: {
                     "created_at": string,"id": number,"source": string,"text": string,"user_id": string
                   }
@@ -835,16 +849,42 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
-                },"users": {
+                },"user_achievements": {
                   Row: {
-                    "avatar_url": string | null,"banned_at": string | null,"created_at": string,"email": string | null,"google_sub": string | null,"id": string,"last_seen_at": string,"name": string | null
+                    "achievement_code": string,"earned_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_url"?: string | null,"banned_at"?: string | null,"created_at"?: string,"email"?: string | null,"google_sub"?: string | null,"id"?: string,"last_seen_at"?: string,"name"?: string | null
+                    "achievement_code": string,"earned_at"?: string,"user_id": string
                   }
                   Update: {
-                    "avatar_url"?: string | null,"banned_at"?: string | null,"created_at"?: string,"email"?: string | null,"google_sub"?: string | null,"id"?: string,"last_seen_at"?: string,"name"?: string | null
+                    "achievement_code"?: string,"earned_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "user_achievements_achievement_code_fkey"
+      columns: ["achievement_code"]
+isOneToOne: false
+      referencedRelation: "achievements"
+      referencedColumns: ["code"]
+    },{
+      foreignKeyName: "user_achievements_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"users": {
+                  Row: {
+                    "avatar_url": string,"banned_at": string | null,"created_at": string,"email": string | null,"google_sub": string | null,"id": string,"last_seen_at": string,"name": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "avatar_url"?: string,"banned_at"?: string | null,"created_at"?: string,"email"?: string | null,"google_sub"?: string | null,"id"?: string,"last_seen_at"?: string,"name"?: string | null
+                  }
+                  Update: {
+                    "avatar_url"?: string,"banned_at"?: string | null,"created_at"?: string,"email"?: string | null,"google_sub"?: string | null,"id"?: string,"last_seen_at"?: string,"name"?: string | null
                   }
                   Relationships: [
                     
@@ -903,7 +943,10 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "subject_key":
+            "random_cat_avatar":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"subject_key":
 { Args: { "p_name": string }; Returns: string
                            }
           }

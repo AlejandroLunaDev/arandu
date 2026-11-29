@@ -26,7 +26,7 @@ export async function VoceView({ league, home }: { league: League; home: Home })
   const [summary, me] = await Promise.all([mine<Summary>("/me/summary"), mine<Me>("/auth/me")]);
   // The person's row is always among the league's rows: its nickname is the one the league shows.
   const nickname = league.rows.find((row) => row.you)?.nickname ?? "";
-  const earned = new Set(summary.achievements.map((a) => a.code));
+  const earned = new Set(summary.achievements.filter((a) => a.earnedAt).map((a) => a.code));
 
   return (
     <div className={styles.voce}>

@@ -1,5 +1,6 @@
 import type {
   Achievement,
+  AchievementCode,
   BookClosing,
   BookProgress,
   BookReflection,
@@ -11,8 +12,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { z } from 'zod';
 import { isAbusive } from '../arandu/arandu.safety.js';
 import { closingInstructions } from './closing.prompt.js';
-import { achievementsOf, addDays } from './progress.logic.js';
-import { ProgressRepository } from './progress.repository.js';
+import { achievementsOf, addDays, progressOf } from './progress.logic.js';
+import { DEMO_CHAPTERS, ProgressRepository } from './progress.repository.js';
 import { subjectNotFound } from './progress.errors.js';
 import { lessonOpen } from '../paths/lessons.logic.js';
 
@@ -33,7 +34,14 @@ export class ProgressService {
     private readonly ai: AiService,
   ) {}
 
-  async achievements(userId: string): Promise<Achievement[]> {
+  /**
+   * The whole catalog (#196). The rules first store what the history has earned, plus `now`, earned by the finish that
+   * calls this; a locked achievement carries its progress.
+   */
+  async achievements(
+    userId: string,
+    now: AchievementCode[] = [],
+  ): Promise<Achievement[]> {
     const [finishes, questions, studied] = await Promise.all([
       this.progress.finishes(userId),
       this.progress.questionTimes(userId),
@@ -42,7 +50,30 @@ export class ProgressService {
     const topics = await this.progress.topicCounts([
       ...new Set(finishes.map((f) => f.disciplineId)),
     ]);
-    return achievementsOf(finishes, topics, questions, studied);
+    const at = new Date().toISOString();
+    await this.progress.saveAchievements(userId, [
+      ...achievementsOf(finishes, topics, questions, studied),
+      ...now.map((code) => ({ code, earnedAt: at })),
+    ]);
+    const progress = progressOf(
+      finishes,
+      topics,
+      questions,
+      studied,
+      DEMO_CHAPTERS,
+    );
+    // A catalog row whose rule is not deployed yet (its migration is pushed before the merge) is left out.
+    return (await this.progress.achievementRows(userId))
+      .filter((a) => a.code in progress)
+      .map(({ earnedAt, ...a }) => {
+        const { goal, progress: done } = progress[a.code];
+        return {
+          ...a,
+          goal,
+          progress: earnedAt ? goal : done,
+          earnedAt: earnedAt?.toISOString() ?? null,
+        };
+      });
   }
 
   async home(userId: string): Promise<Home> {
@@ -52,19 +83,16 @@ export class ProgressService {
       sabedoria,
       { today, monday },
       journey,
-      questions,
       studied,
+      achievements,
     ] = await Promise.all([
       this.progress.wallet(userId),
       this.progress.finishes(userId),
       this.progress.sabedoria(userId),
       this.progress.calendar(),
       this.progress.journey(userId),
-      this.progress.questionTimes(userId),
       this.progress.studyTimes(userId),
-    ]);
-    const topics = await this.progress.topicCounts([
-      ...new Set(finishes.map((f) => f.disciplineId)),
+      this.achievements(userId),
     ]);
     const studiedDays = new Set(studied.map((f) => f.day));
     const days = Array.from({ length: 7 }, (_, i) => {
@@ -97,7 +125,7 @@ export class ProgressService {
       },
       lastStudiedOn: studied.at(-1)?.day ?? null,
       current,
-      achievements: achievementsOf(finishes, topics, questions, studied),
+      achievements: achievements.filter((a) => a.earnedAt),
     };
   }
 

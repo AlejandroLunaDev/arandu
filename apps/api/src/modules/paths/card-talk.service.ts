@@ -10,6 +10,7 @@ import {
 import { memoryText } from '../career-chat/career-chat.prompt.js';
 import { MemoryService } from '../memory/memory.service.js';
 import { RecallService, recalledText } from '../memory/recall.service.js';
+import { ProgressService } from '../progress/progress.service.js';
 import { askInstructions, explainInstructions } from './card-talk.prompt.js';
 import { PathsRepository } from './paths.repository.js';
 import type { StoredChapter } from './pieces.js';
@@ -27,6 +28,7 @@ export class CardTalkService {
     private readonly paths: PathsRepository,
     private readonly memory: MemoryService,
     private readonly recall: RecallService,
+    private readonly progress: ProgressService,
   ) {}
 
   /** The chapter as it was served: talk is about the cards the person read. 404 for a chapter people cannot open. */
@@ -106,6 +108,8 @@ export class CardTalkService {
     if (!said) throw aranduUnavailable();
     const reply = isAbusive(said) ? SAFE_REPLY : said;
     await this.paths.saveQuestion(userId, disciplineId, topic, question, reply);
+    // The tenth question earns curiosidade_de_gato: store it now (#196).
+    await this.progress.achievements(userId);
     return {
       reply,
       sources: content.cards.map((c) => ({

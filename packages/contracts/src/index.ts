@@ -564,6 +564,7 @@ export interface Summary {
   experiences: Experience[];
   /** First-semester progress: `total` subjects of the career's first semester with content, `done` of them finished. */
   careers: { slug: string; name: string; done: number; total: number }[];
+  /** The whole catalog, locked ones included with their progress. */
   achievements: Achievement[];
   caixas: Caixa[];
 }
@@ -601,9 +602,17 @@ export interface DailyGift {
   wallet: Wallet;
 }
 
+/** One achievement of the catalog (#196): earned once it has `earnedAt`, locked while that is null. */
 export interface Achievement {
   code: AchievementCode;
-  earnedAt: string;
+  /** pt-BR, from the catalog. */
+  name: string;
+  /** How it is earned, pt-BR. */
+  description: string;
+  /** Where the person is toward `goal` (e.g. 4 of 7 days); equal to `goal` once earned. */
+  progress: number;
+  goal: number;
+  earnedAt: string | null;
 }
 
 /** GET /me: the home (S1) and "Você" (K1). Days are São Paulo days, "YYYY-MM-DD". */
