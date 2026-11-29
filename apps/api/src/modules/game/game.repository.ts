@@ -198,6 +198,7 @@ export class GameRepository {
             min: league.min,
             max: next ? next.min - 1 : null,
           },
+          leagues: LEAGUES,
           sabedoria,
           next: next
             ? { id: next.id, name: next.name, missing: next.min - sabedoria }
