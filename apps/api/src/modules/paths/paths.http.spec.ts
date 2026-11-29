@@ -268,6 +268,9 @@ describe('paths and journey routes', () => {
       ['index 100', { missed: [{ topic: 0, index: 100 }] }],
       ['topic 201', { missed: [{ topic: 201, index: 0 }] }],
       ['51 misses', { missed: Array(51).fill({ topic: 0, index: 0 }) }],
+      ['livesLost -1', { missed: [], livesLost: -1 }],
+      ['livesLost 101', { missed: [], livesLost: 101 }],
+      ['livesLost 1.5', { missed: [], livesLost: 1.5 }],
     ])('POST result 400s for %s', async (_, body) => {
       await server()
         .post('/chapters/7/1/lessons/1/result')

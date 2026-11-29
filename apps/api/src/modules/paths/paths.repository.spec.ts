@@ -213,6 +213,22 @@ describe('PathsRepository.finishLesson', () => {
     },
   );
 
+  it('takes 5 per life lost, an exercise missed three times being three lives', async () => {
+    const { repo, into } = txRepo(state([], false));
+    await repo.finishLesson('u', 7, 1, 1, [miss(1)], 3);
+    expect(into('lesson_results')?.values.at(-1)).toBe(10);
+  });
+
+  it('takes 5 per life lost on a replay too', async () => {
+    const { repo, into } = txRepo({
+      ...state([1], false),
+      'into public.lesson_results': [],
+      'sum(sabedoria)': [{ total: 50 }],
+    });
+    await repo.finishLesson('u', 7, 1, 1, [miss(1)], 3);
+    expect(into('lesson_replays')?.values).toEqual(['u', 7, 1, 1, -15]);
+  });
+
   it('records a first finish below 0 after continuing, capped at what is held', async () => {
     const { repo, into } = txRepo({
       ...state([], false),

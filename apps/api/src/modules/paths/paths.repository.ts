@@ -270,6 +270,7 @@ export class PathsRepository {
     topic: number,
     lesson: number,
     missed: PieceRef[],
+    livesLost = missed.length,
   ): Promise<Omit<LessonResult, 'achievements'>> {
     return asPerson(
       this.sql.begin(async (tx) => {
@@ -291,7 +292,7 @@ export class PathsRepository {
         const sabedoria = await capped(
           tx,
           userId,
-          lessonSabedoria(missed.length, !finished),
+          lessonSabedoria(livesLost, !finished),
         );
         const inserted = await tx`
           insert into public.lesson_results (user_id, discipline_id, topic, lesson, missed, sabedoria)
@@ -302,7 +303,7 @@ export class PathsRepository {
           const lost = await capped(
             tx,
             userId,
-            lessonSabedoria(missed.length, false),
+            lessonSabedoria(livesLost, false),
           );
           if (lost < 0)
             await tx`

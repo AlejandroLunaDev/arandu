@@ -470,6 +470,8 @@ export interface Lesson {
 /** POST /chapters/:disciplineId/:topic/lessons/:lesson/result: the exercises missed at least once. */
 export interface LessonResultRequest {
   missed: { topic: number; index: number }[];
+  /** Wrong answers in the lesson, each a life lost (#178): an exercise missed twice is two. Never fewer than `missed`. */
+  livesLost?: number;
 }
 
 /** A lesson's rewards; a replay gives none. Lesson 3 also finishes the chapter. */
