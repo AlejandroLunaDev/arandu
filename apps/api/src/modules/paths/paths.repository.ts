@@ -10,7 +10,11 @@ import { PersonGoneError } from '../memory/memory.repository.js';
 import { SQL, type Sql } from '../../core/database/database.module.js';
 
 /** A loss never takes more than the person holds, so a total never goes below 0 (#178). */
-async function capped(tx: Sql | TransactionSql, userId: string, sabedoria: number) {
+async function capped(
+  tx: Sql | TransactionSql,
+  userId: string,
+  sabedoria: number,
+) {
   if (sabedoria >= 0) return sabedoria;
   const { total } = one(
     await tx<{ total: number }[]>`
@@ -331,7 +335,8 @@ export class PathsRepository {
           experienceDone = await endExperience(tx, userId, disciplineId);
         }
         return {
-          sabedoria,
+          // What the lesson gave comes in its caixa; only a loss past it shows here.
+          sabedoria: caixa ? Math.min(0, sabedoria) : sabedoria,
           patinha: !studied,
           caixaId: caixa?.id ?? null,
           chapterDone: lesson === LESSONS,

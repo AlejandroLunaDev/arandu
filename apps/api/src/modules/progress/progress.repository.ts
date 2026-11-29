@@ -50,7 +50,8 @@ export const sabedoriaRows = (sql: Tx) => sql`(
   select user_id, sabedoria, completed_at from public.lesson_replays
   union all
   select user_id, (contents ->> 'sabedoria')::int, opened_at from public.caixas
-  where opened_at is not null and contents ? 'sabedoria'
+  -- A lesson's caixa shows the sabedoria its lesson_results row already counts (#178).
+  where opened_at is not null and contents ? 'sabedoria' and reason not like 'lesson:%'
   union all
   select user_id, sabedoria, completed_at from public.npc_lessons)`;
 

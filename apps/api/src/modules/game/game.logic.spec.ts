@@ -45,15 +45,15 @@ describe('seasonOf', () => {
 describe('leagueOf', () => {
   it.each([
     [0, 1],
-    [149, 1],
-    [150, 2],
-    [399, 2],
-    [400, 3],
-    [700, 4],
-    [999, 4],
-    [1000, 5],
-    [1299, 5],
-    [1300, 6],
+    [99, 1],
+    [100, 2],
+    [249, 2],
+    [250, 3],
+    [400, 4],
+    [599, 4],
+    [600, 5],
+    [799, 5],
+    [800, 6],
     [50_000, 6],
   ])('%i sabedoria is league %i', (sabedoria, rank) => {
     expect(leagueOf(sabedoria)).toBe(rank);
@@ -64,12 +64,12 @@ describe('levelOf', () => {
   it.each([
     [-30, 0],
     [0, 0],
-    [124, 0],
-    [125, 1],
-    [249, 1],
-    [250, 2],
-    [999, 7],
-    [1000, 8],
+    [99, 0],
+    [100, 1],
+    [199, 1],
+    [200, 2],
+    [799, 7],
+    [800, 8],
     [10_000, 8],
   ])('%i sabedoria is level %i', (sabedoria, level) => {
     expect(levelOf(sabedoria)).toBe(level);

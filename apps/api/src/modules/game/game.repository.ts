@@ -353,6 +353,15 @@ export class GameRepository {
         if (caixa.opened) throw caixaOpen();
         const tier = shopTier(caixa.reason);
         const contents = tier ? rollShopCaixa(tier) : rollCaixa();
+        // A lesson's caixa holds the sabedoria its lesson gave (#178), already counted from lesson_results.
+        const lesson = /^lesson:(\d+):(\d+):(\d+)$/.exec(caixa.reason);
+        if (lesson) {
+          const [row] = await tx<{ sabedoria: number }[]>`
+            select greatest(0, sabedoria)::int as sabedoria from public.lesson_results
+            where user_id = ${userId} and discipline_id = ${Number(lesson[1])} and topic = ${Number(lesson[2])}
+              and lesson = ${Number(lesson[3])}`;
+          contents.sabedoria = row?.sabedoria ?? 0;
+        }
         await this.reward(tx, userId, contents);
         if (contents.roomItem)
           await tx`insert into public.owned_items (user_id, item) values (${userId}, ${`room:${contents.roomItem}`})

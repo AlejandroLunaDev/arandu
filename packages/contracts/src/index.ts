@@ -474,7 +474,10 @@ export interface LessonResultRequest {
 
 /** A lesson's rewards; a replay gives none. Lesson 3 also finishes the chapter. */
 export interface LessonResult {
-  /** Sabedoria this finish gave: 0 on a replay, or once the chapter was finished. */
+  /**
+   * Sabedoria this finish took outside its caixa (#178): 0 on a first finish, whose sabedoria (25 - 5 per life lost)
+   * comes in its caixa; below 0 for lives lost on a replay, or past a first finish's 25 after continuing.
+   */
   sabedoria: number;
   /** The day's first lesson or chapter: a new patinha. */
   patinha: boolean;
@@ -676,7 +679,7 @@ export type SeasonReward =
   | { kind: "caixa" }
   | { kind: "marcador" };
 
-/** GET /me/season (L3): a level every 125 sabedoria earned in the season, 8 levels; lives lost take it back. */
+/** GET /me/season (L3): a level every 100 sabedoria earned in the season, 8 levels; lives lost take it back. */
 export interface Season {
   season: number;
   endsOn: string;

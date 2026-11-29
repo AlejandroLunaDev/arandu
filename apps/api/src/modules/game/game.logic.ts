@@ -11,16 +11,16 @@ import { addDays } from '../progress/progress.logic.js';
 
 /**
  * The six leagues by the total sabedoria they start at (#178). They fit the first semester of the smallest full demo
- * career: 48 lessons of 25 - 5 per life lost, each with a caixa of ~15 sabedoria, give ~1680 losing a life per lesson,
- * so Sábio comes at ~77% of it.
+ * career: 48 lessons of 25 - 5 per life lost (their caixas hold that same sabedoria) give 960 losing a life per lesson,
+ * so Sábio comes at ~83% of it.
  */
 export const LEAGUES: { id: LeagueId; name: string; min: number }[] = [
   { id: 'calouro', name: 'Calouro', min: 0 },
-  { id: 'veterano', name: 'Veterano', min: 150 },
-  { id: 'monitor', name: 'Monitor', min: 400 },
-  { id: 'mestre', name: 'Mestre', min: 700 },
-  { id: 'filosofo', name: 'Filósofo', min: 1000 },
-  { id: 'sabio', name: 'Sábio', min: 1300 },
+  { id: 'veterano', name: 'Veterano', min: 100 },
+  { id: 'monitor', name: 'Monitor', min: 250 },
+  { id: 'mestre', name: 'Mestre', min: 400 },
+  { id: 'filosofo', name: 'Filósofo', min: 600 },
+  { id: 'sabio', name: 'Sábio', min: 800 },
 ];
 
 /** The rank (1-6) of the league a total sabedoria is in. */
@@ -39,7 +39,7 @@ export const defaultNickname = (userId: string) =>
 /** Seasons are 4 weeks, counted from this Monday. */
 const SEASON_EPOCH = Date.UTC(2026, 10, 2);
 const SEASON_DAYS = 28;
-export const PER_LEVEL = 125;
+export const PER_LEVEL = 100;
 export const LEVELS = 8;
 
 export function seasonOf(today: string): {
@@ -99,8 +99,8 @@ export const PLUS_TRACK = [
 ];
 
 /**
- * What a caixa holds (#145): 10-20 peixinhos, 1-3 of the currency, 5-25 sabedoria (#178), a page marker 35%, the room
- * plant 12%.
+ * What a caixa holds (#145): 10-20 peixinhos, 1-3 of the currency, 5-25 sabedoria (#178; a lesson's caixa holds its
+ * lesson's instead), a page marker 35%, the room plant 12%.
  * Every finished lesson gives one, and its peixinhos average a lesson's price: winning pays the next lesson, losing
  * spends the energy.
  */
