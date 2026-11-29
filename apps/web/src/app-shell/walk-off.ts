@@ -11,7 +11,7 @@ export const LEAVE_EVENT = "arandu:leave";
 /** `side`: the screen side he walks off by, the side of the link that was tapped (its `data-walk`, right unless "left"). */
 export type Leave = { href: string; say: string; go: () => void; side: "left" | "right" };
 /**
- * Window event: the person tapped the Quarto's moon. A 3D scene whose Arandu can doze off on his sofa claims it
+ * Window event: the person tapped the "Chat" pillow on the Quarto's sofa. A 3D scene whose Arandu can doze off on his sofa claims it
  * (preventDefault) and calls `asleep` once his eyes are shut; the dream opens then.
  */
 export const DREAM_EVENT = "arandu:dream";

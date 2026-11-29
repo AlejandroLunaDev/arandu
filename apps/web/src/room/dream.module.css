@@ -1,4 +1,4 @@
-/* Arandu's dream (C2): over the whole app, deep violet, one moon glow at the top; the talk in the app's column. */
+/* Arandu's dream (C2): over the whole app, deep violet, one soft glow at the top; the talk in the app's column. */
 .dream {
   position: fixed;
   inset: 0;
@@ -33,7 +33,7 @@
   display: flex;
   flex: none;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   padding: max(8px, env(safe-area-inset-top)) 8px 0;
 }
 
@@ -66,13 +66,6 @@
   stroke-linejoin: round;
 }
 
-.crest {
-  width: 18px;
-  height: 18px;
-  fill: var(--amber-200);
-  opacity: 0.85;
-}
-
 /* The talk: his lines on the left, past the cat's column; the person's on the right. */
 .log {
   display: flex;
@@ -82,6 +75,15 @@
   min-height: 0;
   overflow-y: auto;
   padding: 8px 16px 12px 64px;
+}
+
+/* A new chat: his question, in the middle of the empty talk. */
+.lead {
+  margin: auto 0;
+  color: var(--violet-200);
+  font-size: 15px;
+  line-height: 22px;
+  text-align: center;
 }
 
 .when {
@@ -141,21 +143,227 @@
   text-underline-offset: 2px;
 }
 
-.past {
+/* Small, at the bottom of the cat's column by the newest lines, over the composer: a tap wakes him. */
+.wake {
+  position: absolute;
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 46px);
+  left: max(4px, calc((100% - 480px) / 2 + 4px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 60px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.wake:focus-visible {
+  outline: 2px solid var(--amber-400);
+  outline-offset: 2px;
+}
+
+.cat {
+  width: 56px;
+  pointer-events: none;
+}
+
+/* His word, a small amber outline under him, so it reads as his and not as a stray corner button. */
+.wake span {
+  padding: 1px 8px;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amber-200) 55%, transparent);
+  color: var(--amber-200);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 14px;
+}
+
+.wake:hover span {
+  background: color-mix(in srgb, var(--amber-200) 12%, transparent);
+}
+
+/* The side menu of chats, over the talk from the left, the talk dimmed behind it. */
+.scrim {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: color-mix(in srgb, var(--ink-950) 60%, transparent);
+  animation: fade-in 0.2s ease both;
+}
+
+.menu {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: max(0px, calc((100% - 480px) / 2));
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(80%, 300px);
+  padding: max(12px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom));
+  background: var(--ink-900);
+  box-shadow: inset -1px 0 0 var(--violet-900);
+  animation: menu-in 0.22s ease both;
+}
+
+@keyframes menu-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.new,
+.chat,
+.forget {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--cream-100);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.new {
+  font-weight: 600;
+}
+
+.new svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.new:hover,
+.chat:hover,
+.chat[aria-current] {
+  background: var(--violet-950);
+}
+
+.new:focus-visible,
+.chat:focus-visible,
+.forget:focus-visible,
+.keep:focus-visible,
+.erase:focus-visible {
+  outline: 2px solid var(--amber-400);
+  outline-offset: -2px;
+}
+
+.heading {
+  margin: 12px 10px 4px;
+  color: var(--ink-400);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+}
+
+.chats {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.chat span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat time {
+  flex: none;
+  color: var(--ink-400);
+  font-size: 11px;
+}
+
+.note {
+  margin: 4px 10px;
+  color: var(--ink-400);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.forget {
+  color: var(--violet-200);
+  font-size: 13px;
+}
+
+/* The warning before the chats go: what goes, and what stays with him. */
+.ask {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--violet-900);
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--violet-950);
+  box-shadow: inset 0 0 0 1.5px var(--violet-800);
 }
 
-/* Small, at the bottom of the cat's column by the newest lines, over the composer. */
-.cat {
-  position: absolute;
-  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 52px);
-  left: max(6px, calc((100% - 480px) / 2 + 6px));
-  width: 60px;
-  pointer-events: none;
+.ask h3,
+.ask p {
+  margin: 0;
+}
+
+.ask h3 {
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.ask p {
+  color: var(--violet-200);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.ask div {
+  display: flex;
+  gap: 8px;
+}
+
+.keep,
+.erase {
+  flex: 1;
+  min-height: 36px;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.keep {
+  background: var(--violet-900);
+  color: var(--cream-100);
+}
+
+.erase {
+  background: var(--error);
+  color: var(--ink-950);
 }
 
 /* The composer, on the dream's ground. */
@@ -166,7 +374,9 @@
 @media (prefers-reduced-motion: reduce) {
   .dream,
   .his,
-  .you {
+  .you,
+  .scrim,
+  .menu {
     animation: none;
   }
 }

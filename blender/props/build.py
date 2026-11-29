@@ -11,7 +11,7 @@ web places it:
   shelf's own height.
 - LampPendant: the top of the shade. Its child LampPendantCord rises 1 m from there: scale it on
   Z (Y on the web) to the length the page needs.
-Moon floats: its origin is its middle (see moon). Every lamp carries an empty named <lamp>Light where the bulb is, for the web's point light. Lamps
+Every lamp carries an empty named <lamp>Light where the bulb is, for the web's point light. Lamps
 are built switched off: the web lights them by giving "LampBulb" and "LampShadeInner" an emissive
 color.
 
@@ -161,7 +161,6 @@ MATERIALS = {  # name: (color, roughness, metallic)
     # a vida: Arandu's head, the app's icon (public/img/head.svg); its fur, eyes and glint are the paw's and fish's
     "HeadEar": (srgb("#8456BC"), 0.6, 0.0),  # violet-500, the insides of its ears
     "CaixaInside": (srgb("#2A2018"), 0.9, 0.0),  # the dark inside of an open caixa, lit by the web as it opens
-    "Moon": (srgb("#F1CD8A"), 0.7, 0.0),  # amber-200: the Quarto's moon, which the web lights from within
 }
 
 
@@ -1244,12 +1243,38 @@ def sofa(coll):
             add_lathe(p, [(0.0, 0.0), (0.022, 0.0), (0.03, 0.105), (0.0, 0.105)], "SofaLeg", Matrix.Translation((sx * 1.08, sy * 0.42, 0)), seg=16)
     pillow = Matrix.Translation((-0.72, 0.12, 0.8)) @ Matrix.Rotation(math.radians(14), 4, "Z") @ Matrix.Rotation(math.radians(-14), 4, "X")
     add_box(p, (0.44, 0.15, 0.42), (0, 0, 0), "SofaPillow", 0.12, m=pillow)
-    # a cream knitted pillow on the right, its ribs running down
+    # a cream knitted pillow on the right, "Chat" puffed up in its own knit on its front: the way into Arandu's dream
     knit = Matrix.Translation((0.78, 0.13, 0.79)) @ Matrix.Rotation(math.radians(-10), 4, "Z") @ Matrix.Rotation(math.radians(-12), 4, "X")
     add_box(p, (0.4, 0.14, 0.38), (0, 0, 0), "Blanket", 0.11, m=knit)
-    for k in range(5):
-        add_box(p, (0.03, 0.15, 0.3), (-0.12 + k * 0.06, -0.004, 0), "Blanket", 0.014, m=knit, seg=2)
-    return p.build("Sofa", coll)
+    verts, faces = raised_text(coll, PILLOW_TEXT, PILLOW_TEXT_SIZE, PILLOW_TEXT_DEPTH)
+    p.add([tuple(knit @ (Matrix.Translation((0, -0.07, 0)) @ Matrix.Rotation(math.radians(90), 4, "X") @ Vector(v))) for v in verts], faces, "Blanket")
+    obj = p.build("Sofa", coll)
+    light("SofaChat", obj, tuple(knit @ Vector((0, -0.07, 0))))
+    return obj
+
+
+PILLOW_TEXT, PILLOW_TEXT_SIZE, PILLOW_TEXT_DEPTH = "Chat", 0.16, 0.022  # m: its size, and how far it stands out each way
+
+
+def raised_text(coll, text, size, depth):
+    """`text` in the brand's face, filled, extruded `depth` each way and rounded over like stuffed fabric, so the light
+    shapes it even in the material round it: its verts centred on X = Y = 0, flat on Z = 0."""
+    font = bpy.data.fonts.load(FONT, check_existing=True)
+    cu = bpy.data.curves.new("RaisedText", "FONT")
+    cu.body, cu.font, cu.size = text, font, size
+    cu.align_x, cu.align_y = "CENTER", "CENTER"
+    cu.fill_mode, cu.extrude, cu.resolution_u = "BOTH", depth, 4
+    cu.bevel_depth, cu.bevel_resolution = depth * 0.6, 3
+    tmp = bpy.data.objects.new("RaisedText", cu)
+    coll.objects.link(tmp)
+    bpy.context.view_layer.update()
+    evaluated = tmp.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = evaluated.to_mesh()
+    verts, faces = [tuple(v.co) for v in me.vertices], [tuple(f.vertices) for f in me.polygons]
+    evaluated.to_mesh_clear()
+    bpy.data.objects.remove(tmp)
+    bpy.data.curves.remove(cu)
+    return verts, faces
 
 
 SIDE_TABLE = (0.45, 0.55)  # top radius, height
@@ -1473,42 +1498,6 @@ def sign_board(coll):
     add_lathe(p, [(0.0, 0.0), (0.006, 0.0), (0.006, 0.003), (0.0, 0.004)], "NailMetal",
               Matrix.Translation((0, y, 0)) @ Matrix.Rotation(math.radians(90), 4, "X"), seg=10)
     return face_front(p.build("SignBoard", coll, uv=True), "WayArt")
-
-
-MOON = (0.11, 100, 340, 0.058, 0.75)  # midline radius, first and last angle (degrees), half-width at the middle, depth/width
-
-
-def moon(coll):
-    """The Quarto's moon, the way into Arandu's dream: a plump crescent, open to the top right, swept along an arc and
-    thinning to round tips. It floats, so its origin is the arc's centre. The empty MoonLight is a little in front of
-    its fattest part, for the web's point light."""
-    rad, a0, a1, w, depth = MOON
-    n, sides = 48, 16
-    angle = lambda t: math.radians(a0 + (a1 - a0) * t)
-    verts, faces = [], []
-    for i in range(1, n):
-        t = i / n
-        out = Vector((math.cos(angle(t)), 0, math.sin(angle(t))))
-        k = w * math.sin(math.pi * t) ** 0.6
-        for j in range(sides):
-            b = 2 * math.pi * j / sides
-            verts.append(out * rad + out * k * math.cos(b) + Vector((0, k * depth * math.sin(b), 0)))
-    rings = n - 1
-    for i in range(rings - 1):
-        for j in range(sides):
-            faces.append((i * sides + j, i * sides + (j + 1) % sides, (i + 1) * sides + (j + 1) % sides, (i + 1) * sides + j))
-    for t, ring, flip in ((0, 0, True), (1, rings - 1, False)):  # each tip closes on a point on the arc
-        verts.append(Vector((math.cos(angle(t)), 0, math.sin(angle(t)))) * rad)
-        tip = len(verts) - 1
-        for j in range(sides):
-            f = (tip, ring * sides + j, ring * sides + (j + 1) % sides)
-            faces.append(f if flip else f[::-1])
-    p = Part()
-    p.add(verts, faces, "Moon")
-    obj = p.build("Moon", coll)
-    mid = angle(0.5)
-    light("MoonLight", obj, (rad * math.cos(mid), -w * depth - 0.03, rad * math.sin(mid)))
-    return obj
 
 
 STAMP = (0.08, 0.036)  # the rubber's length and width: the web's "Concluído" imprint has its proportions
@@ -1824,7 +1813,6 @@ LAYOUT = {  # where each prop stands in the Blender scene; the export puts every
     "MottoSign": (5.4, 1.5, 1.6),
     "Signpost": (6.2, 1.5, 0),
     "SignBoard": (6.2, 1.5, 0.85),
-    "Moon": (7.0, 1.5, 0.6),
     # the shop's caixas and the vida, a row in front
     "CaixaComum": (-1.2, -1.2, 0),
     "CaixaMedia": (-0.85, -1.2, 0),
@@ -1862,7 +1850,7 @@ def build():
                                 pencil_cup, mug, neon_sign, neon_app, neon_demo, farol_santander, tv, side_table, rug, end_table)]
     props += [string_lights(coll, name) for name in STRING_LIGHTS]
     props += [paper_ball(coll, name) for name in PAPER_BALLS] + [pencil(coll, name) for name in PENCILS]
-    props += [frame(coll, name) for name in FRAMES] + [github_plaque(coll), motto_sign(coll), signpost(coll), sign_board(coll), moon(coll)]
+    props += [frame(coll, name) for name in FRAMES] + [github_plaque(coll), motto_sign(coll), signpost(coll), sign_board(coll)]
     props += [f(coll) for f in (carimbo, picture_light, wall_sconce, globe_sconce, shelf_led)]
     props += [caixa(coll, name) for name in CAIXAS] + [head(coll), marcador(coll)]
     for obj in props:

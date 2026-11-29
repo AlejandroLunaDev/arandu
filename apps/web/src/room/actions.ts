@@ -22,3 +22,8 @@ export async function talkHome(message: string, sessionId: string | null): Promi
 export async function pastConversations(): Promise<Conversations> {
   return api<Conversations>("/arandu/memory/conversations");
 }
+
+/** The person deletes their Quarto chats; what Arandu learned from them stays with him. */
+export async function forgetChats(): Promise<void> {
+  await api<void>("/arandu/home/conversations", { method: "DELETE" });
+}

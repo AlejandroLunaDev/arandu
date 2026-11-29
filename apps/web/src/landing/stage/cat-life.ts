@@ -36,7 +36,7 @@ const READ: [number, number] = [18, 28];
 /** Seconds he sleeps. */
 const SLEEP: [number, number] = [40, 80];
 /** Seconds a doze takes, lying down and then shutting his eyes, before the dream opens. */
-const DOZE: [number, number] = [1.1, 0.7];
+const DOZE: [number, number] = [0.6, 0.5];
 const LINE = 1.3;
 const LINES = 5;
 
@@ -477,7 +477,10 @@ export function makeLife(rooms: Room[], world: (room: number) => RoomPhysics | n
   function* dozeOff(r: Room, asleep: () => void): Doing {
     let told = false;
     try {
+      // He hurries, as to a walk-off: the person is waiting on him.
+      speed = SPEED * HURRY;
       if (r.bed) yield* goTo(r, r.bed.at.clone());
+      speed = SPEED;
       yield* sitDown(r.face);
       lieTo = 1;
       yield* pause(DOZE[0]);
@@ -487,6 +490,7 @@ export function makeLife(rooms: Room[], world: (room: number) => RoomPhysics | n
       asleep();
       for (;;) yield;
     } finally {
+      speed = SPEED;
       lidsTo = 0;
       lieTo = 0;
       if (!told) asleep();

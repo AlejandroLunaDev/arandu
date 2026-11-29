@@ -9,7 +9,7 @@ import { BookPages } from "@/landing/book/book-pages";
 import { greetHome } from "./actions";
 import { DailyGift } from "./daily-gift";
 import { DreamChat } from "./dream-chat";
-import { keepChat, parseChat, readChat, watchChat } from "./home-chat";
+import { greetingSaid, keepGreeting, readGreeting, sayGreeting, watchGreeting } from "./home-chat";
 import { RoomStage, warmStudy, warmTower } from "./room-stage";
 import styles from "./room.module.css";
 
@@ -33,17 +33,20 @@ export function HomeView({ home, existing }: { home: Home; existing: boolean }) 
   // shows no loading.
   useWalkOff("/app/caminho", "Tô indo pro caminho!", warmTower);
   useWalkOff("/app/catalogo", "Vou pegar um livro!", warmStudy);
-  // Arandu greets the person once per app entry (the tab), with what he remembers of them; the dream goes on from it.
-  const stored = useSyncExternalStore(watchChat, readChat, () => "");
+  // Arandu greets the person once per app entry (the tab), with what he remembers of them.
+  const stored = useSyncExternalStore(watchGreeting, readGreeting, () => "");
+  // Once per page load: back from another screen, he is past it.
+  const [greeting] = useState(() => (greetingSaid() ? "" : null));
+  const hello = greeting ?? (stored || undefined);
+  useEffect(() => () => void (hello && sayGreeting()), [hello]);
   useEffect(() => {
-    if (readChat() || greetingAsked) return;
+    if (readGreeting() || greetingAsked) return;
     greetingAsked = true;
     greetHome()
-      .then(({ sessionId, reply }) => keepChat({ sessionId, said: [{ who: "arandu", text: reply, sources: [] }] }))
+      .then(({ reply }) => keepGreeting(reply))
       .catch((error: unknown) => console.error("Arandu's greeting could not load", error));
   }, []);
-  const greeting = parseChat(stored)?.said[0]?.text;
-  // The moon: he dozes off on the sofa, and his dream opens once his eyes shut (straight away without the 3D room).
+  // The "Chat" pillow: he dozes off on the sofa, and his dream opens once his eyes shut (straight away without the 3D room).
   const [dreaming, setDreaming] = useState(false);
   const dream = () => {
     const asleep = () => setDreaming(true);
@@ -84,11 +87,12 @@ export function HomeView({ home, existing }: { home: Home; existing: boolean }) 
         </p>
       )}
       <DailyGift amount={wallet.dailyGift} />
-      <RoomStage hello={greeting}>
+      <RoomStage hello={hello}>
         {/* A book off the shelves opens over the room: its profession's pages (the landing's). */}
         <BookPages />
-        {/* Over the 3D moon (run-stage keeps it there): the way into Arandu's dream, and the word under it. */}
-        <button type="button" data-moon className={styles.moon} aria-label="Chat com o Arandu" onClick={dream}>
+        {/* Over the sofa's 3D "Chat" pillow (run-stage keeps it there): the way into Arandu's dream. Its word shows
+            only without the 3D room, where there is no pillow. */}
+        <button type="button" data-chat className={styles.chat} aria-label="Chat com o Arandu" onClick={dream}>
           <span aria-hidden="true">Chat</span>
         </button>
       </RoomStage>

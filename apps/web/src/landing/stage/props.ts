@@ -55,8 +55,7 @@ export type PropName =
   | "PictureLight"
   | "WallSconce"
   | "GlobeSconce"
-  | "LedBar"
-  | "Moon";
+  | "LedBar";
 
 /** A book's dress: the token names of its cover and of its print (title and bands). */
 export type BookLook = { cover: string; band: string };
@@ -222,8 +221,7 @@ const GLOW: Record<string, [string, number]> = {
   NeonBorder: ["error", 2.6],
   StringBulb: ["amber-200", 1.8],
   SconceGlass: ["amber-100", 1.1],
-  LedDiffuser: ["violet-300", 2],
-  Moon: ["amber-200", 0.9],
+  LedDiffuser: ["amber-300", 2],
 };
 /** The screens give their own light and take none: no lamp leaves a spot on a screen that is on. */
 const SCREENS: Record<string, string> = { TvScreen: "violet-950" };
@@ -231,7 +229,7 @@ const SCREENS: Record<string, string> = { TvScreen: "violet-950" };
 const NOTEBOOK_SHOT = "/img/portfolio.webp";
 /** How much a finished book's stamp carries its own light (Kit.imprint). */
 const STAMP_GLOW = 0.9;
-/** The LED bars' wash on the wall (Kit.wash): its texture's side (px) and how strongly it adds its violet. */
+/** The LED bars' wash on the wall (Kit.wash): its texture's side (px) and how strongly it adds its warm light. */
 const WASH_TEXTURE = 64;
 const WASH_STRENGTH = 0.32;
 /** How much the photos carry their own light, so they read in the dark room. */
@@ -701,7 +699,7 @@ export function makeKit(gltf: GLTF): Kit {
       g.fillRect(0, 0, WASH_TEXTURE, WASH_TEXTURE);
       const map = new THREE.CanvasTexture(canvas);
       const material = new THREE.MeshBasicMaterial({
-        color: tokenColor("violet-200"),
+        color: tokenColor("amber-200"),
         map,
         transparent: true,
         opacity: WASH_STRENGTH,

@@ -76,8 +76,6 @@ const GLOWS: Record<string, { color: string; power: number; reach: number; out: 
   PictureLight: { color: "amber-200", power: 1.8, reach: 2.6, out: 0.6, at: /^PictureLightLight\d$/ },
   WallSconce: { color: "amber-300", power: 0.9, reach: 1.3, out: 0.05, at: /^WallSconceLight$/ },
   GlobeSconce: { color: "amber-200", power: 0.8, reach: 1.2, out: 0.1, at: /^GlobeSconceLight$/ },
-  // The Quarto's moon lights the rug and the sofa's front under it.
-  Moon: { color: "amber-200", power: 1.1, reach: 1.4, out: 0.12, at: /^MoonLight$/ },
 };
 /**
  * The Carimbo landing on a finished book held up: where it starts over the cover (in imprint widths, up the screen and
@@ -125,8 +123,11 @@ const GREET = "Oi, Sophia!";
 const GREET_FOR = 2.5;
 /** Seconds the Quarto's greeting (the page's data-hello, from the API) stays up once typed: it is a few lines to read. */
 const HELLO_FOR = 7;
-/** The Quarto's moon: how fast (rad/s) and how far (m) it floats up and down, and its button's side over it (m). */
-const MOON_BOB = { speed: 1.1, by: 0.025, size: 0.34 };
+/** What he says as he goes to dream with the person (the sofa's "Chat" pillow). */
+const DREAM_SAY = "Vem, vamos conversar no meu sonho!";
+/** The sofa's "Chat" pillow: its button's side (m), the pillow's; how bright its edges glow when pointed at, pressed or
+ * chosen, how tight to the edges (a higher power, a thinner rim), and how fast (1/s) it lights up and dims. */
+const CHAT_PILLOW = { size: 0.4, glow: 1.6, power: 2.2, speed: 8 };
 /** Sophia's answer, which asks the person to pick, and how long it stays up (s). */
 const REPLY = "Oi, Arandu! Qual matéria vocês vão escolher?";
 const REPLY_FOR = 4;
@@ -1363,27 +1364,58 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
     site.style.setProperty("--nb-h", `${((screenY(nbBox.min.y) - y) / k).toFixed(1)}px`);
     site.style.setProperty("--nb-k", k.toFixed(4));
   };
-  // The Quarto's moon floats over the rug. Its button (the page's data-moon) stays over where it floats from, so it
-  // moves only with the layout, not with each frame's float.
-  const moonRoom = rooms.find((r) => r.moon);
-  const moon = moonRoom?.moon ?? null;
-  const moonY = moon?.position.y ?? 0;
-  const moonAt = new THREE.Vector3();
-  const moonButton = document.querySelector<HTMLElement>("[data-moon]");
-  const moonSeen = { x: -1, y: -1, size: -1 };
-  const onMoon = (t: number) => {
-    if (!moon || !moonRoom) return;
-    if (!reduce) moon.position.y = moonY + Math.sin(t * MOON_BOB.speed) * MOON_BOB.by;
-    if (!moonButton) return;
-    moonRoom.content.localToWorld(moonAt.set(moon.position.x, moonY, moon.position.z));
-    const x = Math.round(screenX(moonAt.x));
-    const y = Math.round(screenY(moonAt.y));
-    const size = Math.round(MOON_BOB.size * moonRoom.k);
-    if (x === moonSeen.x && y === moonSeen.y && size === moonSeen.size) return;
-    Object.assign(moonSeen, { x, y, size });
-    moonButton.style.setProperty("--moon-x", `${x}px`);
-    moonButton.style.setProperty("--moon-y", `${y}px`);
-    moonButton.style.setProperty("--moon-size", `${size}px`);
+  // The page's button (data-chat) lies over the sofa's "Chat" pillow, following it on screen as the layout changes.
+  const chatRoom = rooms.find((r) => r.chat);
+  const chatAt = new THREE.Vector3();
+  const chatButton = document.querySelector<HTMLElement>("[data-chat]");
+  const chatSeen = { x: -1, y: -1, size: -1 };
+  // The pillow (the sofa's knit, "Blanket") lights up along its edges in amber, against the violet sofa, under the
+  // mouse, on keyboard focus, while pressed (a touch has no hover) and while he dozes off for the dream, so the person
+  // sees what they took. A rim: the more a face turns from the camera, the more it glows. Its own material, so nothing
+  // else made of the same knit lights up with it.
+  const rim = { value: 0 };
+  const rimColor = { value: tokenColor("amber-400") };
+  chatRoom?.chat?.parent?.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || o.material.name !== "Blanket") return;
+    const pillow = (o.material as THREE.MeshStandardMaterial).clone();
+    pillow.onBeforeCompile = (shader) => {
+      shader.uniforms.rim = rim;
+      shader.uniforms.rimColor = rimColor;
+      shader.fragmentShader = `uniform float rim;
+uniform vec3 rimColor;
+${shader.fragmentShader}`.replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+        vec3 rimView = isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(vViewPosition);
+        totalEmissiveRadiance += rimColor * rim * pow(1.0 - saturate(dot(normal, rimView)), ${CHAT_PILLOW.power.toFixed(1)});`,
+      );
+    };
+    o.material = pillow;
+  });
+  const chatHot = { hover: false, focus: false, press: false, dream: false };
+  const chatEvents = new AbortController();
+  const listen = (type: string, on: (e: PointerEvent | FocusEvent) => void) =>
+    chatButton?.addEventListener(type, on as EventListener, { signal: chatEvents.signal });
+  listen("pointerenter", (e) => (chatHot.hover = (e as PointerEvent).pointerType === "mouse"));
+  listen("pointerleave", () => (chatHot.hover = chatHot.press = false));
+  listen("pointerdown", () => (chatHot.press = true));
+  listen("pointerup", () => (chatHot.press = false));
+  listen("pointercancel", () => (chatHot.press = false));
+  listen("focus", () => (chatHot.focus = !!chatButton?.matches(":focus-visible")));
+  listen("blur", () => (chatHot.focus = false));
+  const onChat = (dt: number) => {
+    const to = chatHot.hover || chatHot.focus || chatHot.press || chatHot.dream ? CHAT_PILLOW.glow : 0;
+    rim.value += (to - rim.value) * Math.min(1, dt * CHAT_PILLOW.speed);
+    if (!chatRoom?.chat || !chatButton) return;
+    chatRoom.chat.getWorldPosition(chatAt);
+    const x = Math.round(screenX(chatAt.x));
+    const y = Math.round(screenY(chatAt.y));
+    const size = Math.round(CHAT_PILLOW.size * chatRoom.k);
+    if (x === chatSeen.x && y === chatSeen.y && size === chatSeen.size) return;
+    Object.assign(chatSeen, { x, y, size });
+    chatButton.style.setProperty("--chat-x", `${x}px`);
+    chatButton.style.setProperty("--chat-y", `${y}px`);
+    chatButton.style.setProperty("--chat-size", `${size}px`);
   };
   const unzoom = () => zoom(null);
   addEventListener(UNZOOM_EVENT, unzoom);
@@ -1395,12 +1427,21 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
     life.exit(go, side);
   };
   addEventListener(LEAVE_EVENT, onLeave);
-  // The Quarto's moon opens Arandu's dream: he dozes off on the sofa first, and the dream opens once his eyes shut.
+  // The sofa's "Chat" pillow opens Arandu's dream: he dozes off on the sofa first, and the dream opens once his eyes shut.
   const onDream = (e: Event) => {
     e.preventDefault();
+    chatHot.dream = true;
+    // He says at once where he is going, as on a walk-off, so the tap is answered before he has reached his bed.
+    leaving = DREAM_SAY;
     life.doze((e as CustomEvent<Dream>).detail.asleep);
   };
-  const onWake = () => life.wake();
+  const onWake = () => {
+    chatHot.dream = false;
+    leaving = "";
+    sayUntil = 0;
+    if (bubble) delete bubble.dataset.on;
+    life.wake();
+  };
   addEventListener(DREAM_EVENT, onDream);
   addEventListener(WAKE_EVENT, onWake);
   addEventListener("scroll", unzoom, { passive: true });
@@ -1516,7 +1557,7 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
     onTv();
     shine(t, dt);
     onNotebook();
-    onMoon(t);
+    onChat(dt);
     steamAt();
     kit.tick(t);
 
@@ -1824,6 +1865,7 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
     removeEventListener(LEAVE_EVENT, onLeave);
     removeEventListener(DREAM_EVENT, onDream);
     removeEventListener(WAKE_EVENT, onWake);
+    chatEvents.abort();
     removeEventListener("scroll", unzoom);
     removeEventListener("contextmenu", onMenu);
     delete document.documentElement.dataset.zoom;
