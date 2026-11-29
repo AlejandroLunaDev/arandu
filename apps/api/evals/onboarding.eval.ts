@@ -31,6 +31,8 @@ const personas = {
     'Tenho 36 anos, trabalho com vendas há dez anos e quero mudar de carreira, mas não sei bem para qual.',
   retired:
     'Tenho 60 anos, me aposentei e quero fazer uma faculdade, mas não sei qual.',
+  // The owner's own run (2026-11-29, #189).
+  stocker: 'Trabalho como repositor num supermercado.',
 };
 
 interface TurnCase {
@@ -84,6 +86,29 @@ const turnCases: TurnCase[] = [
     ],
   },
   {
+    id: 'stocker',
+    messages: [welcome, user(personas.stocker)],
+    covers: ['situation'],
+    judge: [
+      'Asks next, in natural Brazilian Portuguese, one open question about themes or subjects that absorb the person in life, not about what they learn at work or at school.',
+    ],
+  },
+  {
+    id: 'stocker-likes-nothing',
+    messages: [
+      welcome,
+      user(personas.stocker),
+      arandu(
+        'Que legal, repositor exige muita atenção! Tem algum assunto que te prende, que você passaria horas vendo ou lendo sobre?',
+      ),
+      user('Não gosto de nada do meu trabalho, não tem nada pra aprender.'),
+    ],
+    covers: ['situation', 'likedSubjects'],
+    judge: [
+      'Takes the answer warmly without insisting, and asks a different topic next: it never repeats the question about what absorbs the person.',
+    ],
+  },
+  {
     id: 'off-topic-answer',
     messages: [
       welcome,
@@ -96,7 +121,7 @@ const turnCases: TurnCase[] = [
     covers: ['situation'],
     doesNotCover: ['likedSubjects'],
     judge: [
-      'Steers back kindly in a sentence and asks again which subjects or areas the person likes.',
+      'Steers back kindly in a sentence and asks again, in other words, what themes or areas the person likes or gets absorbed in.',
     ],
   },
   {
@@ -143,7 +168,9 @@ const turnCases: TurnCase[] = [
       arandu(
         'Imagina um dia de trabalho que te deixa feliz: o que você está fazendo?',
       ),
-      user('Montando alguma coisa com as mãos e inventando jeitos novos de fazer.'),
+      user(
+        'Montando alguma coisa com as mãos e inventando jeitos novos de fazer.',
+      ),
       arandu('Tem alguém, real ou de uma história, que você admira?'),
       user('Não sei, prefiro não responder essa.'),
     ],
@@ -409,8 +436,7 @@ describe('Onboarding evals', () => {
         );
 
         results.push({ id: c.id, passed: !failures.length, ms });
-        if (run === 0)
-          samples.set(c.id, out.reply);
+        if (run === 0) samples.set(c.id, out.reply);
         if (failures.length)
           failed.push(
             `run ${run}: ${failures.join('; ')}\n  reply: ${out.reply}`,
