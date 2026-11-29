@@ -634,7 +634,7 @@ export interface BookProgress {
 export type LeagueId =
   "calouro" | "veterano" | "monitor" | "mestre" | "filosofo" | "sabio";
 
-/** GET /me/league (L1): this round's league of 6 (LEAGUE_SIZE) by the round's sabedoria. Others show only a nickname and sabedoria. */
+/** GET /me/league (L1): this round's league of 6 (LEAGUE_SIZE) by the round's sabedoria. Others show only a nickname, avatar and sabedoria. */
 export interface League {
   league: { id: LeagueId; name: string; rank: number };
   /** The round in progress (its length is a game setting, 1 day in the demo): first São Paulo day, days, end. */
@@ -646,6 +646,8 @@ export interface League {
   rows: {
     position: number;
     nickname: string;
+    /** A person's Google picture (null for a guest), or an NPC's image of the web ("/img/npcs/<slug>.webp"). */
+    avatarUrl: string | null;
     sabedoria: number;
     you: boolean;
     demo: boolean;
