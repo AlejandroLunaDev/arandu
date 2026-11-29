@@ -75,6 +75,24 @@ export class MemoryService {
     kind: SessionKind,
     professionSlug: string | null = null,
   ): Promise<string> {
+    await this.fold(userId);
+    return this.memory.createSession(userId, kind, professionSlug);
+  }
+
+  /**
+   * Deletes the person's home talks (#199). What Arandu learned stays ("Arandu não esquece o que aprendeu"): they are
+   * folded into the facts first, and a talk the fold could not take in stays listed.
+   */
+  async deleteHomeChats(userId: string): Promise<void> {
+    await this.fold(userId);
+    await this.memory.deleteHomeSessions(
+      userId,
+      !(await this.memory.enabled(userId)),
+    );
+  }
+
+  /** Folds the sessions and card questions not yet in the facts into them. */
+  private async fold(userId: string): Promise<void> {
     // Off, Arandu learns nothing new: the sessions stay unfolded, as they were said.
     const { sessionIds, questionIds, transcript } = (await this.memory.enabled(
       userId,
@@ -102,7 +120,6 @@ export class MemoryService {
           `Folded ${sessionIds.length} session(s) into the facts of user ${userId}`,
         );
     }
-    return this.memory.createSession(userId, kind, professionSlug);
   }
 
   /** The session's last `limit` messages; 404 when it is not this person's session of this kind and career. */

@@ -281,6 +281,7 @@ describe('MemoryRepository saveFacts', () => {
 
 describe('MemoryRepository conversations', () => {
   const session = (startedAt: string, kind = 'career') => ({
+    id: 's1',
     kind,
     professionSlug: 'direito',
     startedAt: new Date(startedAt),
@@ -315,6 +316,7 @@ describe('MemoryRepository conversations', () => {
 
     expect(conversations).toEqual([
       {
+        sessionId: null,
         kind: 'card',
         startedAt: '2026-11-02T00:00:00.000Z',
         professionSlug: null,
@@ -334,6 +336,7 @@ describe('MemoryRepository conversations', () => {
     ).conversations('u');
 
     expect(conversations[0]).toMatchObject({
+      sessionId: 's1',
       kind: 'career',
       professionSlug: 'direito',
       chapter: null,

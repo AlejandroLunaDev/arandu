@@ -72,13 +72,14 @@ export class MemoryRepository {
   async conversations(userId: string): Promise<Conversations> {
     const sessions = await this.sql<
       {
+        id: string;
         kind: SessionKind;
         professionSlug: string | null;
         startedAt: Date;
         messages: Conversations['conversations'][number]['messages'];
       }[]
     >`
-      select s.kind, s.profession_slug as "professionSlug", s.started_at as "startedAt",
+      select s.id, s.kind, s.profession_slug as "professionSlug", s.started_at as "startedAt",
         (select json_agg(json_build_object('role', m.role, 'text', m.content) order by m.id)
           from (select id, role, content from public.arandu_messages where session_id = s.id
             order by id desc limit ${CONVERSATION_MESSAGES}) m) as messages
@@ -99,6 +100,7 @@ export class MemoryRepository {
       order by created_at desc limit ${CONVERSATIONS_LISTED}`;
     const conversations: Conversations['conversations'] = [
       ...sessions.map((s) => ({
+        sessionId: s.id,
         kind: s.kind,
         startedAt: s.startedAt.toISOString(),
         professionSlug: s.professionSlug,
@@ -106,6 +108,7 @@ export class MemoryRepository {
         messages: s.messages,
       })),
       ...questions.map((q) => ({
+        sessionId: null,
         kind: 'card' as const,
         startedAt: q.createdAt.toISOString(),
         professionSlug: null,
@@ -393,6 +396,16 @@ export class MemoryRepository {
         return true;
       }),
     );
+  }
+
+  /**
+   * Deletes the person's home talks and their messages (#199): the ones already folded into the facts, or all of them
+   * with memory off, when Arandu learns nothing from them. Facts, profile and the other sessions stay.
+   */
+  async deleteHomeSessions(userId: string, all: boolean): Promise<void> {
+    await this.sql`
+      delete from public.arandu_sessions
+      where user_id = ${userId} and kind = 'home' and (${all} or summarized_at is not null)`;
   }
 
   /** Forgets the person: their profile, facts, sessions, messages and what was kept for recall. Their account stays. */

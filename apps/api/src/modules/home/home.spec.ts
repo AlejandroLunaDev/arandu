@@ -108,6 +108,15 @@ describe('POST /arandu/home', () => {
 
   afterEach(() => app.close());
 
+  it('DELETE /arandu/home/conversations deletes the home talks once folded, and answers 204', async () => {
+    await request(app.getHttpServer())
+      .delete('/arandu/home/conversations')
+      .expect(204);
+
+    expect(memory.deleteHomeSessions).toHaveBeenCalledWith(USER_ID, false);
+    expect(memory.forget).not.toHaveBeenCalled();
+  });
+
   const post = (b: object) =>
     request(app.getHttpServer()).post('/arandu/home').send(b);
 
