@@ -7,7 +7,7 @@ import { AccountRepository } from './account.repository.js';
 
 describe('account routes', () => {
   let app: INestApplication;
-  const repo = { export: vi.fn(), delete: vi.fn() };
+  const repo = { export: vi.fn(), delete: vi.fn(), setAvatar: vi.fn() };
 
   beforeEach(async () => {
     vi.resetAllMocks();
@@ -27,6 +27,36 @@ describe('account routes', () => {
 
     expect(res.body).toEqual(data);
     expect(repo.export).toHaveBeenCalledWith(USER_ID);
+  });
+
+  it('PUT /me/avatar sets one of the cats as the avatar', async () => {
+    repo.setAvatar.mockResolvedValue({ avatarUrl: '/img/npcs/eureka.webp' });
+
+    const res = await request(app.getHttpServer())
+      .put('/me/avatar')
+      .send({ cat: 'eureka' })
+      .expect(200);
+
+    expect(res.body).toEqual({ avatarUrl: '/img/npcs/eureka.webp' });
+    expect(repo.setAvatar).toHaveBeenCalledWith(
+      USER_ID,
+      '/img/npcs/eureka.webp',
+    );
+  });
+
+  it.each([
+    { cat: 'https://lh3.googleusercontent.com/photo.jpg' },
+    { cat: '../../etc/passwd' },
+    { cat: 'eureka', avatarUrl: 'https://img' },
+    {},
+  ])('PUT /me/avatar refuses anything but a cat: %j', async (body) => {
+    const res = await request(app.getHttpServer())
+      .put('/me/avatar')
+      .send(body)
+      .expect(400);
+
+    expect(res.body.error.code).toBe('validation_failed');
+    expect(repo.setAvatar).not.toHaveBeenCalled();
   });
 
   it('DELETE /me answers 204 and deletes the person', async () => {
