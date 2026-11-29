@@ -578,6 +578,17 @@ describe('ProgressService', () => {
     });
   });
 
+  it('leaves out a catalog row with no rule deployed yet', async () => {
+    repo.achievementRows!.mockResolvedValue([
+      { code: 'novo', name: 'Novo', description: '', earnedAt: null },
+      { code: 'relampago', name: 'R', description: '', earnedAt: null },
+    ]);
+
+    const list = await service.achievements('u');
+
+    expect(list.map((a) => a.code)).toEqual(['relampago']);
+  });
+
   it('stores the achievements a finish earns now, such as relampago', async () => {
     const list = await service.achievements('u', ['relampago']);
 

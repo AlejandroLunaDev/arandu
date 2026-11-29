@@ -62,8 +62,10 @@ export class ProgressService {
       studied,
       DEMO_CHAPTERS,
     );
-    return (await this.progress.achievementRows(userId)).map(
-      ({ earnedAt, ...a }) => {
+    // A catalog row whose rule is not deployed yet (its migration is pushed before the merge) is left out.
+    return (await this.progress.achievementRows(userId))
+      .filter((a) => a.code in progress)
+      .map(({ earnedAt, ...a }) => {
         const { goal, progress: done } = progress[a.code];
         return {
           ...a,
@@ -71,8 +73,7 @@ export class ProgressService {
           progress: earnedAt ? goal : done,
           earnedAt: earnedAt?.toISOString() ?? null,
         };
-      },
-    );
+      });
   }
 
   async home(userId: string): Promise<Home> {

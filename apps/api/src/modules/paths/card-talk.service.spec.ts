@@ -6,6 +6,7 @@ import { CardTalkService } from './card-talk.service.js';
 import type { PathsRepository } from './paths.repository.js';
 import type { MemoryService } from '../memory/memory.service.js';
 import type { RecallService } from '../memory/recall.service.js';
+import type { ProgressService } from '../progress/progress.service.js';
 
 const chapter = (withExplain = true): ChapterContent =>
   ({
@@ -58,6 +59,7 @@ describe('CardTalkService', () => {
   };
   let service: CardTalkService;
   let recall: { recall: ReturnType<typeof vi.fn> };
+  let progress: { achievements: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     ai = {
@@ -73,6 +75,7 @@ describe('CardTalkService', () => {
       saveQuestion: vi.fn().mockResolvedValue(undefined),
     };
     recall = { recall: vi.fn().mockResolvedValue([]) };
+    progress = { achievements: vi.fn().mockResolvedValue([]) };
     service = new CardTalkService(
       ai as unknown as AiService,
       paths as unknown as PathsRepository,
@@ -80,6 +83,7 @@ describe('CardTalkService', () => {
         read: vi.fn().mockResolvedValue({ profile: null, summary: '' }),
       } as unknown as MemoryService,
       recall as unknown as RecallService,
+      progress as unknown as ProgressService,
     );
   });
 
@@ -190,6 +194,8 @@ describe('CardTalkService', () => {
         'Por que?',
         'A resposta.',
       );
+      // The question may earn curiosidade_de_gato: it is stored right away.
+      expect(progress.achievements).toHaveBeenCalledWith('u');
       const call = ai.generateText.mock.calls[0]![0];
       expect(call.prompt).toBe('Por que?');
       expect(call.instructions).toContain('Derivadas');
