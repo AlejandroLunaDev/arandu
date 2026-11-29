@@ -527,39 +527,31 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
-                },"league_members": {
+                },"lesson_replays": {
                   Row: {
-                    "league": number,"position": number | null,"room": number,"round": string,"sabedoria": number | null,"user_id": string
+                    "completed_at": string,"discipline_id": number,"id": number,"lesson": number,"sabedoria": number,"topic": number,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "league": number,"position"?: number | null,"room": number,"round": string,"sabedoria"?: number | null,"user_id": string
+                    "completed_at"?: string,"discipline_id": number,"id"?: never,"lesson": number,"sabedoria": number,"topic": number,"user_id": string
                   }
                   Update: {
-                    "league"?: number,"position"?: number | null,"room"?: number,"round"?: string,"sabedoria"?: number | null,"user_id"?: string
+                    "completed_at"?: string,"discipline_id"?: number,"id"?: never,"lesson"?: number,"sabedoria"?: number,"topic"?: number,"user_id"?: string
                   }
                   Relationships: [
                     {
-      foreignKeyName: "league_members_user_id_fkey"
+      foreignKeyName: "lesson_replays_discipline_id_fkey"
+      columns: ["discipline_id"]
+isOneToOne: false
+      referencedRelation: "disciplines"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "lesson_replays_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
       referencedRelation: "users"
       referencedColumns: ["id"]
     }
-                  ]
-                },"league_rounds": {
-                  Row: {
-                    "round": string,"settled_at": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "round": string,"settled_at"?: string
-                  }
-                  Update: {
-                    "round"?: string,"settled_at"?: string
-                  }
-                  Relationships: [
-                    
                   ]
                 },"lesson_results": {
                   Row: {
@@ -587,16 +579,36 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"npcs": {
+                },"npc_lessons": {
                   Row: {
-                    "personality": string,"user_id": string
+                    "completed_at": string,"id": number,"sabedoria": number,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "personality": string,"user_id": string
+                    "completed_at"?: string,"id"?: never,"sabedoria": number,"user_id": string
                   }
                   Update: {
-                    "personality"?: string,"user_id"?: string
+                    "completed_at"?: string,"id"?: never,"sabedoria"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "npc_lessons_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "npcs"
+      referencedColumns: ["user_id"]
+    }
+                  ]
+                },"npcs": {
+                  Row: {
+                    "home": number,"personality": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "home": number,"personality": string,"user_id": string
+                  }
+                  Update: {
+                    "home"?: number,"personality"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {

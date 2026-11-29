@@ -1,9 +1,15 @@
 /** A chapter is this many lessons, composed from its pieces; the last one finishes the chapter. */
 export const LESSONS = 3;
-/** Sabedoria each lesson gives the first time (demo value, #123). */
-export const LESSON_SABEDORIA = 4;
+/** Sabedoria a lesson gives the first time with no life lost (#178): big numbers, like Clash Royale's trophies. */
+export const LESSON_SABEDORIA = 25;
+/** Sabedoria each life lost in a lesson takes, a replay's too (#178). */
+export const LIFE_COST = 5;
 /** Mistakes a lesson allows (#145). */
 export const LESSON_LIVES = 3;
+
+/** A lesson's sabedoria: 25, 20, 15 or 10 the first time by the lives lost (below 0 after continuing); a replay only loses. */
+export const lessonSabedoria = (livesLost: number, first: boolean) =>
+  (first ? LESSON_SABEDORIA : 0) - LIFE_COST * livesLost;
 
 /** Lessons 1 and 2 open in any order; lesson 3 once both are done. */
 export const lessonOpen = (lesson: number, done: ReadonlySet<number>) =>

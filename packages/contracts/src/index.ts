@@ -470,11 +470,16 @@ export interface Lesson {
 /** POST /chapters/:disciplineId/:topic/lessons/:lesson/result: the exercises missed at least once. */
 export interface LessonResultRequest {
   missed: { topic: number; index: number }[];
+  /** Wrong answers in the lesson, each a life lost (#178): an exercise missed twice is two. Never fewer than `missed`. */
+  livesLost?: number;
 }
 
 /** A lesson's rewards; a replay gives none. Lesson 3 also finishes the chapter. */
 export interface LessonResult {
-  /** Sabedoria this finish gave: 0 on a replay, or once the chapter was finished. */
+  /**
+   * Sabedoria this finish took outside its caixa (#178): 0 on a first finish, whose sabedoria (25 - 5 per life lost)
+   * comes in its caixa; below 0 for lives lost on a replay, or past a first finish's 25 after continuing.
+   */
   sabedoria: number;
   /** The day's first lesson or chapter: a new patinha. */
   patinha: boolean;
@@ -637,15 +642,27 @@ export interface BookProgress {
 export type LeagueId =
   "calouro" | "veterano" | "monitor" | "mestre" | "filosofo" | "sabio";
 
-/** GET /me/league (L1): this round's league of 6 (LEAGUE_SIZE) by the round's sabedoria. Others show only a nickname, avatar and sabedoria. */
+/**
+ * GET /me/league (L1, #178): the person's league is the range their total sabedoria is in, like Clash Royale's trophies.
+ * Sabedoria goes up with lessons and down with lives lost; reaching a range moves them up, falling below theirs moves
+ * them down. Others show only a nickname, avatar and sabedoria.
+ */
 export interface League {
-  league: { id: LeagueId; name: string; rank: number };
-  /** The round in progress (its length is a game setting, 1 day in the demo): first São Paulo day, days, end. */
-  round: { startsOn: string; days: number; endsAt: string };
-  /** How many move up and down at the end of the round (2 each; a room under 4 moves half each way). */
-  promoteTop: number;
-  demoteBottom: number;
-  /** Best first: the people of the league who read it this round, then NPCs (`demo`, players made by the team) up to 6. */
+  /** `min` and `max` bound the league's range of total sabedoria; `max` is null in Sábio. */
+  league: {
+    id: LeagueId;
+    name: string;
+    rank: number;
+    min: number;
+    max: number | null;
+  };
+  /** The six leagues in order, each from the total sabedoria it starts at: the ladder the sheet shows. */
+  leagues: { id: LeagueId; name: string; min: number }[];
+  /** The person's total sabedoria, the league score: it can go down, never below 0. */
+  sabedoria: number;
+  /** The next league and the sabedoria still missing to reach it; null in Sábio. */
+  next: { id: LeagueId; name: string; missing: number } | null;
+  /** The league's players (people and NPCs, `demo`) by total, best first: the best 20, plus the person at their real position when below them. */
   rows: {
     position: number;
     nickname: string;
@@ -666,7 +683,7 @@ export type SeasonReward =
   | { kind: "caixa" }
   | { kind: "marcador" };
 
-/** GET /me/season (L3): a level every 50 sabedoria of the season, 8 levels. Only studying moves it. */
+/** GET /me/season (L3): a level every 100 sabedoria earned in the season, 8 levels; lives lost take it back. */
 export interface Season {
   season: number;
   endsOn: string;

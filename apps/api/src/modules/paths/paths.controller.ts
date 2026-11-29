@@ -44,6 +44,7 @@ const lessonResult = z
           .strict(),
       )
       .max(50),
+    livesLost: z.number().int().min(0).max(100).optional(),
   })
   .strict();
 
@@ -180,6 +181,7 @@ export class PathsController {
       topicIndex,
       lessonNumber,
       body.missed,
+      body.livesLost,
     );
   }
 

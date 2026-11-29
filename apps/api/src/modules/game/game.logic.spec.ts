@@ -3,6 +3,7 @@ import {
   FREE_TRACK,
   LEAGUES,
   leagueAt,
+  leagueOf,
   levelOf,
   promotionOf,
   rewardAt,
@@ -41,15 +42,34 @@ describe('seasonOf', () => {
   });
 });
 
-describe('levelOf', () => {
+describe('leagueOf', () => {
   it.each([
-    [0, 0],
-    [49, 0],
-    [50, 1],
+    [0, 1],
     [99, 1],
     [100, 2],
-    [399, 7],
-    [400, 8],
+    [249, 2],
+    [250, 3],
+    [400, 4],
+    [599, 4],
+    [600, 5],
+    [799, 5],
+    [800, 6],
+    [50_000, 6],
+  ])('%i sabedoria is league %i', (sabedoria, rank) => {
+    expect(leagueOf(sabedoria)).toBe(rank);
+  });
+});
+
+describe('levelOf', () => {
+  it.each([
+    [-30, 0],
+    [0, 0],
+    [99, 0],
+    [100, 1],
+    [199, 1],
+    [200, 2],
+    [799, 7],
+    [800, 8],
     [10_000, 8],
   ])('%i sabedoria is level %i', (sabedoria, level) => {
     expect(levelOf(sabedoria)).toBe(level);
@@ -63,16 +83,16 @@ describe('rollCaixa', () => {
     return vi.fn((_max: number) => queue.shift() ?? 0);
   };
 
-  it('gives 10-20 peixinhos, 1-3 currency and 1-5 sabedoria at the extremes', () => {
+  it('gives 10-20 peixinhos, 1-3 currency and 5-25 sabedoria at the extremes', () => {
     expect(rollCaixa(rolls(0, 0, 0, 99, 99))).toMatchObject({
       peixinhos: 10,
       currency: 1,
-      sabedoria: 1,
+      sabedoria: 5,
     });
     expect(rollCaixa(rolls(10, 2, 4, 99, 99))).toMatchObject({
       peixinhos: 20,
       currency: 3,
-      sabedoria: 5,
+      sabedoria: 25,
     });
   });
 
@@ -107,8 +127,9 @@ describe('rollCaixa', () => {
       expect(peixinhos).toBeLessThanOrEqual(20);
       expect(currency).toBeGreaterThanOrEqual(1);
       expect(currency).toBeLessThanOrEqual(3);
-      expect(sabedoria).toBeGreaterThanOrEqual(1);
-      expect(sabedoria).toBeLessThanOrEqual(5);
+      expect(sabedoria % 5).toBe(0);
+      expect(sabedoria).toBeGreaterThanOrEqual(5);
+      expect(sabedoria).toBeLessThanOrEqual(25);
     }
   });
 });

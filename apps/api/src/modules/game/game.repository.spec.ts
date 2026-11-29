@@ -145,4 +145,27 @@ describe('GameRepository shop', () => {
     expect([1, 2]).toContain(vidas);
     expect(opened.contents?.vidas).toBe(0);
   });
+
+  it("fills a lesson's caixa with the sabedoria its lesson stored, not a roll", async () => {
+    reply({
+      'opened_at is not null as opened': [
+        { opened: false, reason: 'lesson:7:1:2' },
+      ],
+      'from public.lesson_results': [{ sabedoria: 13 }],
+      'update public.caixas': [
+        {
+          id: 3,
+          reason: 'lesson:7:1:2',
+          created_at: new Date(),
+          opened_at: new Date(),
+          contents: { sabedoria: 13 },
+        },
+      ],
+    });
+    await repo.open('u', 3);
+    const update = tx.mock.calls.find(([s]) =>
+      Array.isArray(s) ? s.join('').includes('update public.caixas') : false,
+    );
+    expect(update?.[1]).toMatchObject({ sabedoria: 13 });
+  });
 });

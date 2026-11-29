@@ -1008,11 +1008,36 @@ describe('ChaptersService', () => {
           { topic: 1, index: 99 },
         ]);
 
-        expect(paths.finishLesson).toHaveBeenCalledWith('u', 7, 1, 2, [
-          missOf(a!),
-          missOf(b!),
-        ]);
+        expect(paths.finishLesson).toHaveBeenCalledWith(
+          'u',
+          7,
+          1,
+          2,
+          [missOf(a!), missOf(b!)],
+          2,
+        );
       });
+
+      it.each([
+        [5, 5],
+        [1, 2],
+      ])(
+        'charges %i lives lost, never fewer than the %i exercises missed',
+        async (livesLost, charged) => {
+          const [a, b] = (await service.start('u', 7, 1, 2)).exercises;
+
+          await service.finishLesson('u', 7, 1, 2, [a!, b!], livesLost);
+
+          expect(paths.finishLesson).toHaveBeenCalledWith(
+            'u',
+            7,
+            1,
+            2,
+            [missOf(a!), missOf(b!)],
+            charged,
+          );
+        },
+      );
 
       it('returns the achievements this lesson earned', async () => {
         progress.achievements

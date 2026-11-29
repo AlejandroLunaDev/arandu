@@ -58,9 +58,11 @@ export async function finishLesson(
   topic: number,
   lesson: number,
   missed: LessonResultRequest["missed"],
+  livesLost: number,
 ): Promise<{ result: LessonResult; home: Home }> {
   if (!Array.isArray(missed) || missed.length > 100 || !missed.every((m) => isIndex(m?.topic) && isIndex(m?.index))) throw new Error("Not a lesson's misses");
-  const body: LessonResultRequest = { missed: missed.map(({ topic, index }) => ({ topic, index })) };
+  if (!Number.isInteger(livesLost) || livesLost < 0 || livesLost > 100) throw new Error("Not a lesson's lives lost");
+  const body: LessonResultRequest = { missed: missed.map(({ topic, index }) => ({ topic, index })), livesLost };
   try {
     const result = await api<LessonResult>(`${lessonPath(disciplineId, topic, lesson)}/result`, { method: "POST", body });
     return { result, home: await api<Home>("/me") };

@@ -421,6 +421,7 @@ export class ChaptersService {
     topic: number,
     index: number,
     missed: { topic: number; index: number }[],
+    livesLost = 0,
   ): Promise<LessonResult> {
     const { chapter, topics } = await this.opened(disciplineId, topic);
     const inLesson = new Map(
@@ -443,6 +444,8 @@ export class ChaptersService {
       topic,
       index,
       [...kept.values()],
+      // Every exercise missed cost at least one life.
+      Math.max(livesLost, kept.size),
     );
     // Always compared: a practice lesson gives no sabedoria but its study day can still complete semana_de_patinhas.
     const achievements = (await this.progress.achievements(userId))

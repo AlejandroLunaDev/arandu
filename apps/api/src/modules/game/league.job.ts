@@ -10,8 +10,8 @@ import { GameRepository } from './game.repository.js';
 const EVERY_MS = 5 * 60_000;
 
 /**
- * Plays the league NPCs (#176): every few minutes it settles the finished rounds and writes the NPC steps due. It runs
- * inside the API because a Render cron job has no free plan; a missed run is caught up by the next.
+ * Plays the league NPCs (#176, #178): every few minutes each NPC plays the lessons that close the gap to its target. It
+ * runs inside the API because a Render cron job has no free plan; a missed run is caught up by the next.
  */
 @Injectable()
 export class LeagueJob implements OnApplicationBootstrap, OnModuleDestroy {

@@ -47,8 +47,11 @@ export const sabedoriaRows = (sql: Tx) => sql`(
   union all
   select user_id, sabedoria, completed_at from public.lesson_results
   union all
+  select user_id, sabedoria, completed_at from public.lesson_replays
+  union all
   select user_id, (contents ->> 'sabedoria')::int, opened_at from public.caixas
-  where opened_at is not null and contents ? 'sabedoria'
+  -- A lesson's caixa shows the sabedoria its lesson_results row already counts (#178).
+  where opened_at is not null and contents ? 'sabedoria' and reason not like 'lesson:%'
   union all
   select user_id, sabedoria, completed_at from public.npc_lessons)`;
 
@@ -273,9 +276,10 @@ export class ProgressRepository {
     const row = one(
       await this.sql<{ total: number; week: number }[]>`
       select coalesce(sum(sabedoria), 0)::int as total,
-        coalesce(sum(sabedoria) filter (
+        -- Lives lost this week can outweigh what it earned: the week shows 0 then.
+        greatest(0, coalesce(sum(sabedoria) filter (
           where completed_at at time zone ${TIME_ZONE} >= date_trunc('week', now() at time zone ${TIME_ZONE})
-        ), 0)::int as week
+        ), 0))::int as week
       from ${sabedoriaRows(this.sql)} s where user_id = ${userId}`,
     );
     return row;
