@@ -261,7 +261,8 @@ describe('Arandu home evals', () => {
           ...(await judge.failures(
             [
               `The curricula Arandu was given:\n${context.career ? curriculaText(context.career.profession) : '(none)'}`,
-              `What the person did lately:\n${JSON.stringify(RECENT)}`,
+              `What the person did lately:\n${JSON.stringify(context.recent)}`,
+              `The subjects they studied, ever:\n${JSON.stringify(context.studied)}`,
               `Conversation:\n${c.message ? `user: ${c.message}` : '(none: Arandu opens it with a greeting)'}`,
               `Arandu's reply:\n${out.reply}`,
             ],
