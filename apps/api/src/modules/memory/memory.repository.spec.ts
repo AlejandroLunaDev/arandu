@@ -390,6 +390,45 @@ describe('MemoryRepository saveCovered', () => {
   });
 });
 
+describe('MemoryRepository home talks (#199)', () => {
+  /** A sql tag that records every query's text and values. */
+  const recording = () => {
+    const queries: { text: string; values: unknown[] }[] = [];
+    const tag = vi.fn((strings: TemplateStringsArray, ...values: unknown[]) => {
+      queries.push({ text: strings.join('?'), values });
+      return Promise.resolve([]);
+    });
+    return { repo: new MemoryRepository(tag as unknown as Sql), queries };
+  };
+
+  it('deletes only the home talks of the person, and with memory on only the folded ones', async () => {
+    const { repo, queries } = recording();
+
+    await repo.deleteHomeSessions('u', false);
+
+    const [query] = queries;
+    expect(query?.text).toContain('delete from public.arandu_sessions');
+    expect(query?.text).toContain('user_id = ?');
+    expect(query?.text).toContain("kind = 'home'");
+    expect(query?.text).toContain('summarized_at is not null');
+    expect(query?.values).toEqual(['u', false]);
+  });
+
+  it('a new message unfolds its session, so a talk picked up after its fold is learned', async () => {
+    const { repo, queries } = recording();
+
+    await repo.addMessages('s1', [{ role: 'user', content: 'Oi' }]);
+
+    const insert = queries.find((q) =>
+      q.text.includes('insert into public.arandu_messages'),
+    );
+    expect(insert?.text).toContain(
+      'update public.arandu_sessions set summarized_at = null where id = ?',
+    );
+    expect(insert?.values[0]).toBe('s1');
+  });
+});
+
 describe('MemoryRepository setEnabled', () => {
   /** A transaction whose queries answer `off` to the switch read, and that records every query. */
   const recording = (off: boolean) => {

@@ -254,9 +254,12 @@ export class MemoryRepository {
   }
 
   async addMessages(sessionId: string, messages: ChatMessage[]): Promise<void> {
-    await this.sql`insert into public.arandu_messages ${this.sql(
-      messages.map((m) => ({ session_id: sessionId, ...m })),
-    )}`;
+    // A talk picked up after its fold is unfolded again, so the next fold learns what was said since (#199).
+    await this.sql`
+      with unfolded as (update public.arandu_sessions set summarized_at = null where id = ${sessionId})
+      insert into public.arandu_messages ${this.sql(
+        messages.map((m) => ({ session_id: sessionId, ...m })),
+      )}`;
   }
 
   /** The onboarding topics the session has covered so far. */
