@@ -1,0 +1,172 @@
+/* Arandu's dream (C2): over the whole app, deep violet, one moon glow at the top; the talk in the app's column. */
+.dream {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0 max(0px, calc((100% - 480px) / 2));
+  border: 0;
+  background:
+    radial-gradient(420px 300px at 50% -150px, color-mix(in srgb, var(--amber-200) 13%, transparent), transparent),
+    var(--violet-950);
+  color: var(--cream-100);
+  animation: dream-in 0.8s ease both;
+}
+
+.dream::backdrop {
+  background: var(--violet-950);
+}
+
+@keyframes dream-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(8px, env(safe-area-inset-top)) 8px 0;
+}
+
+.icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--violet-200);
+  cursor: pointer;
+}
+
+.icon:focus-visible {
+  outline: 2px solid var(--amber-400);
+  outline-offset: 2px;
+}
+
+.icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.crest {
+  width: 18px;
+  height: 18px;
+  fill: var(--amber-200);
+  opacity: 0.85;
+}
+
+/* The talk: his lines on the left, past the cat's column; the person's on the right. */
+.log {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 16px 12px 64px;
+}
+
+.when {
+  align-self: center;
+  margin: 4px 0;
+  color: var(--ink-400);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+}
+
+.his,
+.you {
+  box-sizing: border-box;
+  max-width: 85%;
+  margin: 0;
+  padding: 9px 13px;
+  font-size: 15px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+  animation: said-in 0.25s ease both;
+}
+
+.his {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-self: flex-start;
+  border-radius: 18px 18px 18px 6px;
+  background: color-mix(in srgb, var(--violet-900) 60%, var(--violet-950));
+  box-shadow: inset 0 0 0 1.5px var(--violet-800);
+}
+
+.his p {
+  margin: 0;
+}
+
+.you {
+  align-self: flex-end;
+  border-radius: 18px 18px 6px 18px;
+  background: var(--violet-900);
+}
+
+@keyframes said-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.source {
+  align-self: flex-start;
+  color: var(--ink-400);
+  font-size: 11px;
+  line-height: 14px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.past {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--violet-900);
+}
+
+/* Small, at the bottom of the cat's column by the newest lines, over the composer. */
+.cat {
+  position: absolute;
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 52px);
+  left: max(6px, calc((100% - 480px) / 2 + 6px));
+  width: 60px;
+  pointer-events: none;
+}
+
+/* The composer, on the dream's ground. */
+.dream form {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dream,
+  .his,
+  .you {
+    animation: none;
+  }
+}

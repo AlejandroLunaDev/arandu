@@ -27,16 +27,19 @@ function dictationClass(): DictationClass | null {
 // dictation in the browser there is no mic.
 // While Arandu is answering (busy) the field is read-only: its answer brings a new question and a new, empty composer,
 // so words typed in the meantime would be lost. What the person last sent stays over the field, so they see it went;
-// a screen's own button goes in as children, and sits between that line and the field.
+// a screen's own button goes in as children, and sits between that line and the field. A chat that lists every
+// message itself turns that line off (echo).
 export function Composer({
   placeholder,
   busy,
   onSend,
+  echo = true,
   children,
 }: {
   placeholder: string;
   busy: boolean;
   onSend: (text: string) => void;
+  echo?: boolean;
   children?: ReactNode;
 }) {
   const [draft, setDraft] = useState("");
@@ -71,7 +74,7 @@ export function Composer({
 
   return (
     <>
-      {sent && (
+      {echo && sent && (
         <p className={`${styles.you} ${styles.echo}`}>
           <span>{sent}</span>
         </p>

@@ -31,15 +31,17 @@ export const warmStudy = () => {
 };
 
 /**
- * `room`: which one. `subjects`: for the study, its shelf's books and the one the person is on (rooms.ts
+ * `room`: which one. `hello`: what Arandu says once he sits (the Quarto's greeting). `subjects`: for the study, its shelf's books and the one the person is on (rooms.ts
  * estudoRoom), read once when the stage starts. `children`: what lies over the room (the Quarto's open book).
  */
 export function RoomStage({
   room = "quarto",
+  hello,
   subjects,
   children,
 }: {
   room?: "quarto" | "estudo";
+  hello?: string;
   subjects?: { list: { id: number; name: string }[]; current: number | null; done: number[] };
   children?: ReactNode;
 }) {
@@ -93,8 +95,9 @@ export function RoomStage({
         </div>
       )}
       <div ref={host} className={`${stage.stage} ${styles.cut}`} aria-hidden="true">
-        {/* His bubble, as on the landing, for what he says on his way out only (data-quiet: none of its lines). */}
-        <p data-say data-quiet className={`${stage.say} type-small`} />
+        {/* His bubble, as on the landing, for his greeting and what he says on his way out only (data-quiet: none of
+            its own lines). */}
+        <p data-say data-quiet data-hello={hello} className={`${stage.say} type-small`} />
       </div>
       <FrameCredits />
       {children}

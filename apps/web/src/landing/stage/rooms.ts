@@ -47,6 +47,8 @@ export type Room = {
   /** What holds them: the shelves' planks. */
   fixtures: Solid[];
   pendant: Pendant | null;
+  /** The Quarto's moon, the way into Arandu's dream: it floats over the rug, out of the physics (run-stage floats it). */
+  moon?: THREE.Object3D;
   /** Where he goes to sleep, in the content (m), and the seat it is on, from one end to the other; null where he sleeps on his plank. */
   /** His bed and the stretch of it he walks; edge is the z of its front edge, where he jumps on and off. */
   bed: { at: THREE.Vector3; from: number; to: number; edge: number } | null;
@@ -235,7 +237,7 @@ function base(anchor: HTMLElement, face: number) {
 /** The furniture: it holds what falls on it, like the shelves, and never moves. */
 const FURNITURE = new Set<PropName>(["Desk", "ChairGamer", "Sofa", "SideTable", "EndTable", "PaperBin", "Mug", "Notebook"]);
 /** What only dresses the room: on the wall, or on the desk, out of the physics. */
-const DECOR = new Set<PropName>(["NeonSign", "NeonApp", "NeonDemo", "StringLights", "StringLightsShort", "Rug", "Tv", "FrameTall", "FrameSquare", "GithubPlaque", "MottoSign", "PictureLight", "WallSconce", "GlobeSconce", "LedBar"]);
+const DECOR = new Set<PropName>(["NeonSign", "NeonApp", "NeonDemo", "StringLights", "StringLightsShort", "Rug", "Tv", "FrameTall", "FrameSquare", "GithubPlaque", "MottoSign", "PictureLight", "WallSconce", "GlobeSconce", "LedBar", "Moon"]);
 /** The frames hang larger than they were modelled, to read from across the room. */
 const FRAME_SCALE = 1.3;
 
@@ -513,6 +515,8 @@ const LEAGUE_PLAQUE = 1.5;
 /** Where the hanging lamp's shade sits (m), and its cord: stretched from the model's 1 m to run past the room's top (6.5 m),
  *  which a tall screen shows whole; it swings from that top. */
 const QUARTO_PENDANT = { x: 1.65, y: 4.4, cord: 3.6 };
+/** Where the moon floats (m): in the room's middle, between the ways on along the screen's bottom, in front of the rug. */
+const QUARTO_MOON = { y: 0.32, z: 1.75, tilt: -0.2 };
 
 /**
  * The app's Quarto: Arandu's living room. The sofa where he sits on a rug, and over it the
@@ -593,6 +597,8 @@ export function quartoRoom(anchor: HTMLElement, kit: Kit): Room {
   // The experience is a demo: a small neon says so, between the two frames, a little smaller so it clears them.
   place(content, kit, "NeonDemo", 2.0, 3.38, ON_WALL).scale.setScalar(0.85);
   place(content, kit, "Ball", 2.55, 0, 1.3);
+  room.moon = place(content, kit, "Moon", QUARTO.width / 2, QUARTO_MOON.y, QUARTO_MOON.z);
+  room.moon.rotation.z = QUARTO_MOON.tilt;
   // The person's league on a plaque from a nail, low on the right: past the low shelf's end, under the plant's vines.
   const league = anchor.closest<HTMLElement>("[data-league-name]")?.dataset.leagueName;
   if (league) put(content, kit.plaque(league), 2.5, 1.5, ON_WALL).scale.setScalar(LEAGUE_PLAQUE);

@@ -11,7 +11,7 @@ web places it:
   shelf's own height.
 - LampPendant: the top of the shade. Its child LampPendantCord rises 1 m from there: scale it on
   Z (Y on the web) to the length the page needs.
-Every lamp carries an empty named <lamp>Light where the bulb is, for the web's point light. Lamps
+Moon floats: its origin is its middle (see moon). Every lamp carries an empty named <lamp>Light where the bulb is, for the web's point light. Lamps
 are built switched off: the web lights them by giving "LampBulb" and "LampShadeInner" an emissive
 color.
 
@@ -161,6 +161,7 @@ MATERIALS = {  # name: (color, roughness, metallic)
     # a vida: Arandu's head, the app's icon (public/img/head.svg); its fur, eyes and glint are the paw's and fish's
     "HeadEar": (srgb("#8456BC"), 0.6, 0.0),  # violet-500, the insides of its ears
     "CaixaInside": (srgb("#2A2018"), 0.9, 0.0),  # the dark inside of an open caixa, lit by the web as it opens
+    "Moon": (srgb("#F1CD8A"), 0.7, 0.0),  # amber-200: the Quarto's moon, which the web lights from within
 }
 
 
@@ -1474,6 +1475,42 @@ def sign_board(coll):
     return face_front(p.build("SignBoard", coll, uv=True), "WayArt")
 
 
+MOON = (0.11, 100, 340, 0.058, 0.75)  # midline radius, first and last angle (degrees), half-width at the middle, depth/width
+
+
+def moon(coll):
+    """The Quarto's moon, the way into Arandu's dream: a plump crescent, open to the top right, swept along an arc and
+    thinning to round tips. It floats, so its origin is the arc's centre. The empty MoonLight is a little in front of
+    its fattest part, for the web's point light."""
+    rad, a0, a1, w, depth = MOON
+    n, sides = 48, 16
+    angle = lambda t: math.radians(a0 + (a1 - a0) * t)
+    verts, faces = [], []
+    for i in range(1, n):
+        t = i / n
+        out = Vector((math.cos(angle(t)), 0, math.sin(angle(t))))
+        k = w * math.sin(math.pi * t) ** 0.6
+        for j in range(sides):
+            b = 2 * math.pi * j / sides
+            verts.append(out * rad + out * k * math.cos(b) + Vector((0, k * depth * math.sin(b), 0)))
+    rings = n - 1
+    for i in range(rings - 1):
+        for j in range(sides):
+            faces.append((i * sides + j, i * sides + (j + 1) % sides, (i + 1) * sides + (j + 1) % sides, (i + 1) * sides + j))
+    for t, ring, flip in ((0, 0, True), (1, rings - 1, False)):  # each tip closes on a point on the arc
+        verts.append(Vector((math.cos(angle(t)), 0, math.sin(angle(t)))) * rad)
+        tip = len(verts) - 1
+        for j in range(sides):
+            f = (tip, ring * sides + j, ring * sides + (j + 1) % sides)
+            faces.append(f if flip else f[::-1])
+    p = Part()
+    p.add(verts, faces, "Moon")
+    obj = p.build("Moon", coll)
+    mid = angle(0.5)
+    light("MoonLight", obj, (rad * math.cos(mid), -w * depth - 0.03, rad * math.sin(mid)))
+    return obj
+
+
 STAMP = (0.08, 0.036)  # the rubber's length and width: the web's "Concluído" imprint has its proportions
 
 
@@ -1787,6 +1824,7 @@ LAYOUT = {  # where each prop stands in the Blender scene; the export puts every
     "MottoSign": (5.4, 1.5, 1.6),
     "Signpost": (6.2, 1.5, 0),
     "SignBoard": (6.2, 1.5, 0.85),
+    "Moon": (7.0, 1.5, 0.6),
     # the shop's caixas and the vida, a row in front
     "CaixaComum": (-1.2, -1.2, 0),
     "CaixaMedia": (-0.85, -1.2, 0),
@@ -1824,7 +1862,7 @@ def build():
                                 pencil_cup, mug, neon_sign, neon_app, neon_demo, farol_santander, tv, side_table, rug, end_table)]
     props += [string_lights(coll, name) for name in STRING_LIGHTS]
     props += [paper_ball(coll, name) for name in PAPER_BALLS] + [pencil(coll, name) for name in PENCILS]
-    props += [frame(coll, name) for name in FRAMES] + [github_plaque(coll), motto_sign(coll), signpost(coll), sign_board(coll)]
+    props += [frame(coll, name) for name in FRAMES] + [github_plaque(coll), motto_sign(coll), signpost(coll), sign_board(coll), moon(coll)]
     props += [f(coll) for f in (carimbo, picture_light, wall_sconce, globe_sconce, shelf_led)]
     props += [caixa(coll, name) for name in CAIXAS] + [head(coll), marcador(coll)]
     for obj in props:

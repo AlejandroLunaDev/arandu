@@ -137,7 +137,42 @@
   z-index: 6;
 }
 
+/* The way into the dream, over the 3D moon (run-stage sets where, in the viewport): no box, the word "Chat" under it.
+   Until the room is up it waits where the moon floats, over the middle of the rug. */
+.moon {
+  position: fixed;
+  top: var(--moon-y, calc(100% - 190px));
+  left: var(--moon-x, 50%);
+  z-index: 6;
+  width: var(--moon-size, 64px);
+  height: var(--moon-size, 64px);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+}
+
+.moon span {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  color: var(--amber-100);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  text-shadow: 0 1px 6px var(--ink-950);
+  transform: translateX(-50%);
+}
+
+.moon:focus-visible {
+  outline: 2px solid var(--amber-400);
+  outline-offset: 2px;
+}
+
 /* While a book lies open over the room, the room's own things step back from it. */
+:global(html[data-book="open"]) .moon,
 :global(html[data-book="open"]) .top {
   opacity: 0;
   pointer-events: none;

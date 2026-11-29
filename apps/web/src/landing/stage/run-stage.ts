@@ -27,7 +27,7 @@ import { CARRY, HELD_SCALE, makeLife, OPEN_HEIGHT, openTo, SHUT } from "./cat-li
 import { tokenColor } from "./palette";
 import { loadRapier, roomPhysics, type RoomPhysics } from "./physics";
 import { GET_APP_EVENT } from "@/install/download-button";
-import { LEAVE_EVENT, type Leave, walkedTo } from "@/app-shell/walk-off";
+import { DREAM_EVENT, type Dream, LEAVE_EVENT, type Leave, WAKE_EVENT, walkedTo } from "@/app-shell/walk-off";
 import { GITHUB_URL } from "../links";
 import { FRAME_PHOTOS, makeKit, type Kit, type PropName } from "./props";
 import { estudoRoom, heroRoom, quartoRoom, TILT, type Room } from "./rooms";
@@ -76,6 +76,8 @@ const GLOWS: Record<string, { color: string; power: number; reach: number; out: 
   PictureLight: { color: "amber-200", power: 1.8, reach: 2.6, out: 0.6, at: /^PictureLightLight\d$/ },
   WallSconce: { color: "amber-300", power: 0.9, reach: 1.3, out: 0.05, at: /^WallSconceLight$/ },
   GlobeSconce: { color: "amber-200", power: 0.8, reach: 1.2, out: 0.1, at: /^GlobeSconceLight$/ },
+  // The Quarto's moon lights the rug and the sofa's front under it.
+  Moon: { color: "amber-200", power: 1.1, reach: 1.4, out: 0.12, at: /^MoonLight$/ },
 };
 /**
  * The Carimbo landing on a finished book held up: where it starts over the cover (in imprint widths, up the screen and
@@ -121,6 +123,10 @@ const HELD_GLOW = 0.55;
 /** What he says to Sophia on sitting down in the study, how long it stays up, and her slow blink back (s). */
 const GREET = "Oi, Sophia!";
 const GREET_FOR = 2.5;
+/** Seconds the Quarto's greeting (the page's data-hello, from the API) stays up once typed: it is a few lines to read. */
+const HELLO_FOR = 7;
+/** The Quarto's moon: how fast (rad/s) and how far (m) it floats up and down, and its button's side over it (m). */
+const MOON_BOB = { speed: 1.1, by: 0.025, size: 0.34 };
 /** Sophia's answer, which asks the person to pick, and how long it stays up (s). */
 const REPLY = "Oi, Arandu! Qual matéria vocês vão escolher?";
 const REPLY_FOR = 4;
@@ -1176,6 +1182,8 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
   let leaving = "";
   // In the study he says hello to Sophia once he sits, even in a quiet bubble; she answers with a slow blink.
   let greet = keeper ? GREET : "";
+  // In the Quarto he greets the person with what the page lays on his bubble (data-hello), once per line.
+  let heard = "";
   let greeting = false;
   // Then she answers him, asking the person to pick: the bubble moves over her.
   let replying = false;
@@ -1355,6 +1363,28 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
     site.style.setProperty("--nb-h", `${((screenY(nbBox.min.y) - y) / k).toFixed(1)}px`);
     site.style.setProperty("--nb-k", k.toFixed(4));
   };
+  // The Quarto's moon floats over the rug. Its button (the page's data-moon) stays over where it floats from, so it
+  // moves only with the layout, not with each frame's float.
+  const moonRoom = rooms.find((r) => r.moon);
+  const moon = moonRoom?.moon ?? null;
+  const moonY = moon?.position.y ?? 0;
+  const moonAt = new THREE.Vector3();
+  const moonButton = document.querySelector<HTMLElement>("[data-moon]");
+  const moonSeen = { x: -1, y: -1, size: -1 };
+  const onMoon = (t: number) => {
+    if (!moon || !moonRoom) return;
+    if (!reduce) moon.position.y = moonY + Math.sin(t * MOON_BOB.speed) * MOON_BOB.by;
+    if (!moonButton) return;
+    moonRoom.content.localToWorld(moonAt.set(moon.position.x, moonY, moon.position.z));
+    const x = Math.round(screenX(moonAt.x));
+    const y = Math.round(screenY(moonAt.y));
+    const size = Math.round(MOON_BOB.size * moonRoom.k);
+    if (x === moonSeen.x && y === moonSeen.y && size === moonSeen.size) return;
+    Object.assign(moonSeen, { x, y, size });
+    moonButton.style.setProperty("--moon-x", `${x}px`);
+    moonButton.style.setProperty("--moon-y", `${y}px`);
+    moonButton.style.setProperty("--moon-size", `${size}px`);
+  };
   const unzoom = () => zoom(null);
   addEventListener(UNZOOM_EVENT, unzoom);
   // The app is about to go to the next screen: he walks off first, and it goes once he is out of sight.
@@ -1365,6 +1395,14 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
     life.exit(go, side);
   };
   addEventListener(LEAVE_EVENT, onLeave);
+  // The Quarto's moon opens Arandu's dream: he dozes off on the sofa first, and the dream opens once his eyes shut.
+  const onDream = (e: Event) => {
+    e.preventDefault();
+    life.doze((e as CustomEvent<Dream>).detail.asleep);
+  };
+  const onWake = () => life.wake();
+  addEventListener(DREAM_EVENT, onDream);
+  addEventListener(WAKE_EVENT, onWake);
   addEventListener("scroll", unzoom, { passive: true });
   // A right click backs out of a close-up, as Escape does, instead of the browser's menu; links, fields
   // and the open book's text keep theirs.
@@ -1478,6 +1516,7 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
     onTv();
     shine(t, dt);
     onNotebook();
+    onMoon(t);
     steamAt();
     kit.tick(t);
 
@@ -1687,7 +1726,12 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
       // Once he has started a line he finishes it, even if he gets up meanwhile.
       const done = t - sayFrom >= line.length * pace;
       // On his way out the line stays up until the screen goes.
-      if (sayUntil > 0 && !leaving && greeting && t > sayUntil) {
+      const hello = bubble.dataset.hello;
+      if (hello && hello !== heard) {
+        heard = hello;
+        greet = hello;
+      }
+      if (sayUntil > 0 && !leaving && greeting && keeper && t > sayUntil) {
         greeting = false;
         replying = true;
         line = REPLY;
@@ -1721,7 +1765,7 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
         typed = 0;
         sayFrom = t;
         bubble.dataset.on = "";
-        sayUntil = t + line.length * pace + GREET_FOR;
+        sayUntil = t + line.length * pace + (keeper ? GREET_FOR : HELLO_FOR);
         // She blinks back as soon as he has said it.
         blinkFrom = t + line.length * pace + 0.3;
         blinkUntil = blinkFrom + SLOW_BLINK;
@@ -1778,6 +1822,8 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
     if (steam) delete steam.dataset.on;
     removeEventListener(UNZOOM_EVENT, unzoom);
     removeEventListener(LEAVE_EVENT, onLeave);
+    removeEventListener(DREAM_EVENT, onDream);
+    removeEventListener(WAKE_EVENT, onWake);
     removeEventListener("scroll", unzoom);
     removeEventListener("contextmenu", onMenu);
     delete document.documentElement.dataset.zoom;

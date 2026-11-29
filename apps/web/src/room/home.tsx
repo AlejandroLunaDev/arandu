@@ -2,17 +2,22 @@
 
 import type { Home } from "@arandu/contracts";
 import Image from "next/image";
-import { useEffect } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Patinha, patinhaWord } from "@/ui/patinha";
-import { useWalkOff } from "@/app-shell/walk-off";
+import { DREAM_EVENT, type Dream, WAKE_EVENT, useWalkOff } from "@/app-shell/walk-off";
 import { BookPages } from "@/landing/book/book-pages";
+import { greetHome } from "./actions";
 import { DailyGift } from "./daily-gift";
+import { DreamChat } from "./dream-chat";
+import { keepChat, parseChat, readChat, watchChat } from "./home-chat";
 import { RoomStage, warmStudy, warmTower } from "./room-stage";
 import styles from "./room.module.css";
 
 const DAYS = ["S", "T", "Q", "Q", "S", "S", "D"];
 // The API counts the week in São Paulo time (progress.repository TIME_ZONE), so "today" is that date there.
 const dayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" });
+// Asked once per tab: a remount (strict mode, a way back to the Quarto) must not greet again while it is on its way.
+let greetingAsked = false;
 
 // S1, the room: this week's ratinhos and the wallet on one line, the day's gift, and Arandu's living room in 3D
 // (RoomStage): his sofa and shelves of professions to open, as the landing's. The ways on are the bottom nav's signpost.
@@ -28,6 +33,26 @@ export function HomeView({ home, existing }: { home: Home; existing: boolean }) 
   // shows no loading.
   useWalkOff("/app/caminho", "Tô indo pro caminho!", warmTower);
   useWalkOff("/app/catalogo", "Vou pegar um livro!", warmStudy);
+  // Arandu greets the person once per app entry (the tab), with what he remembers of them; the dream goes on from it.
+  const stored = useSyncExternalStore(watchChat, readChat, () => "");
+  useEffect(() => {
+    if (readChat() || greetingAsked) return;
+    greetingAsked = true;
+    greetHome()
+      .then(({ sessionId, reply }) => keepChat({ sessionId, said: [{ who: "arandu", text: reply, sources: [] }] }))
+      .catch((error: unknown) => console.error("Arandu's greeting could not load", error));
+  }, []);
+  const greeting = parseChat(stored)?.said[0]?.text;
+  // The moon: he dozes off on the sofa, and his dream opens once his eyes shut (straight away without the 3D room).
+  const [dreaming, setDreaming] = useState(false);
+  const dream = () => {
+    const asleep = () => setDreaming(true);
+    if (dispatchEvent(new CustomEvent<Dream>(DREAM_EVENT, { detail: { asleep }, cancelable: true }))) asleep();
+  };
+  const wake = () => {
+    setDreaming(false);
+    dispatchEvent(new Event(WAKE_EVENT));
+  };
   return (
     <main className={styles.room}>
       <h1 className="sr-only">Quarto</h1>
@@ -59,10 +84,15 @@ export function HomeView({ home, existing }: { home: Home; existing: boolean }) 
         </p>
       )}
       <DailyGift amount={wallet.dailyGift} />
-      <RoomStage>
+      <RoomStage hello={greeting}>
         {/* A book off the shelves opens over the room: its profession's pages (the landing's). */}
         <BookPages />
+        {/* Over the 3D moon (run-stage keeps it there): the way into Arandu's dream, and the word under it. */}
+        <button type="button" data-moon className={styles.moon} aria-label="Chat com o Arandu" onClick={dream}>
+          <span aria-hidden="true">Chat</span>
+        </button>
       </RoomStage>
+      {dreaming && <DreamChat onWake={wake} />}
     </main>
   );
 }

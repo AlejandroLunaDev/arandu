@@ -55,7 +55,8 @@ export type PropName =
   | "PictureLight"
   | "WallSconce"
   | "GlobeSconce"
-  | "LedBar";
+  | "LedBar"
+  | "Moon";
 
 /** A book's dress: the token names of its cover and of its print (title and bands). */
 export type BookLook = { cover: string; band: string };
@@ -222,6 +223,7 @@ const GLOW: Record<string, [string, number]> = {
   StringBulb: ["amber-200", 1.8],
   SconceGlass: ["amber-100", 1.1],
   LedDiffuser: ["violet-300", 2],
+  Moon: ["amber-200", 0.9],
 };
 /** The screens give their own light and take none: no lamp leaves a spot on a screen that is on. */
 const SCREENS: Record<string, string> = { TvScreen: "violet-950" };
