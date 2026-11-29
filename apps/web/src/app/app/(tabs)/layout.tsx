@@ -21,7 +21,17 @@ async function Nav() {
     mine<Shop>("/me/shop"),
     mine<Home>("/me"),
   ]);
-  return <BottomNav league={league} loja={<ShopView shop={shop} wallet={home.wallet} />} voce={<VoceView />} />;
+  return (
+    <BottomNav
+      league={league}
+      loja={<ShopView shop={shop} wallet={home.wallet} />}
+      voce={
+        <Suspense fallback={<Loading />}>
+          <VoceView league={league} home={home} />
+        </Suspense>
+      }
+    />
+  );
 }
 
 export default function TabsLayout({ children }: LayoutProps<"/app">) {

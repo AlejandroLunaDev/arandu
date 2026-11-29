@@ -59,7 +59,7 @@ export function Shelf({
               <button type="button" onClick={() => onPick(i)}>
                 Começar por {title}
               </button>
-            ) : i === 0 ? (
+            ) : i === mark ? (
               `${title}, seu primeiro capítulo`
             ) : (
               title
