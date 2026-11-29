@@ -634,23 +634,28 @@ export interface BookProgress {
 export type LeagueId =
   "calouro" | "veterano" | "monitor" | "mestre" | "filosofo" | "sabio";
 
-/** GET /me/league (L1): this round's league of 6 (LEAGUE_SIZE) by the round's sabedoria. Others show only a nickname and sabedoria. */
+/** GET /me/league (L1): this round's league of 6 (LEAGUE_SIZE) by the round's sabedoria. Others show only a nickname, avatar and sabedoria. */
 export interface League {
   league: { id: LeagueId; name: string; rank: number };
   /** The round in progress (its length is a game setting, 1 day in the demo): first São Paulo day, days, end. */
   round: { startsOn: string; days: number; endsAt: string };
-  /** How many move up at the end of the round. */
+  /** How many move up and down at the end of the round (2 each; a room under 4 moves half each way). */
   promoteTop: number;
-  /** Best first. `demo` rivals fill the league while there are few people. */
+  demoteBottom: number;
+  /** Best first: the people of the league who read it this round, then NPCs (`demo`, players made by the team) up to 6. */
   rows: {
     position: number;
     nickname: string;
+    /** A person's Google picture (null for a guest), or an NPC's image of the web ("/img/npcs/<slug>.webp"). */
+    avatarUrl: string | null;
     sabedoria: number;
     you: boolean;
     demo: boolean;
   }[];
   /** A promotion the person has not seen yet (L7); cleared by POST /me/league/promotion/seen. */
   promotion: { from: LeagueId; to: LeagueId; caixaId: number } | null;
+  /** A demotion the person has not seen yet; outfits and caixas are kept. Cleared by the same POST. */
+  demotion: { from: LeagueId; to: LeagueId } | null;
 }
 
 export type SeasonReward =

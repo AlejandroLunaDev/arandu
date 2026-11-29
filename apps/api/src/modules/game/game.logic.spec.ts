@@ -6,7 +6,6 @@ import {
   levelOf,
   promotionOf,
   rewardAt,
-  rivals,
   rollCaixa,
   rollShopCaixa,
   seasonOf,
@@ -14,48 +13,6 @@ import {
   shopTier,
 } from './game.logic.js';
 import { LESSON_PRICE } from '../progress/progress.logic.js';
-
-describe('rivals', () => {
-  it('is deterministic for the same rank and monday', () => {
-    expect(rivals(2, '2026-03-09', 5, 0.5)).toEqual(
-      rivals(2, '2026-03-09', 5, 0.5),
-    );
-  });
-
-  it('differs between ranks or weeks', () => {
-    const base = rivals(2, '2026-03-09', 11, 1);
-
-    expect(rivals(3, '2026-03-09', 11, 1)).not.toEqual(base);
-    expect(rivals(2, '2026-03-16', 11, 1)).not.toEqual(base);
-  });
-
-  it.each([0, 1, 11])('returns %i rivals', (count) => {
-    expect(rivals(1, '2026-03-09', count, 1)).toHaveLength(count);
-  });
-
-  it('scales sabedoria with elapsed and is 0 at the start of the week', () => {
-    const none = rivals(3, '2026-03-09', 11, 0);
-    const half = rivals(3, '2026-03-09', 11, 0.5);
-    const full = rivals(3, '2026-03-09', 11, 1);
-
-    expect(none.every((r) => r.sabedoria === 0)).toBe(true);
-    half.forEach((r, i) => {
-      expect(r.sabedoria).toBe(Math.round(full[i]!.sabedoria * 0.5));
-      expect(r.nickname).toBe(full[i]!.nickname);
-    });
-    expect(full.some((r) => r.sabedoria > 0)).toBe(true);
-  });
-
-  it('gives a full 1-day round (weeks = 1/7) a seventh of a week, rounded', () => {
-    const week = rivals(3, '2026-03-09', 11, 1);
-    const day = rivals(3, '2026-03-09', 11, 1 / 7);
-
-    day.forEach((r, i) => {
-      expect(r.sabedoria).toBe(Math.round(week[i]!.sabedoria / 7));
-      expect(r.nickname).toBe(week[i]!.nickname);
-    });
-  });
-});
 
 describe('seasonOf', () => {
   it('starts season 1 on 2026-11-02 and ends it on 2026-11-29', () => {
