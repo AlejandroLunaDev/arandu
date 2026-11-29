@@ -14,12 +14,15 @@ export type Leave = { href: string; say: string; go: () => void; side: "left" | 
 const LEAVE_MAX = 6000;
 /** How long after a walk-off the next screen may still take him as walking in (ms). */
 const ARRIVE_FOR = 10000;
-let walked = { href: "", at: 0 };
-/** Whether Arandu just walked off another screen towards `href`: once, so only that screen's first scene walks him in. */
-export function walkedTo(href: string) {
-  const yes = walked.href === href && performance.now() - walked.at < ARRIVE_FOR;
-  if (yes) walked = { href: "", at: 0 };
-  return yes;
+let walked: { href: string; at: number; side: Leave["side"] } = { href: "", at: 0, side: "right" };
+/**
+ * The side Arandu comes in by, when he just walked off another screen towards `href`: the other side from the one he
+ * left by, as on a walk from room to room. Once, so only that screen's first scene walks him in; null otherwise.
+ */
+export function walkedTo(href: string): Leave["side"] | null {
+  if (walked.href !== href || performance.now() - walked.at >= ARRIVE_FOR) return null;
+  walked.href = "";
+  return walked.side === "left" ? "right" : "left";
 }
 
 /**
@@ -39,22 +42,26 @@ export function useWalkOff(href: string, say: string, warm?: () => void) {
       e.stopPropagation();
       if (going) return;
       going = true;
-      router.prefetch(href);
       warm?.();
-      let gone = false;
-      const go = () => {
-        if (gone) return;
-        gone = true;
-        clearTimeout(timer);
-        walked = { href, at: performance.now() };
-        router.push(href);
-      };
-      const timer = setTimeout(go, LEAVE_MAX);
-      // No scene took it (no WebGL, or not up yet): straight there.
-      const side = link.dataset.walk === "left" ? "left" : "right";
-      if (dispatchEvent(new CustomEvent<Leave>(LEAVE_EVENT, { detail: { href, say, go, side }, cancelable: true }))) go();
+      walkOff(router, href, say, link.dataset.walk === "left" ? "left" : "right");
     };
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
   }, [href, say, router, warm]);
+}
+
+/** Arandu walks off this screen to `href`, saying `say`, as a tap on its link does; the app goes there once he is gone. */
+export function walkOff(router: ReturnType<typeof useRouter>, href: string, say: string, side: Leave["side"]) {
+  router.prefetch(href);
+  let gone = false;
+  const go = () => {
+    if (gone) return;
+    gone = true;
+    clearTimeout(timer);
+    walked = { href, at: performance.now(), side };
+    router.push(href);
+  };
+  const timer = setTimeout(go, LEAVE_MAX);
+  // No scene took it (no WebGL, or not up yet): straight there.
+  if (dispatchEvent(new CustomEvent<Leave>(LEAVE_EVENT, { detail: { href, say, go, side }, cancelable: true }))) go();
 }

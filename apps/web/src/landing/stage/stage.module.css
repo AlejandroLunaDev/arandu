@@ -42,6 +42,11 @@
   transform: translate(-50%, calc(-100% - var(--space-3)));
 }
 
+/* A book held up (run-stage holdSubject) is not talked over. */
+:global(html[data-held]) .say[data-on] {
+  opacity: 0;
+}
+
 /* Its tail, toward him. */
 .say::after {
   content: "";

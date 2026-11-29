@@ -9,11 +9,13 @@ import { makeKit } from "@/landing/stage/props";
 import { OPEN_HEIGHT, SHUT, openTo } from "@/landing/stage/cat-life";
 import { openHeight } from "@/landing/book/book-data";
 import { LEAVE_EVENT, type Leave } from "@/app-shell/walk-off";
+import { walkedTo } from "@/app-shell/walk-off";
+import { sophiaLook } from "./sophia-look";
 import { type SpotState, chapterKey, lessonKey, seeded, specialKey, towerPlan } from "./tower-plan";
 
-// One download of the kit (blender/tower/export.py), of Arandu and of the landing's props (the lessons' books) for
-// every tower on the page.
-let models: Promise<[GLTF, GLTF, GLTF]> | null = null;
+// One download of the kit (blender/tower/export.py), of Arandu, of the landing's props (the lessons' books), and of
+// Sophia and her theme kit (blender/sophia) for every tower on the page.
+let models: Promise<[GLTF, GLTF, GLTF, GLTF, GLTF]> | null = null;
 const load = (catAt: string) => {
   const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath("/draco/"));
   // shortcut: the first tower's cat model serves the page; a page has one league.
@@ -21,6 +23,8 @@ const load = (catAt: string) => {
     loader.loadAsync("/models/tower.glb"),
     loader.loadAsync(catAt),
     loader.loadAsync("/models/props.glb"),
+    loader.loadAsync("/models/sophia.glb"),
+    loader.loadAsync("/models/sophia-kit.glb"),
   ]));
 };
 
@@ -38,6 +42,27 @@ const FRONTS = ["FrontBowl", "FrontStep"];
 const FACE = [0.6, 0.36] as const;
 /** Where the pompom hangs at the book's end: under the last floor. */
 const BOLINHA = [-0.2, -0.06, 0.5] as const;
+/** The foot's spot: the book's end, where Arandu stands once every chapter is done. */
+const END = "end";
+/** What the foot's chalkboard says: the semester's next book, which a tap on it opens; the experience done, when there
+ *  is no next book; or what is left to reach the end. */
+const END_DONE = "Parabéns!\nVocê concluiu a experiência Arandu";
+const endNext = (name: string) => `Próximo livro\n${name}`;
+/** Picked, the next book's board comes to the camera: it fills this share of the stage's width, and the zoom eases in
+ *  at this rate (1/s). */
+const BOARD_FILL = 0.85;
+const ZOOM_RATE = 5;
+const endTodo = (chapters: number) => `Fim do livro\nTermine ${chapters === 1 ? "o capítulo" : `os ${chapters} capítulos`}`;
+/** The book's end, celebrated: how long he hops for joy on the foot (s), how many hops, how many bits of confetti fall
+ *  over it, and how long his walk off along the floor takes (s). */
+const PARTY = 2.4;
+const CONFETTI = 90;
+const HOPS = 4;
+const WALK_OUT = 2.4;
+/** At the scroll's end the foot's floor sits this far (m) over the screen's bottom: no empty stage under the tower. */
+/** Room left over the roof (m) when the camera starts. */
+const ROOF_ROOM = 0.3;
+const FOOT_ROOM = 0.75; // room under it for the ring's ways (tower.tsx)
 
 /** A lesson is a book standing on its spot, this tall (m), its cover to the storey's front, the chapter's theme on it. */
 const BOOK = 0.36;
@@ -79,8 +104,23 @@ const EYE = 0.25;
 const LIFT = 0.2;
 /** How far over a floor Arandu is, about, on his way from house to house: what the page follows on his way down. */
 const PERCH = 0.1;
+/**
+ * Sophia on the tower: a little small, so her head clears the side spot over her perch, turned this much (rad) in toward
+ * the middle; her chapter's thing beside her, no taller than this (m); and her place on the foot at the end, between
+ * the trophy and Arandu, in front of the posts.
+ */
+const SOPHIA_SEAT = { scale: 0.7, turn: 0.35 };
+const SOPHIA_THING = 0.26;
+/**
+ * Her answers to a tap: the hop's length (s) and height (m), the purr's and the play bow's lengths (s), and how long she
+ * looks at you after, squinting (s).
+ */
+const SOPHIA_HOP = { time: 0.7, height: 0.12, purr: 2.4, stretch: 1.8, glad: 1.6 };
+const SOPHIA_FOOT = { x: -0.3, y: 0.05, z: 0.55 }; // y: the foot's plush base (blender/tower/build.py BASE)
 /** How far in front of a house's door he lands, on its floor, before he goes in. */
 const DOORSTEP = 0.38;
+/** On a shelf he lands this far (m) in from the book standing on its seat, toward the tower's middle. */
+const SHELF_IN = 0.1;
 /** His settling in (s): walking in from the doorstep, turning round on the cushion, and lying down. */
 const WALK_IN = 0.85;
 const ROUND = 1.5;
@@ -104,6 +144,10 @@ export type TowerBook = {
   chapters: { text: string; state: SpotState; lessons: SpotState[] }[];
   /** The key of the lesson Arandu sits on; null at the book's end. */
   at: string | null;
+  /** The person's career (its slug): what Sophia wears and stands with on each chapter (sophia-look.ts). */
+  career: string | null;
+  /** The semester's next book (its name), once this one is done: its chalkboard on the foot opens it. */
+  next: string | null;
 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -126,10 +170,12 @@ export async function runTower(
   book: TowerBook,
   onPick: (key: string | null) => void,
   onOpened: (key: string | null) => void,
+  /** The book was just done: the scene celebrates its end. */
+  celebrate = false,
 ) {
   // The signs and the books print in the page's display font: wait for it, or they print in a fallback.
   const league = leagueOf(box);
-  const [[kit, catModel, propsModel]] = await Promise.all([load(catUrl(league)), document.fonts.ready]);
+  const [[kit, catModel, propsModel, sophiaModel, sophiaKit]] = await Promise.all([load(catUrl(league)), document.fonts.ready]);
   const props = makeKit(propsModel);
   const scroller = scrollParent(box);
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -247,6 +293,8 @@ export async function runTower(
   const signs = new Map<string, THREE.Object3D>();
   const modules = new Map<string, THREE.Object3D>();
   const targets: THREE.Object3D[] = [];
+  /** The foot's chalkboard when it opens the next book: picked, the camera zooms to it. */
+  let endSign: THREE.Object3D | null = null;
   /** A spot: a house with a sign, or a lesson with a book standing on it. `cover` is its chapter's colour. */
   const spots: { key: string; module: THREE.Object3D; name: string; index: number; text: string; state: SpotState; cover?: string; shut?: boolean }[] = [];
   const shut = (c: number) => book.chapters[c]?.state === "locked";
@@ -276,6 +324,9 @@ export async function runTower(
   /** Where each chapter's chalkboard stands: the middle of its storey's floor. */
   const titles = new Map<string, number>();
 
+  /** Every chapter is done: the book's end is reached, and Arandu waits on its foot. */
+  const finished = book.chapters.length > 0 && book.chapters.every((chapter) => chapter.state === "done");
+  const perches = new Map<number, THREE.Object3D>();
   let bay = tower;
   bays.forEach((storey, i) => {
     bay = new THREE.Group();
@@ -285,8 +336,31 @@ export async function runTower(
     const spot = (key: string, name: string, parent: THREE.Object3D, text: string, state: SpotState, cover?: string, closed?: boolean) =>
       spots.push({ key, module: place(name, parent), name, index: i, text, state, cover, shut: closed });
 
-    place("Board", bay);
+    // The foot stands on the floor in a board's place, its posts up to the last chapter's floor.
+    if ("end" in storey) spot(END, "Foot", bay, "", finished ? "done" : "locked");
+    else place("Board", bay);
     place("Posts", bay).scale.y = heights[i]! / BAY;
+    if ("end" in storey) {
+      tint(bay, finished ? DONE_COVER : LOCKED_COVER);
+      place("Bolinha", bay).position.set(BOLINHA[0], BAY + BOLINHA[1], BOLINHA[2]);
+      const sign = place("Chalkboard", tower);
+      sign.position.set(0, floors[i]!, 0);
+      const next = finished ? book.next : null;
+      const said = next
+        ? face(endNext(next), "open")
+        : face(finished ? END_DONE : endTodo(book.chapters.length), finished ? "done" : "locked");
+      sign.traverse((o) => {
+        if (o instanceof THREE.Mesh && (o.material as THREE.Material).name === "TowerSign") o.material = said;
+      });
+      if (next) {
+        // The next book's board is a sign like a chapter's: it grows when picked, and a tap on it opens the book.
+        sign.userData.spot = END;
+        signs.set(END, sign);
+        endSign = sign;
+        targets.push(sign);
+      }
+      return;
+    }
     if ("title" in storey) {
       titles.set(chapterKey(storey.title), i);
       tint(bay, coverOf(storey.title));
@@ -309,20 +383,82 @@ export async function runTower(
       spot(lessonKey(c, n + 1), name, n === 1 ? right : bay, text, state, state === "done" ? DONE_COVER : coverOf(c), shut(c));
       if (state === "done") done.push(spots.at(-1)!.module);
     });
+    // Sophia's own perch (sophias, below), once the chapter opens: a long step out on the free side, across the door
+    // from the front lesson's, so she and her thing hide neither Arandu nor a book.
+    if (chapter && chapter.state !== "locked") perches.set(c, place("SophiaPerch", right));
     spot(chapterKey(c), pick("house", HOUSES), bay, `Capítulo ${c + 1}\n${theme(chapter?.text ?? "")}`, chapter?.state ?? "locked", coverOf(c));
     tint(bay, coverOf(c));
     for (const part of done) tint(part, DONE_COVER);
   });
-  // A board roofs the first storey; the pompom of the book's end hangs under the last floor, and two storeys of bare
-  // posts run on under it: the tower shows no foot.
+  // A board roofs the first storey; the tower stands on its foot (above), the pompom hung under the last floor.
   const roof = tower.children[0];
   if (roof) {
     const top = place("Board", roof);
     top.position.y = roofY;
     tint(top, coverOf(0));
   }
-  place("Bolinha", bay).position.set(...BOLINHA);
-  for (const k of [1, 2]) place("Posts", bay).position.y = -k * BAY;
+
+  // The floor the tower stands on, the Quarto's: wide, and fading into the night round it, so it shows no edge.
+  const ground = floors[n - 1] ?? 0;
+  const fadeOut = document.createElement("canvas").getContext("2d");
+  if (!fadeOut) throw new Error("No 2D canvas for the tower's floor");
+  fadeOut.canvas.width = fadeOut.canvas.height = 256;
+  const fade = fadeOut.createRadialGradient(128, 128, 0, 128, 128, 128);
+  fade.addColorStop(0.3, tokenValue("cream-50")); // the alpha map reads light as solid, dark as clear
+  fade.addColorStop(1, tokenValue("ink-950"));
+  fadeOut.fillStyle = fade;
+  fadeOut.fillRect(0, 0, 256, 256);
+  const fadeMap = new THREE.CanvasTexture(fadeOut.canvas);
+  const floorShape = new THREE.PlaneGeometry(16, 16);
+  const floorPaint = new THREE.MeshStandardMaterial({ color: tokenColor("ink-900"), roughness: 0.95, alphaMap: fadeMap, transparent: true, depthWrite: false });
+  owned.push(fadeMap, floorShape, floorPaint);
+  const floor = new THREE.Mesh(floorShape, floorPaint);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(0, ground - 0.002, 1);
+  scene.add(floor);
+
+  // The book done: a trophy on the foot, in front of its posts.
+  if (finished) {
+    const cup = props.make("Trophy");
+    cup.scale.setScalar(1.8);
+    cup.position.set(-0.6, ground + 0.05, 0.55);
+    cup.rotation.y = 0.35;
+    tower.add(cup);
+  }
+
+  // The book just done: confetti in the app's colours falls over the foot while he hops, each bit turning as it goes.
+  const confetti =
+    celebrate && finished && !reduce
+      ? new THREE.InstancedMesh(new THREE.PlaneGeometry(0.035, 0.055), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), CONFETTI)
+      : null;
+  const bits = new Float32Array(CONFETTI * 6); // x, y, z, fall speed, spin, phase
+  const bit = new THREE.Object3D();
+  if (confetti) {
+    const colors = ["amber-300", "violet-300", "cream-50", "error"].map((token) => tokenColor(token));
+    const toss = seeded(book.seed + 1);
+    for (let k = 0; k < CONFETTI; k++) {
+      bits.set([(toss() - 0.5) * 2.2, ground + 2 + toss() * 1.8, -0.3 + toss() * 1.2, 0.45 + toss() * 0.5, 2 + toss() * 5, toss() * 6.28], k * 6);
+      confetti.setColorAt(k, colors[k % colors.length]!);
+    }
+    owned.push(confetti.geometry, confetti.material as THREE.Material);
+    scene.add(confetti);
+  }
+  /** Moves the confetti down, swaying and turning; once every bit lies on the floor it goes. */
+  const fall = (dt: number, t: number) => {
+    if (!confetti?.visible) return;
+    let up = false;
+    for (let k = 0; k < CONFETTI; k++) {
+      const o = k * 6;
+      const y = (bits[o + 1] = bits[o + 1]! - bits[o + 3]! * dt);
+      if (y > ground) up = true;
+      bit.position.set(bits[o]! + Math.sin(t * 2 + bits[o + 5]!) * 0.08, Math.max(y, ground + 0.004), bits[o + 2]!);
+      bit.rotation.set(t * bits[o + 4]!, bits[o + 5]!, t * bits[o + 4]! * 0.6);
+      bit.updateMatrix();
+      confetti.setMatrixAt(k, bit.matrix);
+    }
+    confetti.instanceMatrix.needsUpdate = true;
+    if (!up) confetti.visible = false;
+  };
   tower.updateMatrixWorld(true);
 
   // A lesson's book: the landing's grand book in its chapter's cover (violet once done), scaled to BOOK. Locked, it is
@@ -388,8 +524,18 @@ export async function runTower(
   owned.push(line);
   const rims: THREE.Mesh[] = [];
   let hot: THREE.Object3D | null = null;
+  // The zoom to the next book's board: where its face is (measured when it is picked), and how far in the camera is.
+  const zoomAt = new THREE.Vector3();
+  const zoomBox = new THREE.Box3();
+  let zoomWant = 0;
+  let zoom = 0;
   const mark = (spot: string | null) => {
     hot = (spot && signs.get(spot)) || null;
+    zoomWant = spot === END && endSign ? 1 : 0;
+    if (zoomWant && endSign) {
+      endSign.updateWorldMatrix(true, true);
+      zoomBox.setFromObject(endSign).getCenter(zoomAt);
+    }
     for (const rim of rims) rim.removeFromParent();
     rims.length = 0;
     const meshes: THREE.Mesh[] = [];
@@ -410,9 +556,45 @@ export async function runTower(
   cat.wear(league);
   const open = book.chapters.findIndex((chapter) => chapter.state === "open");
   const mine = open < 0 ? book.chapters.length - 1 : open;
-  const home = seats.get(chapterKey(mine)) ?? { at: new THREE.Vector3(), bay: 0 };
+  const home = seats.get(finished ? END : chapterKey(mine)) ?? { at: new THREE.Vector3(), bay: 0 };
   const facing = -Math.PI / 2;
   scene.add(cat.root);
+
+  // Sophia, dressed for the person's career (sophia-look.ts), so the theme reads at a glance: on her own perch on each
+  // chapter once it opens, with the chapter's thing of the career beside her; and at the end, on the foot by
+  // Arandu, to finish the book with him. A locked chapter waits for her.
+  tower.updateMatrixWorld(true);
+  const seatSophia = (at: THREE.Vector3, look: ReturnType<typeof sophiaLook>) => {
+    const sophia = makeCat({ ...sophiaModel, scene: clone(sophiaModel.scene) as THREE.Group }, "ink-400");
+    sophia.wear(look.wear);
+    sophia.root.position.copy(at);
+    sophia.root.scale.setScalar(SOPHIA_SEAT.scale);
+    // Facing out, turned a little in toward the tower's middle.
+    sophia.yaw.rotation.y = -Math.PI / 2 - Math.sign(at.x) * SOPHIA_SEAT.turn;
+    tower.add(sophia.root);
+    return sophia;
+  };
+  const sophias = book.chapters.flatMap((_, c) => {
+    const perch = perches.get(c);
+    if (!perch) return [];
+    const look = sophiaLook(book.career, c);
+    const mark = (name: string) => tower.worldToLocal((perch.getObjectByName(name) ?? perch).getWorldPosition(new THREE.Vector3()));
+    const at = mark("SophiaPerchSeat");
+    const thing = sophiaKit.scene.getObjectByName(look.item)?.clone();
+    if (thing) {
+      const tall = new THREE.Box3().setFromObject(thing).getSize(new THREE.Vector3()).y;
+      thing.scale.setScalar(Math.min(1, SOPHIA_THING / tall));
+      thing.position.copy(mark("SophiaPerchThing"));
+      tower.add(thing);
+    }
+    return [seatSophia(at, look)];
+  });
+  if (finished) sophias.push(seatSophia(new THREE.Vector3(SOPHIA_FOOT.x, (floors[n - 1] ?? 0) + SOPHIA_FOOT.y, SOPHIA_FOOT.z), sophiaLook(book.career, 0)));
+  // Tapped, she turns to look at the person and answers, each tap the next way round (react): she purrs, eyes shut,
+  // hearts rising; she hops on the spot; she stretches in a play bow. Then she squints, pleased, and sits again.
+  const sophiaPoses = sophias.map((): CatPose => ({ sit: 1, leap: 0, air: 0, stride: 0, tap: 0, lids: 0, ears: 0, hold: 0, lie: 0, look: null, stretch: 0 }));
+  const sophiaSeats = sophias.map((sophia) => sophia.root.position.clone());
+  const moods = sophias.map(() => ({ want: false, glad: 0, purr: 0, stretch: 0, next: 0 }));
   const pose: CatPose = { sit: 1, leap: 0, air: 0, stride: 0, tap: 0, lids: 0, ears: 0, hold: 0, lie: 0, rest: reduce ? 1 : 0, look: null };
 
   /** Each chapter's doorstep, from the top down: the floor in front of its house's door, where he lands to go in. */
@@ -422,19 +604,37 @@ export async function runTower(
     return [house.at.clone().add(new THREE.Vector3(0, 0, DOORSTEP))];
   });
 
-  // His way in: from off the screen, on the left, onto the roof, then down from doorstep to doorstep to his own. `leg` is
-  // the hop he is on, from way[leg] to way[leg + 1], and `along` how far through it; with reduced motion he is home.
-  const way = [new THREE.Vector3(-2.6, roofY + 1.3, 0.4), new THREE.Vector3(0, roofY + 0.06, 0.1), ...doorsteps.slice(0, mine + 1)];
+  /** On his way down into chapter c he lands on its shelves, as a cat goes down a tower: the side one nearest him, then
+   *  the front one, both between the floor above and the house's. */
+  const shelvesOf = (c: number, from: THREE.Vector3) => {
+    const sides = [1, 2].flatMap((l) => seats.get(lessonKey(c, l))?.at ?? []);
+    sides.sort((a, b) => Math.abs(a.x - from.x) - Math.abs(b.x - from.x));
+    return [sides[0], seats.get(lessonKey(c, 3))?.at].flatMap((at) => (at ? [at.clone().setX(at.x - Math.sign(at.x) * SHELF_IN)] : []));
+  };
+
+  // His way in: from off the screen, on the left, onto the roof, then down each chapter's shelves to its doorstep, down
+  // to his own. `leg` is the hop he is on, from way[leg] to way[leg + 1], and `along` how far through it; with reduced
+  // motion he is home. He comes in by the side across from the one he left the last screen by: from the study, on the right.
+  const inFrom = walkedTo(location.pathname) === "right" ? 2.6 : -2.6;
+  const way = [new THREE.Vector3(inFrom, roofY + 1.3, 0.4), new THREE.Vector3(0, roofY + 0.06, 0.1)];
+  for (let c = 0; c <= mine && c < doorsteps.length; c++) way.push(...shelvesOf(c, way[way.length - 1]!), doorsteps[c]!);
+  // With the book done he goes on past the last house, down to the foot.
+  if (finished) way.push(home.at.clone());
   const hop = clamp(WAY_IN / (way.length - 1), HOP[0], HOP[1]);
   let leg = reduce ? way.length - 1 : 0;
   let along = 0;
   // Then he settles in, as a cat does: walks in through the door, turns round once and a half on the cushion, and lies
   // down looking out. `settle` is how far into that he is (s).
-  const door = doorsteps[mine] ?? home.at;
+  const door = finished ? home.at : (doorsteps[mine] ?? home.at);
   const inward = Math.atan2(door.z - home.at.z, home.at.x - door.x);
   let settle = reduce ? SETTLED : 0;
   /** Set while he leaves: called once he is off the screen. */
   let gone: (() => void) | null = null;
+  /** He leaves the foot walking along the floor, not hopping up the tower. */
+  let walking = false;
+  /** The book just done: how long he has left hopping for joy on the foot (s); 0 when there is nothing to celebrate. With
+   *  reduced motion he does not hop: the chalkboard says it. */
+  let party = celebrate && finished && !reduce ? PARTY : 0;
   /** His bubble while he leaves, over his head and kept on the screen. */
   const bubble = stage.querySelector<HTMLElement>("[data-say]");
   // The app keeps a page it left as it was: the line from his last way out may still be up.
@@ -454,7 +654,8 @@ export async function runTower(
   let top = 0;
   let step = 1;
   let distance = 1;
-  let first = 0; // where the camera starts: above the first storey when the screen is too short to show the roof
+  let first = 0; // where the camera starts: the roof just under the stage's top, however tall the screen
+  let bottom = lowest; // where it ends: the foot on the screen's bottom
   const measure = () => {
     const width = stage.clientWidth;
     const height = scroller.clientHeight;
@@ -462,7 +663,11 @@ export async function runTower(
     const down = Math.max(ACROSS / (width / height), DOWN);
     step = (BAY * height) / down;
     distance = down / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-    first = Math.min(0, (EYE + down / 2 - roofY - 0.5) / roofY);
+    bottom = clamp(storeyAt((floors[n - 1] ?? 0) + down / 2 - FOOT_ROOM - EYE), 0, lowest);
+    // A tall screen would show sky over the roof; a short one starts over the first storey. A tower that fits stays put.
+    first = Math.min(storeyAt(roofY + ROOF_ROOM - down / 2 - EYE), bottom);
+    // The track ends there too (caminho.module.css), so no scroll is left that moves nothing.
+    box.style.setProperty("--end-cut", String((lowest - bottom) * step));
     box.style.setProperty("--stage", String(height));
     box.style.setProperty("--bay", String(step));
     box.style.setProperty("--open", String(openHeight(width, height)));
@@ -542,7 +747,7 @@ export async function runTower(
     before = now;
 
     if (leg < way.length - 1) {
-      along += dt / hop;
+      along += dt / (walking ? WALK_OUT : hop);
       if (along >= 1) {
         along = 0;
         leg++;
@@ -552,10 +757,12 @@ export async function runTower(
       if (b) {
         // A straight line from one spot to the next, and an arc over it; in the air he faces the way he goes.
         const e = along * along * (3 - 2 * along);
-        cat.root.position.set(a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e + Math.sin(Math.PI * along) * 0.32, a.z + (b.z - a.z) * e);
+        const w = walking ? along : e; // a walk keeps its pace; a hop eases in and out, in an arc
+        cat.root.position.set(a.x + (b.x - a.x) * w, a.y + (b.y - a.y) * w + (walking ? 0 : Math.sin(Math.PI * along) * 0.32), a.z + (b.z - a.z) * w);
         cat.yaw.rotation.y = Math.atan2(a.z - b.z, b.x - a.x);
-        pose.leap = along;
-        pose.air = Math.sin(Math.PI * along);
+        pose.leap = walking ? 0 : along;
+        pose.air = walking ? 0 : Math.sin(Math.PI * along);
+        if (walking) pose.stride += dt * 1.6;
         pose.sit = pose.rest = 0;
       } else if (gone) {
         // Off the screen: the app goes on.
@@ -565,7 +772,27 @@ export async function runTower(
         cat.root.position.copy(a);
         pose.leap = pose.air = 0;
       }
-      if (following) scroller.scrollTop = top + clamp(storeyAt(cat.root.position.y - PERCH), 0, lowest) * step;
+      if (following) scroller.scrollTop = top + clamp(storeyAt(cat.root.position.y - PERCH), 0, bottom) * step;
+    } else if (party > 0) {
+      // On the foot, the book done: he hops for joy, his line over him, then sits; the ways on are the page's (tower.tsx).
+      if (bubble && bubble.dataset.on === undefined) {
+        bubble.textContent = "Livro concluído!";
+        bubble.dataset.on = "";
+      }
+      party = Math.max(0, party - dt);
+      const k = (((PARTY - party) / PARTY) * HOPS) % 1;
+      cat.root.position.copy(home.at);
+      cat.root.position.y += Math.sin(Math.PI * k) * 0.22;
+      cat.yaw.rotation.y = facing;
+      pose.leap = k;
+      pose.air = Math.sin(Math.PI * k);
+      pose.sit = pose.rest = 0;
+      if (party === 0) {
+        cat.root.position.copy(home.at);
+        pose.leap = pose.air = 0;
+        pose.sit = 1;
+        settle = SETTLED;
+      }
     } else if (settle < SETTLED) {
       settle = Math.min(SETTLED, settle + dt);
       if (settle < WALK_IN) {
@@ -587,10 +814,24 @@ export async function runTower(
       }
     }
 
-    const u = clamp((scroller.scrollTop - top) / step, first, lowest);
+    fall(dt, (now - start) / 1000);
+    const u = clamp((scroller.scrollTop - top) / step, first, bottom);
     const y = EYE + floorAt(u);
-    camera.position.set(0, y + LIFT * distance, distance);
-    camera.lookAt(0, y, 0);
+    zoom = reduce ? zoomWant : zoom + (zoomWant - zoom) * Math.min(1, dt * ZOOM_RATE);
+    if (zoom < 1e-3) {
+      camera.position.set(0, y + LIFT * distance, distance);
+      camera.lookAt(0, y, 0);
+    } else {
+      // Straight before the board, as near as makes its face BOARD_FILL of the stage's width.
+      const e = smooth(zoom);
+      const near = FACE[0] / BOARD_FILL / 2 / (Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * camera.aspect);
+      camera.position.set(
+        zoomAt.x * e,
+        y + LIFT * distance + (zoomAt.y - y - LIFT * distance) * e,
+        distance + (zoomAt.z + near - distance) * e,
+      );
+      camera.lookAt(zoomAt.x * e, y + (zoomAt.y - y) * e, zoomAt.z * e);
+    }
     camera.updateMatrixWorld();
     showOpened(dt);
     key.target.position.set(0, y, 0);
@@ -599,9 +840,35 @@ export async function runTower(
     fill.position.set(1.6, y + 0.3, 1.2);
     for (let i = 0; i < turning.length; i++) {
       const sign = turning[i]!;
-      sign.scale.setScalar(sign === hot ? 1.3 : 1);
+      sign.scale.setScalar(sign === hot && sign !== endSign ? 1.3 : 1); // the next book's board is zoomed to instead
     }
     cat.update(pose, dt, (now - start) / 1000);
+    for (let i = 0; i < sophias.length; i++) {
+      const sophia = sophias[i]!;
+      // Zoomed to the next book's board, she would stand between it and the camera: she steps out of sight.
+      sophia.root.visible = zoom < 0.05;
+      const p = sophiaPoses[i]!;
+      const h = moods[i]!;
+      const seat = sophiaSeats[i]!;
+      if (h.want && p.sit < 0.1) {
+        h.want = false;
+        p.leap = 1e-4;
+      }
+      if (p.leap > 0) p.leap = p.leap + dt / SOPHIA_HOP.time >= 1 ? 0 : p.leap + dt / SOPHIA_HOP.time;
+      const l = p.leap;
+      const u = smooth(clamp((l - 0.38) / 0.4, 0, 1));
+      p.air = l > 0 ? smooth(clamp(l / 0.1, 0, 1)) * (1 - smooth(clamp((l - 0.9) / 0.1, 0, 1))) : 0;
+      p.sit += ((h.want || l > 0 ? 0 : 1) - p.sit) * Math.min(1, dt * 6);
+      if (h.stretch > 0) h.stretch = h.stretch + dt / SOPHIA_HOP.stretch >= 1 ? 0 : h.stretch + dt / SOPHIA_HOP.stretch;
+      p.stretch = h.stretch;
+      h.purr = Math.max(0, h.purr - dt);
+      h.glad = Math.max(0, h.glad - dt);
+      p.lids += ((h.purr > 0 ? 0.9 : h.glad > 0 && l === 0 ? 0.6 : 0) - p.lids) * Math.min(1, dt * 8);
+      p.look = h.glad > 0 || h.want || l > 0 ? camera.position : null;
+      // Purring, she trembles.
+      sophia.root.position.set(seat.x + (h.purr > 0 ? Math.sin(now * 0.095) * 0.003 : 0), seat.y + (l > 0 ? SOPHIA_HOP.height * 4 * u * (1 - u) : 0), seat.z);
+      sophia.update(p, dt, (now - start) / 1000 + i * 1.7);
+    }
     if (bubble?.dataset.on !== undefined) {
       head.copy(cat.root.position).setY(cat.root.position.y + 0.45).project(camera);
       const half = bubble.offsetWidth / 2 + 8;
@@ -634,21 +901,59 @@ export async function runTower(
 
   const ray = new THREE.Raycaster();
   const point = new THREE.Vector2();
-  const under = (e: MouseEvent): string | null => {
+  const aim = (e: MouseEvent) => {
     const r = canvas.getBoundingClientRect();
     point.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
     ray.setFromCamera(point, camera);
+  };
+  const under = (e: MouseEvent): string | null => {
+    aim(e);
     for (let o = ray.intersectObjects(targets, true)[0]?.object ?? null; o; o = o.parent) {
       if (typeof o.userData.spot === "string") return o.userData.spot;
     }
     return null;
   };
   // While a book is open, a tap off its pages only shuts it (the page does that, tower.tsx): it picks nothing.
+  /** The Sophia under the pointer, if any. */
+  const sophiaUnder = (e: MouseEvent) => {
+    aim(e);
+    return sophias.findIndex((sophia) => ray.intersectObject(sophia.root, true).length > 0);
+  };
+  const sophiaHead = new THREE.Vector3();
+  /** A heart rising from Sophia's head, over the canvas; gone when its animation ends. */
+  const heart = (i: number) => {
+    const sophia = sophias[i];
+    if (!sophia) return;
+    sophia.mouth.getWorldPosition(sophiaHead).project(camera);
+    const s = document.createElement("span");
+    s.dataset.float = "heart";
+    s.className = "type-body-lg";
+    s.textContent = "♥";
+    const spread = (Math.random() - 0.5) * 24;
+    s.style.translate = `${(((sophiaHead.x + 1) / 2) * stage.clientWidth + spread).toFixed(1)}px ${(((1 - sophiaHead.y) / 2) * stage.clientHeight - 24).toFixed(1)}px`;
+    s.addEventListener("animationend", () => s.remove());
+    stage.append(s);
+  };
+  const react = (i: number) => {
+    const h = moods[i];
+    if (!h || reduce || h.want || h.purr > 0 || h.stretch > 0 || (sophiaPoses[i]?.leap ?? 0) > 0) return;
+    const way = h.next++ % 3;
+    h.glad = SOPHIA_HOP.glad;
+    if (way === 0) {
+      h.purr = SOPHIA_HOP.purr;
+      h.glad += SOPHIA_HOP.purr;
+      for (let n = 0; n < 4; n++) setTimeout(() => heart(i), n * 180);
+    } else if (way === 1) h.want = true;
+    else h.stretch = 1e-4;
+  };
   const onClick = (e: MouseEvent) => {
-    if (!opened) onPick(under(e));
+    if (opened) return;
+    const sophia = sophiaUnder(e);
+    if (sophia >= 0) react(sophia);
+    else onPick(under(e));
   };
   const onMove = (e: PointerEvent) => {
-    if (e.pointerType === "mouse") canvas.toggleAttribute("data-hot", under(e) !== null);
+    if (e.pointerType === "mouse") canvas.toggleAttribute("data-hot", under(e) !== null || sophiaUnder(e) >= 0);
   };
   canvas.addEventListener("click", onClick);
   canvas.addEventListener("pointermove", onMove);
@@ -657,7 +962,8 @@ export async function runTower(
   // roof, and leaps off it to the left, the page following him up.
   const onLeave = (e: Event) => {
     e.preventDefault();
-    const { go, say } = (e as CustomEvent<Leave>).detail;
+    const { go, say, side } = (e as CustomEvent<Leave>).detail;
+    const off = side === "left" ? -2.6 : 2.6; // off the screen, on the side of the way tapped
     if (bubble) {
       bubble.textContent = say;
       bubble.dataset.on = "";
@@ -667,15 +973,22 @@ export async function runTower(
       return;
     }
     const here = cat.root.position.clone();
-    // His own doorstep first when he is in or by his house, then every one above him, the nearest first.
-    const up = doorsteps.filter((d, c) => d.y > here.y + 0.05 || (c === mine && here.distanceTo(d) > 0.05));
-    up.sort((a, b) => a.y - b.y);
-    way.splice(0, way.length, here, ...up, new THREE.Vector3(0, roofY + 0.06, 0.1), new THREE.Vector3(-2.6, roofY + 1.3, 0.4));
+    party = 0;
     leg = 0;
     along = 0;
     settle = SETTLED; // done, or cut short: he is on his way out
     following = true;
     gone = go;
+    // From the foot he walks off along the floor.
+    if (finished) {
+      walking = true;
+      way.splice(0, way.length, here, new THREE.Vector3(off, here.y, here.z));
+      return;
+    }
+    // His own doorstep first when he is in or by his house, then every one above him, the nearest first.
+    const up = doorsteps.filter((d, c) => d.y > here.y + 0.05 || (c === mine && here.distanceTo(d) > 0.05));
+    up.sort((a, b) => a.y - b.y);
+    way.splice(0, way.length, here, ...up, new THREE.Vector3(0, roofY + 0.06, 0.1), new THREE.Vector3(off, roofY + 1.3, 0.4));
   };
   addEventListener(LEAVE_EVENT, onLeave);
 
@@ -701,6 +1014,7 @@ export async function runTower(
       owned.forEach((o) => o.dispose());
       props.dispose();
       cat.dispose();
+      for (const sophia of sophias) sophia.dispose();
       renderer.dispose();
       // dispose() keeps the canvas's WebGL context; the browser holds only a few at once.
       renderer.forceContextLoss();

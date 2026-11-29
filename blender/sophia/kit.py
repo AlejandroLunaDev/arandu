@@ -313,6 +313,32 @@ def maquette(coll):
     return p.build("KitMaquette", coll)
 
 
+def building(coll):
+    """A building going up: three finished storeys lit inside, the fourth bare columns, a crane over it."""
+    p = Part()
+    w, d, storey = 0.11, 0.09, 0.05
+    add_box(p, (w + 0.03, d + 0.03, 0.008), (0, 0, 0.004), "KitInk", 0.002)
+    for k in range(3):
+        z = 0.008 + k * storey
+        add_box(p, (w, d, storey - 0.004), (0, 0, z + storey / 2), "KitWhite", 0.002)
+        add_box(p, (w + 0.006, d + 0.006, 0.004), (0, 0, z + storey - 0.002), "KitMortar", 0.001, seg=1)
+        for x in (-0.03, 0.0, 0.03):
+            add_box(p, (0.018, 0.003, 0.022), (x, -d / 2 - 0.001, z + storey / 2), "KitGlow", 0.001, seg=1)
+    top = 0.008 + 3 * storey
+    for x in (-w / 2 + 0.006, w / 2 - 0.006):
+        for y in (-d / 2 + 0.006, d / 2 - 0.006):
+            add_box(p, (0.008, 0.008, storey), (x, y, top + storey / 2), "KitMortar", 0.001, seg=1)
+    # the crane: a yellow mast on the side, its jib over the bare storey, a hook hanging
+    mast = (w / 2 + 0.02, 0.02)
+    add_box(p, (0.01, 0.01, top + storey + 0.06), (mast[0], mast[1], (top + storey + 0.06) / 2), "KitTape", 0.001, seg=1)
+    jib = top + storey + 0.055
+    add_box(p, (0.16, 0.008, 0.008), (mast[0] - 0.06, mast[1], jib), "KitTape", 0.001, seg=1)
+    add_box(p, (0.02, 0.012, 0.014), (mast[0] + 0.025, mast[1], jib - 0.004), "KitInk", 0.001, seg=1)
+    p.add(*tube([(-0.02, mast[1], jib), (-0.02, mast[1], jib - 0.04)], 0.0012), "KitInk")
+    add_box(p, (0.008, 0.006, 0.008), (-0.02, mast[1], jib - 0.044), "KitIron", 0.001, seg=1)
+    return p.build("KitBuilding", coll)
+
+
 # ---------------------------------------------------------------- direito
 
 
@@ -504,7 +530,7 @@ def discs(coll):
 
 
 ITEMS = [skeleton, tooth, dumbbell, fruit_plate, pills, bone, flask, microscope, dna, chalkboard, chart, calculator,
-         blueprint, bricks, maquette, gavel, scales, law_book, books, piggy_bank, megaphone, microphone, apple, couch, laptop, robot, joystick, chip, discs]
+         blueprint, bricks, maquette, building, gavel, scales, law_book, books, piggy_bank, megaphone, microphone, apple, couch, laptop, robot, joystick, chip, discs]
 
 
 def reset_collection():
@@ -530,6 +556,29 @@ def build(layout=True):
             obj.location = (0.6 + (i % 6) * 0.35, (i // 6) * 0.35, 0)
     print("Sophia's kit: %d things" % len(out))
     return out
+
+
+OUT = os.path.normpath(os.path.join(HERE, "..", "..", "apps", "web", "public", "models", "sophia-kit.glb"))
+
+
+def export(path=OUT):
+    """Write every thing of the kit to public/models/sophia-kit.glb: each a root node at the origin, named Kit<Name>,
+    Draco-compressed. The web stands the ones a career needs beside Sophia on the Caminho tower."""
+    out = build(layout=False)
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in out:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = out[0]
+    bpy.ops.export_scene.gltf(
+        filepath=path,
+        use_selection=True,
+        export_format="GLB",
+        export_apply=True,
+        export_animations=False,
+        export_draco_mesh_compression_enable=True,
+    )
+    print("Sophia's kit: wrote %s (%d KB)" % (path, os.path.getsize(path) // 1024))
+    return path
 
 
 if __name__ == "__main__":

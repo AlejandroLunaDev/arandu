@@ -24,6 +24,7 @@ BOOKS, srgb = BUILD["BOOKS"], BUILD["srgb"]
 
 FRONT = Vector((0.35, -1.0, 0.3))  # from the front, a little to the right and above
 BELOW = Vector((0.35, -1.0, -0.12))  # a hanging lamp is seen from under it
+STRAIGHT = Vector((0.0, -1.0, 0.0))  # square on, for the app's own UI (the bottom nav's signpost)
 SHOTS = {  # file name: objects in the shot, direction from the shot toward the camera
     "books": (list(BOOKS), FRONT),
     "shelf-large": (["ShelfLarge"], FRONT),
@@ -42,8 +43,14 @@ SHOTS = {  # file name: objects in the shot, direction from the shot toward the 
     "caixa-comum": (["CaixaComum", "CaixaComumLid"], FRONT),
     "caixa-media": (["CaixaMedia", "CaixaMediaLid"], FRONT),
     "caixa-premium": (["CaixaPremium", "CaixaPremiumLid"], FRONT),
-    "heart": (["Heart"], FRONT),
+    "head": (["Head"], FRONT),
     "marcador": (["Marcador"], FRONT),
+    "signpost": (["Signpost"], STRAIGHT),
+    "sign-board": (["SignBoard"], STRAIGHT),
+    "carimbo": (["Carimbo"], FRONT),
+    "picture-light": (["PictureLight"], FRONT),
+    "wall-sconce": (["WallSconce"], FRONT),
+    "globe-sconce": (["GlobeSconce"], FRONT),
 }
 BOOK_COLORS = {  # the landing's book colors
     "BookThick": "#6B3FA0", "Book": "#B97F22", "BookShort": "#9B72CF",

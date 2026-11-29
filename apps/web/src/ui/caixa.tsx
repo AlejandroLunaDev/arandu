@@ -20,8 +20,8 @@ type Run = Awaited<ReturnType<typeof import("./caixa-scene").runCaixa>>;
 
 /**
  * A caixa, alive (caixa-scene.ts), filling the square its className sizes. Closed it shakes; tapping it calls onTap.
- * Once `contents` arrives it opens and its prizes come out, then onShown. The still render holds its place while
- * three.js loads; without WebGL the still stays and onShown follows the contents at once.
+ * Once `contents` arrives it opens and its prizes come out, then onShown. While three.js loads the square is empty
+ * and the caixa's drop is its arrival; without WebGL the still render shows and onShown follows the contents at once.
  */
 export function CaixaOpening({
   tier,
@@ -85,7 +85,8 @@ export function CaixaOpening({
   const art = CAIXA_ART[tier];
   return (
     <div ref={box} className={`${styles.cat} ${styles.caixa} ${className ?? ""}`} role="img" aria-label={label} data-live={state === "live" || undefined}>
-      {state !== "live" && <Image src={art.src} alt="" width={art.width} height={240} priority />}
+      {/* Only without 3D: the still fills the square, bigger than the 3D caixa that drops in, so swapping them jumps. */}
+      {state === "failed" && <Image src={art.src} alt="" width={art.width} height={240} priority />}
     </div>
   );
 }

@@ -119,6 +119,13 @@ MATERIALS = {  # name: (color, roughness, metallic)
     "SignArt": (srgb("#8A5A12"), 0.6, 0.0),  # the motto sign's face, which the web draws on
     "Twine": (srgb("#DDD3C0"), 0.95, 0.0),  # cream-300 string
     "NailMetal": (srgb("#A9A2B4"), 0.3, 0.9),
+    "PostWood": (srgb("#6E4A14"), 0.7, 0.0),  # amber-800: the signpost's log, darker than its boards
+    "WayArt": (srgb("#8A5A12"), 0.6, 0.0),  # a signpost board's face, which the web writes each way on
+    "StampInk": (srgb("#EF5D6C"), 0.9, 0.0),  # the palette's coral red: the library stamp's inked rubber
+    "StampBase": (srgb("#2E2A38"), 0.5, 0.0),  # ink-800, the stamp's block
+    "SconceGlass": (srgb("#F8E6C4"), 0.3, 0.0),  # amber-100 opal glass; the web makes it glow
+    "LedChannel": (srgb("#3A3645"), 0.35, 0.8),  # ink-700 anodised aluminium, the LED's channel
+    "LedDiffuser": (srgb("#D7C6F2"), 0.3, 0.0),  # violet-200 opal diffuser; the web makes it glow violet
     "NeonTube": (srgb("#F1EBDD"), 0.3, 0.0),  # cream-100, glowing white; the web makes it glow
     "NeonBorder": (srgb("#EF5D6C"), 0.3, 0.0),  # the palette's coral red, the sign's frame
     "NeonBacking": (srgb("#15131B"), 0.35, 0.0),  # smoked acrylic
@@ -151,10 +158,8 @@ MATERIALS = {  # name: (color, roughness, metallic)
     "Gold": (srgb("#E0A845"), 0.22, 0.95),  # amber-400 gold leaf
     "Gem": (srgb("#F2B53C"), 0.08, 0.1),  # the cat's eye amber, polished
     "Sparkle": (srgb("#FBF8F1"), 0.3, 0.0),  # cream-50
-    # a vida: a puffy heart
-    "Heart": (srgb("#EF5D6C"), 0.25, 0.0),  # the palette's coral red
-    "HeartShade": (srgb("#C83E52"), 0.3, 0.0),
-    "HeartGlint": (srgb("#FBF8F1"), 0.15, 0.0),
+    # a vida: Arandu's head, the app's icon (public/img/head.svg); its fur, eyes and glint are the paw's and fish's
+    "HeadEar": (srgb("#8456BC"), 0.6, 0.0),  # violet-500, the insides of its ears
     "CaixaInside": (srgb("#2A2018"), 0.9, 0.0),  # the dark inside of an open caixa, lit by the web as it opens
 }
 
@@ -742,6 +747,23 @@ def ball(coll):
     return p.build("Ball", coll)
 
 
+def book_pompom(coll):
+    """The book the person is on: an amber cord tied on a shelf, over its front edge, a pompom hanging under the plank.
+    Its origin is that edge, on the plank's top: the web ties it under the book."""
+    p = Part()
+    cord = spline([(0, 0.022, 0.002), (0, 0.003, 0.005), (0, -0.005, -0.006), (0, -0.006, -0.13)], 18)
+    p.add(*tube(cord, 0.0025, sides=6), "Tassel")
+    rng = random.Random(11)
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=3, radius=0.02)
+    for v in bm.verts:  # a tuft, not a ball: its yarn ends stick out a little, each its own way
+        v.co = v.co * rng.uniform(0.9, 1.08) + Vector((0, -0.008, -0.148))
+    index = {v: i for i, v in enumerate(bm.verts)}
+    p.add([tuple(v.co) for v in bm.verts], [tuple(index[v] for v in f.verts) for f in bm.faces], "Yarn")
+    bm.free()
+    return p.build("BookPompom", coll)
+
+
 def blob(part, center, radii, mat, turn=Matrix()):
     """An ellipsoid: a unit sphere scaled by radii, turned, then moved to center."""
     add_sphere(part, (0, 0, 0), 1.0, mat, m=Matrix.Translation(center) @ turn @ Matrix.Diagonal((*radii, 1.0)))
@@ -916,61 +938,111 @@ def marcador(coll):
     return p.build("Marcador", coll)
 
 
-def heart(coll):
-    """A vida: a puffy, glossy coral heart, its point down. The classic outline, its notch narrow, made a slab, remeshed
-    fine, then inflated like a cushion: each side bulges by its distance to the outline. Its origin is the centre of its
-    base."""
-    n, k = 96, 0.1 / 34
-    outline = []
-    for i in range(n):
-        a = 2 * math.pi * i / n
-        x = 16 * math.sin(a) ** 3
-        y = 13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a) - math.cos(4 * a)
-        outline.append(Vector((x * k, (y + 17) * k, 0)))
-    depth, reach = 0.026, 0.03  # how far each side bulges, and how far in from the outline it reaches that
-    bm = bmesh.new()
-    back = [bm.verts.new((p.x, -0.022, p.y)) for p in reversed(outline)]
-    front = [bm.verts.new((p.x, 0.022, p.y)) for p in reversed(outline)]
-    for i in range(n):
-        j = (i + 1) % n
-        bm.faces.new((back[i], back[j], front[j], front[i]))
-    bm.faces.new(front)
-    bm.faces.new(list(reversed(back)))
-    slab = bpy.data.meshes.new("HeartSlab")
-    bm.to_mesh(slab)
-    bm.free()
-    tmp = bpy.data.objects.new("HeartSlab", slab)
-    coll.objects.link(tmp)
-    remesh = tmp.modifiers.new("Remesh", "REMESH")
-    remesh.mode, remesh.voxel_size = "VOXEL", 0.002
-    me = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-    bpy.data.objects.remove(tmp)
-    bpy.data.meshes.remove(slab)
+def head(coll):
+    """A vida: Arandu's head as the app's icon draws it (public/img/head.svg), made a puffy token. Its outline, ears up,
+    is a slab remeshed fine and inflated like a cushion: each side bulges by its distance to the outline. The insides
+    of its ears are violet; amber eyes with slit pupils and a glint bulge from the front. Its origin is the centre of
+    its base."""
+    k = 0.1 / 170  # the icon's units to metres: the head is 0.1 wide, as the paw and the fish
 
-    def inward(v):
-        q = Vector((v.co.x, v.co.z, 0))
-        best = 1.0
+    def at(x, y):
+        return Vector(((x - 907) * k, (974 - y) * k, 0))
+
+    def path(first, segments, steps=10):
+        """The icon's path as points: ("L", end) lines and ("Q", control, end) quadratic curves."""
+        points, now = [first], first
+        for seg in segments:
+            if seg[0] == "L":
+                now = seg[1]
+                points.append(now)
+                continue
+            c, e = seg[1], seg[2]
+            for i in range(1, steps + 1):
+                t = i / steps
+                points.append(tuple((1 - t) ** 2 * a + 2 * (1 - t) * t * b + t * t * d for a, b, d in zip(now, c, e)))
+            now = e
+        return [at(*q) for q in points]
+
+    outline = path((829, 900), [
+        ("Q", (824, 860), (838, 826)), ("Q", (842, 820), (850, 824)), ("L", (888, 857)), ("Q", (906, 855), (922, 857)),
+        ("L", (962, 820)), ("Q", (970, 814), (974, 822)), ("Q", (990, 860), (985, 900)), ("Q", (992, 930), (982, 950)),
+        ("Q", (950, 972), (907, 974)), ("Q", (864, 972), (832, 950)), ("Q", (822, 930), (829, 900)),
+    ])[:-1]
+    ears = [
+        path((842, 840), [("L", (868, 866)), ("L", (851, 868)), ("L", (866, 876)), ("L", (848, 880)), ("L", (862, 888)),
+                          ("Q", (846, 892), (838, 900)), ("Q", (834, 866), (842, 840))]),
+        path((970, 834), [("Q", (976, 866), (975, 896)), ("Q", (966, 888), (950, 886)), ("L", (964, 878)), ("L", (946, 875)),
+                          ("L", (962, 868)), ("L", (946, 866)), ("L", (970, 834))]),
+    ]
+    def puff(poly, depth, reach):
+        """poly as a slab, remeshed fine, each side bulged by its distance to the outline; its bmesh."""
+        n = len(poly)
+        bm = bmesh.new()
+        back = [bm.verts.new((q.x, 0.022, q.y)) for q in poly]
+        front = [bm.verts.new((q.x, -0.022, q.y)) for q in poly]
         for i in range(n):
-            a, b = outline[i], outline[(i + 1) % n]
-            t = min(max(intersect_point_line(q, a, b)[1], 0.0), 1.0)
-            best = min(best, (q - (a + (b - a) * t)).length)
-        return best
+            j = (i + 1) % n
+            bm.faces.new((back[i], back[j], front[j], front[i]))
+        bm.faces.new(front)
+        bm.faces.new(list(reversed(back)))
+        slab = bpy.data.meshes.new("HeadSlab")
+        bm.to_mesh(slab)
+        bm.free()
+        tmp = bpy.data.objects.new("HeadSlab", slab)
+        coll.objects.link(tmp)
+        remesh = tmp.modifiers.new("Remesh", "REMESH")
+        remesh.mode, remesh.voxel_size = "VOXEL", 0.002
+        me = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        bpy.data.objects.remove(tmp)
+        bpy.data.meshes.remove(slab)
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bpy.data.meshes.remove(me)
+        for v in bm.verts:
+            q, best = Vector((v.co.x, v.co.z, 0)), 1.0
+            for i in range(n):
+                a, b = poly[i], poly[(i + 1) % n]
+                t = min(max(intersect_point_line(q, a, b)[1], 0.0), 1.0)
+                best = min(best, (q - (a + (b - a) * t)).length)
+            v.co.y = math.copysign(depth * math.sqrt(1 - (1 - min(best / reach, 1.0)) ** 2), v.co.y)
+        for _ in range(8):  # soften the crease the distance leaves down its middle
+            bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+        return bm
 
-    bm = bmesh.new()
-    bm.from_mesh(me)
-    for v in bm.verts:
-        u = min(inward(v) / reach, 1.0)
-        v.co.y = math.copysign(depth * math.sqrt(1 - (1 - u) ** 2), v.co.y)
-    for _ in range(8):  # soften the crease the distance leaves down its middle
-        bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    bm = puff(outline, 0.03, 0.035)
     low = min(v.co.z for v in bm.verts)
     p = Part()
-    p.add([(v.co.x, v.co.y, v.co.z - low) for v in bm.verts], [tuple(v.index for v in f.verts) for f in bm.faces], "Heart")
+    p.add([(v.co.x, v.co.y, v.co.z - low) for v in bm.verts], [tuple(v.index for v in f.verts) for f in bm.faces], "PawFur")
+    fronts = [v.co.copy() for v in bm.verts if v.co.y < 0]
     bm.free()
-    bpy.data.meshes.remove(me)
-    heart = p.build("Heart", coll)
-    heart.modifiers.clear()  # weighted normals facet a curved mesh like this one
-    return heart
+
+    def front_y(x, z):
+        return min(fronts, key=lambda c: (c.x - x) ** 2 + (c.z - z) ** 2).y
+
+    # The insides of the ears: a thin puffed patch each, only its front half, laid on the head's face.
+    for e in ears:
+        bm = puff(e, 0.0012, 0.004)
+        keep = [v for v in bm.verts if v.co.y < 0]
+        index = {v: i for i, v in enumerate(keep)}
+        faces = [tuple(index[v] for v in f.verts) for f in bm.faces if all(v in index for v in f.verts)]
+        p.add([(v.co.x, front_y(v.co.x, v.co.z) + v.co.y - 0.0004, v.co.z - low) for v in keep], faces, "HeadEar")
+        bm.free()
+
+    def on_front(x, y, out):
+        """The icon's point on the head's front face, out metres further toward the camera."""
+        q = at(x, y)
+        return (q.x, front_y(q.x, q.y) - out, q.y - low)
+
+    for (ex, ey, erx, ery), (px, py, prx, pry, tilt), (gx, gy) in (
+        ((871, 920, 21, 20), (878, 913, 8.5, 17, 6), (882, 908)),
+        ((942, 919, 21, 20), (936, 911, 8, 17, -6), (944, 907)),
+    ):
+        blob(p, on_front(ex, ey, 0.0), (erx * k, 0.006, ery * k), "PawPad")
+        blob(p, on_front(px, py, 0.0045), (prx * k, 0.0018, pry * k), "FishEye", Matrix.Rotation(math.radians(tilt), 4, "Y"))
+        blob(p, on_front(gx, gy, 0.0062), (3.2 * k, 0.0012, 3.2 * k), "FishGlint")
+    obj = p.build("Head", coll)
+    obj.modifiers.clear()  # weighted normals facet a curved mesh like this one
+    return obj
 
 
 # ---------------------------------------------------------------- the room's furniture
@@ -985,6 +1057,7 @@ DESK_MAT = DESK_TOP + 0.006  # the felt mat on it, where the notebook stands
 FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "Outfit.ttf")  # the brand's display face
 NEON_TEXT = ("Abra", "um livro")  # two lines: the book and the first, then the second
 NEON_APP = "Baixe o app"  # the small sign under it: a phone and one line, the way into the app
+NEON_DEMO = "DEMO"  # a small sign on the Quarto's wall and the landing's: the experience is a demo
 FRAMES = {"FrameTall": (0.34, 0.44), "FrameSquare": (0.3, 0.3)}  # name: width, height
 
 
@@ -1368,6 +1441,122 @@ def motto_sign(coll):
     return face_front(p.build("MottoSign", coll, uv=True), "SignArt")
 
 
+SIGNPOST = (1.12, 0.03)  # the post's height and radius
+SIGN_BOARD = (0.44, 0.12, 0.022, 0.07)  # a board's length, height, thickness, and how long its arrow tip is
+SIGN_TAIL = 0.06  # how far the board's tail end reaches past the post
+
+
+def signpost(coll):
+    """The ways' signpost: a rough eight-sided log standing on a flared stump, its top cut round. The boards
+    are their own prop, nailed on by the web at the heights it wants. The origin is the foot, at the floor."""
+    H, R = SIGNPOST
+    p = Part()
+    add_lathe(p, [(0.0, 0.0), (R * 2.1, 0.0), (R * 1.7, 0.02), (R * 1.15, 0.07), (R, 0.12), (R * 0.92, H - 0.02),
+                  (R * 0.7, H - 0.004), (0.0, H)], "PostWood", seg=8)
+    return p.build("Signpost", coll)
+
+
+def sign_board(coll):
+    """One board of the signpost, an arrow plank pointing +X (the web mirrors it for a way to the left). Its
+    front, toward -Y, is one face, material "WayArt", mapped to the full 0-1 UV square, u along the board to
+    its tip and v up, for the web to write the way on. The origin is on the post's axis, at the board's middle
+    height: the board is nailed to the post's front, its tail just past it."""
+    W, H, D, T = SIGN_BOARD
+    R = SIGNPOST[1]
+    x0, x1 = -SIGN_TAIL, W - SIGN_TAIL
+    outline = [(x0, -H / 2), (x1 - T, -H / 2), (x1, 0.0), (x1 - T, H / 2), (x0, H / 2)]
+    p = Part()
+    p.add(*upright(outline, D, 0.004, Matrix.Translation((0, -R, 0))), "TableWood")
+    a0, a1, z, y = x0 + 0.014, x1 - T, H / 2 - 0.012, -R - D - 0.0006
+    p.add([(a0, y, -z), (a1, y, -z), (a1, y, z), (a0, y, z)], [(0, 1, 2, 3)], "WayArt", uvs=[[(0, 0), (1, 0), (1, 1), (0, 1)]])
+    add_lathe(p, [(0.0, 0.0), (0.006, 0.0), (0.006, 0.003), (0.0, 0.004)], "NailMetal",
+              Matrix.Translation((0, y, 0)) @ Matrix.Rotation(math.radians(90), 4, "X"), seg=10)
+    return face_front(p.build("SignBoard", coll, uv=True), "WayArt")
+
+
+STAMP = (0.08, 0.036)  # the rubber's length and width: the web's "Concluído" imprint has its proportions
+
+
+def carimbo(coll):
+    """A library rubber stamp: a turned wooden knob on a neck, a dark block, coral rubber under it. The origin
+    is the rubber's face, the knob up +Z, its length along X: the web presses it on a finished book's cover."""
+    L, W = STAMP
+    p = Part()
+    add_box(p, (L, W, 0.005), (0, 0, 0.0025), "StampInk", 0.0015, seg=2)
+    add_box(p, (L + 0.006, W + 0.006, 0.014), (0, 0, 0.012), "StampBase", 0.003, seg=2)
+    add_lathe(p, [(0.0, 0.019), (0.012, 0.019), (0.009, 0.024), (0.0065, 0.044), (0.011, 0.05), (0.0155, 0.06),
+                  (0.0145, 0.07), (0.009, 0.0765), (0.0, 0.078)], "TableWood", seg=24)
+    return p.build("Carimbo", coll)
+
+
+PICTURE_LIGHT = (1.9, 0.3, 0.1)  # the bar's length, how far it reaches out from the wall, and how far under the plate
+
+
+def picture_light(coll):
+    """A library's picture light, over a shelf: a long brass hood on one curved arm off a wall plate, its lit
+    diffuser under it, toward the books. The origin is the plate's middle on the wall, the front toward -Y;
+    PictureLightLight1 to 3 mark where the web puts its lights, under the hood."""
+    L, reach, drop = PICTURE_LIGHT
+    p = Part()
+    add_box(p, (0.14, 0.02, 0.06), (0, -0.01, 0), "LampAccent", 0.006)
+    arm = spline([(0, -0.02, 0), (0, -0.12, 0.03), (0, -0.24, 0.0), (0, -reach, -drop + 0.05)], 16)
+    p.add(*tube(arm, 0.009, sides=8), "LampAccent")
+    R = 0.05
+    hood = [(0.0, -L / 2), (R, -L / 2), (R + 0.006, -L / 2 + 0.012), (R + 0.006, L / 2 - 0.012), (R, L / 2), (0.0, L / 2)]
+    at = Matrix.Translation((0, -reach, -drop)) @ Matrix.Rotation(math.radians(90), 4, "Y")
+    add_lathe(p, hood, "LampAccent", at, seg=20)
+    add_box(p, (L - 0.05, 0.075, 0.008), (0, -reach + 0.005, -drop - R - 0.002), "StringBulb", 0.003, seg=1)
+    obj = p.build("PictureLight", coll)
+    for i, x in enumerate((-L / 3, 0.0, L / 3)):
+        light("PictureLightLight%d" % (i + 1), obj, (x, -reach, -drop - 0.12))
+    return obj
+
+
+def wall_sconce(coll):
+    """A wall sconce that lights up the wall: a brass plate, a short arm, and a cream cup shade open upward,
+    its bulb glowing in it. The origin is the plate's middle on the wall, the front toward -Y; WallSconceLight
+    marks its light, over the cup."""
+    p = Part()
+    add_box(p, (0.07, 0.018, 0.16), (0, -0.009, 0), "LampAccent", 0.008)
+    p.add(*tube(spline([(0, -0.015, -0.03), (0, -0.07, -0.04), (0, -0.12, -0.01)], 10), 0.008, sides=8), "LampAccent")
+    at = Matrix.Translation((0, -0.12, -0.01))
+    add_lathe(p, [(0.0, 0.0), (0.022, 0.0), (0.022, 0.012), (0.0, 0.014)], "LampAccent", at, seg=20)
+    add_lathe(p, [(0.032, 0.01), (0.085, 0.13), (0.079, 0.13), (0.027, 0.012)],
+              ["LampShade", "LampShade", "LampShadeInner", "LampShade"], at, seg=32, closed=True)
+    add_sphere(p, (0, 0, 0.06), 0.026, "StringBulb", m=at)
+    obj = p.build("WallSconce", coll)
+    light("WallSconceLight", obj, (0, -0.12, 0.16))
+    return obj
+
+
+def globe_sconce(coll):
+    """A wall light with an opal globe on a short brass arm off a round plate. The origin is the plate's middle
+    on the wall, the front toward -Y; GlobeSconceLight marks its light, in the globe."""
+    p = Part()
+    add_lathe(p, [(0.0, 0.0), (0.055, 0.0), (0.058, -0.006), (0.05, -0.016), (0.0, -0.018)], "LampAccent",
+              Matrix.Rotation(math.radians(-90), 4, "X"), seg=32)
+    p.add(*tube([(0, -0.015, 0), (0, -0.06, 0), (0, -0.095, 0.02)], 0.009, sides=8), "LampAccent")
+    add_lathe(p, [(0.0, 0.0), (0.024, 0.0), (0.02, 0.02), (0.0, 0.022)], "LampAccent", Matrix.Translation((0, -0.095, 0.015)), seg=20)
+    add_sphere(p, (0, -0.095, 0.1), 0.075, "SconceGlass")
+    obj = p.build("GlobeSconce", coll)
+    light("GlobeSconceLight", obj, (0, -0.095, 0.1))
+    return obj
+
+
+def shelf_led(coll):
+    """An LED bar under a shelf's front edge: a slim aluminium channel and its opal diffuser, facing down, lit a soft
+    violet; it washes the wall below the shelf as a lamp does. One metre long along X, the web stretches it to the shelf;
+    the origin is its top's middle, against the plank's underside, the front toward -Y. LedBarLight1 and 2 mark the
+    web's lights, a little under it."""
+    p = Part()
+    add_box(p, (1.0, 0.02, 0.01), (0, 0, -0.005), "LedChannel", 0.002, seg=1)
+    add_box(p, (0.99, 0.014, 0.005), (0, 0, -0.0115), "LedDiffuser", 0.002, seg=2)
+    obj = p.build("LedBar", coll)
+    for i, x in enumerate((-0.28, 0.28)):
+        light("LedBarLight%d" % (i + 1), obj, (x, 0, -0.06))
+    return obj
+
+
 def neon_line(coll, text, size, spacing=1.0, tube_r=0.008):
     """One line of text bent in neon tube in the brand's face: its verts (left edge at X = 0, flat on
     Z = 0), faces and width. Small text needs `spacing` (between letters; words get more): the tube is as
@@ -1450,6 +1639,18 @@ def neon_app(coll):
     p.add(*tube([(cx - 0.012, -0.05, -hz + 0.018), (cx + 0.012, -0.05, -hz + 0.018)], 0.004, sides=8), "NeonTube")
     neon_panel(p, total, 0.21, 0.025, 0.03)
     return p.build("NeonApp", coll)
+
+
+def neon_demo(coll):
+    """A small sign that says NEON_DEMO, in NeonApp's tube, panel and coral frame, built at its size so its tube is
+    as thick as theirs."""
+    v, f, w = neon_line(coll, NEON_DEMO, 0.12, 1.1, 0.0048)
+    pad = 0.06
+    total = pad + w + pad
+    p = Part()
+    p.add(moved(v, Matrix.Translation((-w / 2, -0.05, -0.004)) @ Matrix.Rotation(math.radians(90), 4, "X")), f, "NeonTube")
+    neon_panel(p, total, 0.21, 0.025, 0.03)
+    return p.build("NeonDemo", coll)
 
 
 # The fairy lights: name: length (m), scallops, bulbs. The short one spans the app's Quarto wall.
@@ -1537,6 +1738,12 @@ LAYOUT = {  # where each prop stands in the Blender scene; the export puts every
     "BookOpen": (-3.0, 0, 0),
     "Ball": (-1.2, 0, 0),
     "YarnBall": (-0.9, 0, 0),
+    "BookPompom": (-1.4, 0, 0.12),
+    "Carimbo": (-1.4, -0.45, 0),
+    "PictureLight": (6.2, 3.0, 2.2),
+    "WallSconce": (7.6, 3.0, 1.6),
+    "LedBar": (6.2, 3.0, 0.0),
+    "GlobeSconce": (8.0, 3.0, 1.6),
     "Paw": (-1.5, 0, 0),
     "Fish": (-1.75, 0, 0),
     "Mouse": (-1.62, -0.45, 0),
@@ -1569,6 +1776,7 @@ LAYOUT = {  # where each prop stands in the Blender scene; the export puts every
     "FrameSquare": (3.85, 3.0, 1.2),
     "NeonSign": (-0.4, 3.0, 2.2),
     "NeonApp": (-0.4, 3.0, 1.75),
+    "NeonDemo": (-0.4, 3.0, 1.45),
     "StringLights": (-2.2, 3.0, 2.8),
     "StringLightsShort": (-2.2, 3.0, 3.2),
     "Rug": (1.6, -1.5, 0),
@@ -1577,11 +1785,13 @@ LAYOUT = {  # where each prop stands in the Blender scene; the export puts every
     "Tv": (-1.5, 4.5, 1.6),
     "GithubPlaque": (4.6, 1.5, 1.2),
     "MottoSign": (5.4, 1.5, 1.6),
+    "Signpost": (6.2, 1.5, 0),
+    "SignBoard": (6.2, 1.5, 0.85),
     # the shop's caixas and the vida, a row in front
     "CaixaComum": (-1.2, -1.2, 0),
     "CaixaMedia": (-0.85, -1.2, 0),
     "CaixaPremium": (-0.45, -1.2, 0),
-    "Heart": (-0.05, -1.2, 0),
+    "Head": (-0.05, -1.2, 0),
     "Marcador": (0.2, -1.2, 0),
 }
 
@@ -1609,13 +1819,14 @@ def build():
     coll = reset_collection()
     props = [book(coll, name) for name in BOOKS] + [book_open(coll)]
     props += [shelf(coll, name) for name in SHELVES]
-    props += [f(coll) for f in (plant_pot, plant_floor, lamp_pendant, lamp_mushroom, lamp_classic, lamp_desk, yarn_ball, ball, paw, fish, mouse)]
+    props += [f(coll) for f in (plant_pot, plant_floor, lamp_pendant, lamp_mushroom, lamp_classic, lamp_desk, yarn_ball, ball, book_pompom, paw, fish, mouse)]
     props += [f(coll) for f in (desk, notebook, chair_gamer, sofa, paper_bin, trophy, grad_cap,
-                                pencil_cup, mug, neon_sign, neon_app, farol_santander, tv, side_table, rug, end_table)]
+                                pencil_cup, mug, neon_sign, neon_app, neon_demo, farol_santander, tv, side_table, rug, end_table)]
     props += [string_lights(coll, name) for name in STRING_LIGHTS]
     props += [paper_ball(coll, name) for name in PAPER_BALLS] + [pencil(coll, name) for name in PENCILS]
-    props += [frame(coll, name) for name in FRAMES] + [github_plaque(coll), motto_sign(coll)]
-    props += [caixa(coll, name) for name in CAIXAS] + [heart(coll), marcador(coll)]
+    props += [frame(coll, name) for name in FRAMES] + [github_plaque(coll), motto_sign(coll), signpost(coll), sign_board(coll)]
+    props += [f(coll) for f in (carimbo, picture_light, wall_sconce, globe_sconce, shelf_led)]
+    props += [caixa(coll, name) for name in CAIXAS] + [head(coll), marcador(coll)]
     for obj in props:
         obj.location = LAYOUT[obj.name]
     tris = sum(sum(len(f.vertices) - 2 for f in o.data.polygons) for o in coll.objects if o.type == "MESH")

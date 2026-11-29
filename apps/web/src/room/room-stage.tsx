@@ -40,7 +40,7 @@ export function RoomStage({
   children,
 }: {
   room?: "quarto" | "estudo";
-  subjects?: { list: { id: number; name: string }[]; current: number | null };
+  subjects?: { list: { id: number; name: string }[]; current: number | null; done: number[] };
   children?: ReactNode;
 }) {
   const scene = useRef<HTMLDivElement>(null);
@@ -52,7 +52,8 @@ export function RoomStage({
     const box = scene.current;
     if (!el || !box) return;
     const cut = () => {
-      const r = box.getBoundingClientRect();
+      // The column, not the scene: the scene sits inside the room's padding, and the room must reach the column's sides.
+      const r = (box.closest("main") ?? box).getBoundingClientRect();
       el.style.setProperty("--cut-left", `${r.left}px`);
       el.style.setProperty("--cut-right", `${innerWidth - r.right}px`);
     };
@@ -83,6 +84,7 @@ export function RoomStage({
         data-room={room}
         data-subjects={subjects && JSON.stringify(subjects.list)}
         data-current={subjects?.current ?? undefined}
+        data-done={subjects && JSON.stringify(subjects.done)}
         className={styles.anchor}
       />
       {first && (

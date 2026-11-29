@@ -319,7 +319,7 @@
   text-align: center;
 }
 
-/* O15-O18's ledge: a prop and Arandu, between the exercise and its button. */
+/* Arandu, sitting between the exercise and its button. */
 .stage {
   position: relative;
   flex: none;
@@ -327,28 +327,6 @@
   height: 178px;
   margin: 8px -16px 0;
   pointer-events: none;
-}
-
-.ledge {
-  position: absolute;
-  right: 16px;
-  bottom: 0;
-  left: 16px;
-  height: 8px;
-  border-radius: 4px;
-  background: var(--ink-800);
-  box-shadow: 0 4px 0 var(--ink-900);
-}
-
-.prop {
-  position: absolute;
-  bottom: 6px;
-  left: 184px;
-  width: auto;
-  height: auto;
-  max-height: 104px;
-  object-fit: contain;
-  object-position: 50% 100%;
 }
 
 .stageCat {
@@ -667,7 +645,7 @@
   object-fit: contain;
 }
 
-/* No lives left: the heart goes grey. */
+/* No lives left: the cat head goes grey. */
 .lives img[data-off] {
   filter: grayscale(1) brightness(0.6);
 }

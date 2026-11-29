@@ -48,9 +48,9 @@ export type RoomPhysics = {
   top(x: number, z: number, y: number): number | null;
   /**
    * The pointer went from `from` to `to` since the last frame, at velocity `v` (content frame, m/s):
-   * if it passed by the hanging lamp's shade, it drags the lamp along.
+   * if it passed by the hanging lamp's shade, it drags the lamp along, and says so.
    */
-  sweep(from: THREE.Vector3, to: THREE.Vector3, v: THREE.Vector3): void;
+  sweep(from: THREE.Vector3, to: THREE.Vector3, v: THREE.Vector3): boolean;
   /** Flicks a letter of the motto up. */
   flick(letter: HTMLElement): void;
   /**
@@ -238,6 +238,7 @@ export function roomPhysics(R: Rapier, room: Room): RoomPhysics {
   for (let i = 0; lamp && i < lamp.numColliders(); i++) lamp.collider(i).setCollisionGroups(groups(PENDANT, 0));
   let joint: RAPIER.ImpulseJoint | null = null;
   let lampX = 0;
+  let lampZ = 0; // the study's pompom hangs off the shelf's front edge, the lamp in the room's middle plane
   const hang = () => {
     if (!pendant || !lamp || !pivot) return;
     if (joint) world.removeImpulseJoint(joint, false);
@@ -247,8 +248,9 @@ export function roomPhysics(R: Rapier, room: Room): RoomPhysics {
     if (!pendant.on) return;
     const o = pendant.object.position;
     lampX = o.x;
+    lampZ = o.z;
     const length = pendant.top - (o.y - pendant.lift);
-    pivot.setTranslation({ x: lampX, y: pendant.top + pendant.lift, z: 0 }, false);
+    pivot.setTranslation({ x: lampX, y: pendant.top + pendant.lift, z: lampZ }, false);
     lamp.setTranslation(o, false);
     lamp.setRotation({ x: 0, y: 0, z: 0, w: 1 }, false);
     lamp.setLinvel({ x: 0, y: 0, z: 0 }, false);
@@ -584,19 +586,22 @@ export function roomPhysics(R: Rapier, room: Room): RoomPhysics {
       return block;
     },
     sweep(from, to, velocity) {
-      if (!lamp || !pendant?.on) return;
-      // The shade's middle, under the lamp's origin, and the point of the pointer's path nearest it:
+      if (!lamp || !pendant?.on) return false;
+      // The shade's middle, under the lamp's origin as it hangs now, and the point of the pointer's path nearest it:
       // a fast pointer jumps past the shade between two frames.
       const p = lamp.translation();
-      shade.set(p.x, p.y - 0.09, 0);
+      const q = lamp.rotation();
+      shade.set(0, -pendant.bob * pendant.object.scale.y, 0).applyQuaternion(turned.set(q.x, q.y, q.z, q.w));
+      shade.set(shade.x + p.x, shade.y + p.y, 0);
       path.start.set(from.x, from.y, 0);
       path.end.set(to.x, to.y, 0);
-      if (path.closestPointToPoint(shade, true, near).distanceTo(shade) > REACH) return;
+      if (path.closestPointToPoint(shade, true, near).distanceTo(shade) > REACH) return false;
       const l = lamp.linvel();
       const m = lamp.mass() * DRAG;
       v.set(velocity.x, velocity.y, 0).clampLength(0, SWING);
       v.set((v.x - l.x) * m, (v.y - l.y) * m, 0);
       lamp.applyImpulse(v, true);
+      return true;
     },
     flick(el) {
       const letter = letters.find((l) => l.el === el);
@@ -636,7 +641,7 @@ export function roomPhysics(R: Rapier, room: Room): RoomPhysics {
       bound();
       acc = Math.min(acc + dt, STEP * MAX_STEPS);
       while (acc >= STEP) {
-        if (pivot && pendant?.on) pivot.setNextKinematicTranslation({ x: lampX, y: pendant.top + pendant.lift, z: 0 });
+        if (pivot && pendant?.on) pivot.setNextKinematicTranslation({ x: lampX, y: pendant.top + pendant.lift, z: lampZ });
         springLetters();
         weigh();
         world.step();

@@ -12,7 +12,7 @@ The script builds three things, each in its own collection, rebuilt on every run
 - GrandTree: four posts through three boards, three boxes, steps, two big baskets and two beds.
 
 "TowerKit": the trees' pieces as modules that share one bay, for the web to stack. A bay is one floor of
-the tower: a square board, three posts up to the next board, a house at the back of the floor, a spot
+the tower: a square board, two posts up to the next board, a house at the back of the floor, a spot
 out to each side and one out to the front. Every module is built in the bay's own space (the floor's
 top at Z = 0, the front toward -Y, the next floor BAY above) with its origin at the bay's origin, so a
 module is placed with its bay's transform and nothing else. A side module is built for the left post:
@@ -27,7 +27,8 @@ map each, made here and packed into the file, over box-projected UVs in metres.
 
 "TowerPreview": a sample book's tower, stacked from the kit by build_tower() the way the web will.
 plan() says what each bay holds, bays turn a quarter each so Arandu goes down in a spiral, and a seed
-picks each bay's variants. Two bays of bare posts run on under the last floor: the tower shows no foot.
+picks each bay's variants. Under the last floor one bay of posts comes down onto the Foot, a wide base on the floor:
+the book's end, with a bed where Arandu stands and a chalkboard that says the book is done.
 
 Units are metres and Z is up. Everything shares the props' scale (Arandu sits about 0.5 tall) and
 reuses blender/props/build.py's mesh helpers and palette.
@@ -430,13 +431,17 @@ FLOOR = 0.92  # a bay's square floor board
 BAY = 1.5  # metres from one floor's top to the next
 HOUSE = 0.6  # a house's height: Arandu lies inside it (0.72 long, 0.46 wide, 0.41 tall), his head in the door
 SIDE, FRONT, SLING = 1.0, 0.55, 1.1  # heights over the floor: a side spot, the front spot and the hammock's ends
-SIDE_POST, FRONT_POST = (-0.37, -0.1), (-0.44, -0.44)  # the left post and the front one; the right mirrors the left
+# The left post; the right mirrors it. Two posts only: the tower is always seen from the front, where a third one stood
+# out of line, half behind a side. The front spots hang off the left post too.
+SIDE_POST = (-0.37, -0.1)
 FRONT_X = -0.62  # the front spots' middle: left of a house's door, so they never hide Arandu in it
 HOUSES = ["HouseBox", "HouseWide", "HouseBarrel"]
 SIDES = ["SidePlatform", "SideLadder", "SideBasket", "SideBed"]
 FRONTS = ["FrontBowl", "FrontStep"]
 
 
+FOOT = (1.7, 1.2, -0.15)  # the tower's base on the floor: its width, depth and the middle of its depth
+FOOT_BED = (0.55, -0.42)  # the bed on it, front right: clear of the posts, and of the chalkboard in the middle
 SIGNS = {"Chalkboard": ((0.6, 0.36), 0.36)}  # a face's size, and its centre's height
 
 
@@ -541,7 +546,7 @@ def box_uv(obj):
 
 def build_kit(coll):
     """Every module of the tower, in a bay's own space."""
-    left, front = SIDE_POST, FRONT_POST
+    left = SIDE_POST
     right = (-left[0], left[1])
     ceiling = BAY - BOARD
 
@@ -553,15 +558,18 @@ def build_kit(coll):
     board(p, (FLOOR, FLOOR), (0, 0, 0))
     p.build("Board", coll)
 
-    p = Part()  # a bay's three posts, from its floor up to the next
+    p = Part()  # a bay's two posts, from its floor up to the next
     stretches(p, left, (0, 0.48, 0.96, ceiling))
     stretches(p, right, (0, 0.72, ceiling))
-    stretches(p, front, (0, 0.4, 0.92, ceiling))
     p.build("Posts", coll)
+
+    def arm(part, start):
+        """A plush neck from a front spot's inner corner back to the left post, and a collar round the post."""
+        part.add(*tube([start, left + (start[2],)], 0.04, sides=12), "TowerPlush")
+        cylinder(part, left, start[2] - 0.07, start[2] + 0.06, R + 0.024)
 
     # Houses stand at the back of the floor, hollow and big enough for Arandu to lie in, his head in the door and his
     # front paws out on the floor, looking out: his seat is on the cream cushion inside, under his hips.
-    # The board stands off the roof's middle: there the front post would cover its first letters.
     inside, roof = (0, 0.0, 0.065), (0, 0.15, HOUSE)  # the chalkboard stands in the roof's middle
     lo, hi, door = (-0.3, -0.14, 0), (0.3, 0.44, HOUSE), (0.4, 0.5)
     spot(cushioned(box(coll, "HouseBox", lo, hi, [("front", 0)], door=door)), inside, roof)
@@ -594,16 +602,29 @@ def build_kit(coll):
     cylinder(p, left, SIDE - 0.1, SIDE + 0.03, R + 0.024)
     spot(p.build("SideBed", coll), (-0.71, left[1], SIDE + 0.05), None)
 
-    # Front spots reach out past the floor's front-left corner, on the front post. Nothing stands before a house's
-    # door, which the camera looks straight into: Arandu lies in it.
+    # Front spots reach out past the floor's front-left corner, held by an arm off the left post. Nothing stands before a
+    # house's door, which the camera looks straight into: Arandu lies in it.
     x = FRONT_X
     p = Part()
-    basket(p, (x, -0.67, FRONT), 0.26, 0.2, [front])
+    basket(p, (x, -0.67, FRONT), 0.26, 0.2, [left])
     spot(p.build("FrontBowl", coll), (x, -0.67, FRONT - 0.15), None)
 
     p = Part()
     board(p, (0.5, 0.44), (x, -0.5, FRONT), pad=True)
+    arm(p, (-0.42, -0.34, FRONT - 0.03))
     spot(p.build("FrontStep", coll), (x, -0.58, FRONT), None)
+
+    # Sophia's perch (the web hangs it on the right): the front step drawn out past the floor's side, room for her on its
+    # outer end and her chapter's thing by the post, marked "SophiaPerchThing".
+    p = Part()
+    board(p, (0.76, 0.44), (x - 0.13, -0.5, FRONT), pad=True)
+    arm(p, (-0.42, -0.34, FRONT - 0.03))
+    perch = spot(p.build("SophiaPerch", coll), (x - 0.35, -0.52, FRONT), None)
+    thing = bpy.data.objects.new("SophiaPerchThing", None)
+    thing.empty_display_size = 0.08
+    thing.parent = perch
+    thing.location = (x - 0.04, -0.5, FRONT)
+    coll.objects.link(thing)
 
     p = Part()  # the special lesson: an amber hammock slung between the left and right posts
     a, b = (left[0] + 0.1, left[1], SLING), (right[0] - 0.1, right[1], SLING)
@@ -623,6 +644,11 @@ def build_kit(coll):
     pompom(p, (-0.6, -0.26, 1.38))
     pompom(p, (0.14, -0.02, 1.74))
     spot(p.build("Crown", coll), (0, 0.16, 1.85), None)
+
+    p = Part()  # the book's end: a wide base on the floor under the last bay's posts, a bed on it for Arandu
+    add_box(p, (FOOT[0], FOOT[1], BASE), (0, FOOT[2], BASE / 2), "TowerPlush", 0.02)
+    bed(p, (0.5, 0.42), FOOT_BED + (BASE,))
+    spot(p.build("Foot", coll), FOOT_BED + (BASE + 0.05,), None)
 
     p = Part()  # the book's end: a pompom on a long string. Its origin is where the string is tied
     pompom(p, (0, 0, 0), length=0.3)
@@ -690,7 +716,7 @@ def build_tower(coll, chapters=5, seed=1, at=(0, 0, 0)):
             coll.objects.link(sample)
 
     for i, (hung, floor) in enumerate(bays):
-        z = (len(bays) + 1 - i) * BAY  # two bays of bare posts fit under the last floor
+        z = (len(bays) - i) * BAY  # one bay of posts under the last floor, down to the foot
         turn = Matrix.Rotation(math.radians(90 * i), 4, "Z")
         m = Matrix.Translation(Vector(at) + Vector((0, 0, z))) @ turn
         if rng.random() < 0.5:
@@ -714,8 +740,11 @@ def build_tower(coll, chapters=5, seed=1, at=(0, 0, 0)):
             seats.append(("end", m @ Vector((0.1, -0.25, 0))))
         else:
             place(pick("house", HOUSES), m, "chapter %d" % (floor[1] + 1), "Capítulo %d" % (floor[1] + 1))
-    for k in (1, 2):
-        place("Posts", m @ Matrix.Translation((0, 0, -k * BAY)))
+    foot = m @ Matrix.Translation((0, 0, -BAY))
+    place("Posts", foot)
+    place("Foot", foot, "book done")
+    sign = Matrix.Translation(foot.translation) @ turn
+    place("Chalkboard", sign)
     return seats
 
 

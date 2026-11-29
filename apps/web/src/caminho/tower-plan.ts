@@ -2,18 +2,18 @@
 export type SpotState = "done" | "open" | "locked";
 
 /**
- * One storey of the tower: a chapter (its house and its three lessons round it), a special lesson, or the low storey
- * over a chapter that carries its chalkboard, its name on it.
+ * One storey of the tower: a chapter (its house and its three lessons round it), a special lesson, the low storey
+ * over a chapter that carries its chalkboard, its name on it, or the book's end: the foot the tower stands on.
  */
-export type Storey = { chapter: number } | { special: number } | { title: number };
+export type Storey = { chapter: number } | { special: number } | { title: number } | { end: true };
 
 export const chapterKey = (chapter: number) => `c${chapter}`;
 export const lessonKey = (chapter: number, lesson: number) => `c${chapter}l${lesson}`;
 export const specialKey = (after: number) => `s${after}`;
 
 /**
- * The tower's storeys from the top: each chapter under its chalkboard's, and a special lesson on a storey of its own
- * after every `specialEvery` chapters, never after the last.
+ * The tower's storeys from the top: each chapter under its chalkboard's, a special lesson on a storey of its own
+ * after every `specialEvery` chapters, never after the last, and the foot under the last chapter.
  */
 export function towerPlan(chapters: number, specialEvery = 2): Storey[] {
   const storeys: Storey[] = [];
@@ -21,6 +21,7 @@ export function towerPlan(chapters: number, specialEvery = 2): Storey[] {
     storeys.push({ title: c }, { chapter: c });
     if ((c + 1) % specialEvery === 0 && c < chapters - 1) storeys.push({ special: c + 1 });
   }
+  if (chapters > 0) storeys.push({ end: true });
   return storeys;
 }
 

@@ -24,6 +24,7 @@ import {
   enteredLesson,
   keepLesson,
   leaveLesson,
+  markBookDone,
   readEntry,
 } from "./lesson-entry";
 import c from "./caminho.module.css";
@@ -50,7 +51,11 @@ export function PathLesson({ wallet }: { wallet: Wallet }) {
   const { disciplineId, topic, lesson } = entry;
   const finished = done ?? entry.finished;
   const back = () => {
+    // The book's last chapter, done for the first time (a replay gives no caixa): the path celebrates the book's end.
+    if (finished?.result.chapterDone && finished.result.caixaId !== null && entry.number === entry.total) markBookDone(disciplineId);
     leaveLesson();
+    // Next keeps this page hidden for the next lesson (Activity): it must not open on this one's result.
+    setDone(null);
     router.push("/app/caminho");
   };
   if (finished)

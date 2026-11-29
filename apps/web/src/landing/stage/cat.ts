@@ -49,8 +49,11 @@ export type Cat = {
   mouth: THREE.Object3D;
   /** Between his paws in the read clip, turned so an open book there faces him. */
   paws: THREE.Object3D;
-  /** Dresses him in a league's outfit (arandu-dressed.glb), or none: null, or a model without outfits. */
-  wear(league: string | null): void;
+  /**
+   * Dresses him in a league's outfit (arandu-dressed.glb), or none: null, or a model without outfits. Sophia wears
+   * several at once (a chapter's coat and stethoscope): only the first one's hanging bits swing.
+   */
+  wear(outfit: string | readonly string[] | null): void;
   update(pose: CatPose, dt: number, time: number): void;
   dispose(): void;
 };
@@ -268,10 +271,11 @@ export function makeCat(gltf: GLTF, rim = "violet-400"): Cat {
     yaw,
     mouth,
     paws,
-    wear(league) {
-      worn = league;
-      swinging = hangs.some((h) => h.league === league);
-      for (const o of outfits) o.visible = o.name.startsWith(`Outfit_${league}_`);
+    wear(outfit) {
+      const looks = outfit === null ? [] : typeof outfit === "string" ? [outfit] : outfit;
+      worn = looks[0] ?? null;
+      swinging = hangs.some((h) => h.league === worn);
+      for (const o of outfits) o.visible = looks.some((look) => o.name.startsWith(`Outfit_${look}_`));
       for (const h of hangs) {
         h.bone.quaternion.copy(h.rest);
         h.fresh = true;

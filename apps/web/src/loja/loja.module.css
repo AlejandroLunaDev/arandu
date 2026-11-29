@@ -33,14 +33,14 @@
   object-fit: contain;
 }
 
-.heart,
+.vida,
 .ribbon {
   width: 20px;
   height: 20px;
   flex: none;
 }
 
-.heart,
+.vida,
 .ribbon {
   object-fit: contain;
 }
@@ -153,7 +153,7 @@
   object-fit: contain;
 }
 
-.art .heart,
+.art .vida,
 .art .ribbon {
   width: 40px;
   height: 40px;
@@ -219,13 +219,6 @@
   height: 20px;
 }
 
-.note {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 12px;
-  text-align: center;
-}
-
 /* The three caixas show at one height, standing on one line. */
 .art:has(> .caixa) {
   place-items: end center;
@@ -278,6 +271,21 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
+}
+
+/* The way to take the prizes: a quiet line, since a tap anywhere does it too. */
+.take {
+  padding: 6px 10px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: 600 12px / 1 var(--font-display);
+  cursor: pointer;
+}
+
+.take:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .won img {
