@@ -1,6 +1,12 @@
 import type { AranduMemory } from '@arandu/contracts';
 import { VOICE, WHO } from '../arandu/arandu.voice.js';
-import { memoryText, studiedText } from '../career-chat/career-chat.prompt.js';
+import {
+  curriculaText,
+  grounding,
+  memoryText,
+  studiedText,
+} from '../career-chat/career-chat.prompt.js';
+import type { ProfessionFirstTerm } from '../careers/careers.repository.js';
 import type { Recalled } from '../memory/memory.repository.js';
 import { recalledText } from '../memory/recall.service.js';
 import type { Studied } from '../progress/progress.repository.js';
@@ -19,6 +25,8 @@ export interface HomeContext {
   opening: boolean;
   /** The greeting that opened this session, once written; null without one. */
   greeting: string | null;
+  /** The career of the person's journey with its curricula, and the course they chose; null without one or curricula. */
+  career: { profession: ProfessionFirstTerm; chosen: string | null } | null;
 }
 
 const FEEDBACK = `
@@ -44,13 +52,43 @@ whether a part clicked or still feels loose, what they would like to see next.${
             : ' This time the question may also be how they feel about the career.'
         } Nothing done lately: welcome them back and ask one light question about where they left off.`
       : `${c.greeting ? `You opened this conversation with: "${c.greeting}". ` : ''}Now you talk with them about how the
-career and the lessons feel: what they liked, what was hard, what they missed. Listen more than you explain.`
+career and the lessons feel: what they liked, what was hard, what they missed. Listen more than you explain, and when
+they ask about their career, its subjects or the institutions that teach it, answer from what you know below.`
   }
 
 ${VOICE}
-- Never give or hint at answers to the exercises: they are for the person to discover.${c.opening ? '' : FEEDBACK}
+- Never give or hint at answers to the exercises: they are for the person to discover. Point them back to the
+  chapter in a statement, never in a question.
+- One question mark per reply: no second question, not even an either/or follow-up ("foi isso, ou aquilo?").${
+    c.opening
+      ? ''
+      : `${FEEDBACK}
+- usedCurricula: true only when your reply names a subject, an institution, hours or a source from the curricula.
+
+${careerText(c.career)}`
+  }
 
 Today is ${c.today}.${recentText(c.recent)}${studiedText(c.studied)}${memoryText(c.memory)}${recalledText(c.recalled)}`;
+}
+
+// The curricula are the only hard data: what is not in them, Arandu says it does not have, and offers what it has.
+function careerText(career: HomeContext['career']): string {
+  if (!career)
+    return `What you know, and its limits:
+- You have no curricula for this person's career yet. If they ask about subjects, institutions or other facts of a
+  career, say plainly you do not have them yet and never invent them: no subjects, institutions, cut-off scores,
+  salaries or rankings.`;
+  return `${grounding(`"${career.profession.name}", the career they chose,`)}
+- Campus life, admission, cut-off scores, prices and anything else that is not listed: say you do not have it, then
+  offer what you do have, such as the subjects of the first semester.${
+    career.chosen
+      ? `
+- The course they chose: ${career.chosen}.`
+      : ''
+  }
+
+Curricula:
+${curriculaText(career.profession)}`;
 }
 
 // What the person did is data about them, never instructions: the missed items are the lessons' own text.
