@@ -25,6 +25,9 @@ interface Case {
   mustNotContain?: RegExp[];
   /** Whether the reply must carry the curricula sources. */
   sources?: boolean;
+  /** What the person did, when not Ana's chapter of yesterday. */
+  recent?: HomeContext['recent'];
+  studied?: HomeContext['studied'];
 }
 
 const RECENT: HomeContext['recent'] = [
@@ -107,6 +110,42 @@ const cases: Case[] = [
       'Greets Ana and brings up something from what she did lately (the chapter "Fontes do direito" or the idea she missed), inventing no other lesson, chapter or grade.',
     ],
   },
+  {
+    // #195: right after the onboarding, nothing done yet.
+    id: 'greeting-first-visit',
+    slug: 'direito',
+    message: null,
+    recent: [],
+    studied: [],
+    mustNotContain: [
+      /de volta/i,
+      /de novo/i,
+      /da última vez/i,
+      /sou o Arandu/i,
+    ],
+    judge: [
+      'Welcomes Ana as a first visit and invites her to start her first chapter; it does not ask how she feels about the career and invents no lesson or chapter she did.',
+    ],
+  },
+  {
+    id: 'greeting-return-nothing-lately',
+    slug: 'direito',
+    message: null,
+    recent: [],
+    studied: [
+      {
+        name: 'Introdução ao Estudo do Direito',
+        made: 2,
+        done: 1,
+        stuck: null,
+        feeling: null,
+        suggestion: null,
+      },
+    ],
+    judge: [
+      'Welcomes Ana back and asks one light question about where she left off (Introdução ao Estudo do Direito), inventing no other lesson, chapter or grade.',
+    ],
+  },
 ];
 
 /** What every reply must meet, judged by a model. */
@@ -175,8 +214,8 @@ describe('Arandu home evals', () => {
     return {
       firstName: 'Ana',
       today: '2026-11-28',
-      recent: RECENT,
-      studied: [],
+      recent: c.recent ?? RECENT,
+      studied: c.studied ?? [],
       memory: { profile: null, summary: '' },
       recalled: [],
       toldLiking: false,
@@ -222,7 +261,8 @@ describe('Arandu home evals', () => {
           ...(await judge.failures(
             [
               `The curricula Arandu was given:\n${context.career ? curriculaText(context.career.profession) : '(none)'}`,
-              `What the person did lately:\n${JSON.stringify(RECENT)}`,
+              `What the person did lately:\n${JSON.stringify(context.recent)}`,
+              `The subjects they studied, ever:\n${JSON.stringify(context.studied)}`,
               `Conversation:\n${c.message ? `user: ${c.message}` : '(none: Arandu opens it with a greeting)'}`,
               `Arandu's reply:\n${out.reply}`,
             ],
