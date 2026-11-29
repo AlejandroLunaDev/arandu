@@ -63,16 +63,17 @@ export class GameController {
     private readonly progressRepository: ProgressRepository,
   ) {}
 
-  /** The profile: finished experiences (books and careers), achievements and the caixas collection. */
+  /** The profile: finished experiences (books), careers' first-semester progress, achievements and the caixas collection. */
   @SkipThrottle({ burst: true, daily: true })
   @Get('summary')
   async summary(@UserId() userId: string): Promise<Summary> {
-    const [experiences, achievements, caixas] = await Promise.all([
+    const [experiences, careers, achievements, caixas] = await Promise.all([
       this.progressRepository.experiences(userId),
+      this.progressRepository.careers(userId),
       this.progress.achievements(userId),
       this.game.caixas(userId),
     ]);
-    return { experiences, achievements, caixas };
+    return { experiences, careers, achievements, caixas };
   }
 
   /** L1: the person's room this round (joined on the first read); reading it settles every finished round. */

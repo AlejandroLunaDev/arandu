@@ -557,11 +557,13 @@ export interface Experience {
 }
 
 /**
- * GET /me/summary: the profile ("Quem sou eu"). Each experience is a finished book; the finished careers are their
- * distinct professions.
+ * GET /me/summary: the profile ("Quem sou eu"). Each experience is a finished book; `careers` are the careers the person
+ * tried (the journey's and their finished books'), finished once `done` reaches `total`.
  */
 export interface Summary {
   experiences: Experience[];
+  /** First-semester progress: `total` subjects of the career's first semester with content, `done` of them finished. */
+  careers: { slug: string; name: string; done: number; total: number }[];
   achievements: Achievement[];
   caixas: Caixa[];
 }

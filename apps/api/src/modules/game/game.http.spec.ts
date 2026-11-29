@@ -27,7 +27,13 @@ describe('game routes', () => {
     for (const fn of Object.values(repo)) fn.mockResolvedValue({ ok: true });
     app = await createHttpApp([GameModule], fakeModel({ object: {} }), [
       [GameRepository, repo],
-      [ProgressRepository, { experiences: () => Promise.resolve(['book']) }],
+      [
+        ProgressRepository,
+        {
+          experiences: () => Promise.resolve(['book']),
+          careers: (id: string) => Promise.resolve([`career of ${id}`]),
+        },
+      ],
       [ProgressService, { achievements: () => Promise.resolve(['badge']) }],
     ]);
   });
@@ -69,7 +75,7 @@ describe('game routes', () => {
     });
   });
 
-  it('GET /me/summary gathers the experiences, achievements and caixas of the user', async () => {
+  it('GET /me/summary gathers the experiences, careers, achievements and caixas of the user', async () => {
     repo.caixas.mockResolvedValue(['caixa']);
 
     const res = await server().get('/me/summary').expect(200);
@@ -77,6 +83,7 @@ describe('game routes', () => {
     expect(repo.caixas).toHaveBeenCalledWith(USER_ID);
     expect(res.body).toEqual({
       experiences: ['book'],
+      careers: [`career of ${USER_ID}`],
       achievements: ['badge'],
       caixas: ['caixa'],
     });
