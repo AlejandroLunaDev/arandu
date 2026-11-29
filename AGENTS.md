@@ -25,7 +25,8 @@ that cannot be read from the code live here; each app has its own `AGENTS.md`.
 - Start the PR body with `Closes #N` and fill `.github/pull_request_template.md`, with the exact commands run.
 - The owner OKs every push, PR, merge and real-database change. One OK never covers another PR.
 - An AI reviewer posts a verdict on every PR (correctness and unmet requirements only); merge on "Verdict: APPROVED".
-- A PR that changes an API contract (paths, shapes, error codes) is announced to the web and merged with the PR that
+- A PR that changes an API contract (paths, shapes, error codes) is announced to the web and merges to `dev` on its own
+  while the web still builds against it (owner, 2026-11-28); a change that breaks the web merges with the PR that
   consumes it.
 - Code, comments, identifiers, commits and docs are in English. Product copy is Brazilian Portuguese.
 
