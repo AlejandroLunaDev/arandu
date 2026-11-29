@@ -1,11 +1,14 @@
-import type { StopContent } from '@arandu/contracts';
+import type { ChapterContent } from '@arandu/contracts';
 import type { AiService } from '@nestjs/ai';
 import { NotFoundException } from '@nestjs/common';
 import { SAFE_REPLY } from '../arandu/arandu.safety.js';
 import { CardTalkService } from './card-talk.service.js';
 import type { PathsRepository } from './paths.repository.js';
+import type { MemoryService } from '../memory/memory.service.js';
+import type { RecallService } from '../memory/recall.service.js';
+import type { ProgressService } from '../progress/progress.service.js';
 
-const stop = (withExplain = true): StopContent =>
+const chapter = (withExplain = true): ChapterContent =>
   ({
     topic: { index: 1, text: 'Derivadas', total: 2 },
     cards: [
@@ -40,7 +43,7 @@ const stop = (withExplain = true): StopContent =>
           ]
         : []),
     ],
-  }) as StopContent;
+  }) as ChapterContent;
 
 describe('CardTalkService', () => {
   const discipline = { id: 7, name: 'C', topics: ['Limites', 'Derivadas'] };
@@ -50,11 +53,13 @@ describe('CardTalkService', () => {
   };
   let paths: {
     discipline: ReturnType<typeof vi.fn>;
-    stopContent: ReturnType<typeof vi.fn>;
+    chapterContent: ReturnType<typeof vi.fn>;
     madeCount: ReturnType<typeof vi.fn>;
     saveQuestion: ReturnType<typeof vi.fn>;
   };
   let service: CardTalkService;
+  let recall: { recall: ReturnType<typeof vi.fn> };
+  let progress: { achievements: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     ai = {
@@ -65,13 +70,20 @@ describe('CardTalkService', () => {
     };
     paths = {
       discipline: vi.fn().mockResolvedValue(discipline),
-      stopContent: vi.fn().mockResolvedValue(stop()),
+      chapterContent: vi.fn().mockResolvedValue(chapter()),
       madeCount: vi.fn().mockResolvedValue(2),
       saveQuestion: vi.fn().mockResolvedValue(undefined),
     };
+    recall = { recall: vi.fn().mockResolvedValue([]) };
+    progress = { achievements: vi.fn().mockResolvedValue([]) };
     service = new CardTalkService(
       ai as unknown as AiService,
       paths as unknown as PathsRepository,
+      {
+        read: vi.fn().mockResolvedValue({ profile: null, summary: '' }),
+      } as unknown as MemoryService,
+      recall as unknown as RecallService,
+      progress as unknown as ProgressService,
     );
   });
 
@@ -85,7 +97,7 @@ describe('CardTalkService', () => {
         ],
         reply: 'ok',
       });
-      expect(paths.stopContent).toHaveBeenCalledWith(7, 1, 'Derivadas');
+      expect(paths.chapterContent).toHaveBeenCalledWith(7, 1, 'Derivadas');
       const prompt = JSON.parse(ai.generateObject.mock.calls[0]![0].prompt);
       expect(prompt).toEqual({
         question: 'Explique',
@@ -138,13 +150,13 @@ describe('CardTalkService', () => {
     });
 
     it.each([
-      ['an unknown subject', null, stop(), 1],
-      ['a topic out of range', discipline, stop(), 5],
-      ['a stop not stored', discipline, null, 1],
-      ['a stop with no explique exercise', discipline, stop(false), 1],
+      ['an unknown subject', null, chapter(), 1],
+      ['a topic out of range', discipline, chapter(), 5],
+      ['a chapter not stored', discipline, null, 1],
+      ['a chapter with no explique exercise', discipline, chapter(false), 1],
     ])('404s for %s without calling the model', async (_, d, c, t) => {
       paths.discipline.mockResolvedValue(d);
-      paths.stopContent.mockResolvedValue(c);
+      paths.chapterContent.mockResolvedValue(c);
 
       await expect(service.explain(7, t, 'a')).rejects.toBeInstanceOf(
         NotFoundException,
@@ -154,7 +166,7 @@ describe('CardTalkService', () => {
   });
 
   describe('explain outside the made run', () => {
-    it('404s for a stop past the made run even when its content is stored', async () => {
+    it('404s for a chapter past the made run even when its content is stored', async () => {
       paths.madeCount.mockResolvedValue(1);
 
       await expect(service.explain(7, 1, 'a')).rejects.toBeInstanceOf(
@@ -182,10 +194,25 @@ describe('CardTalkService', () => {
         'Por que?',
         'A resposta.',
       );
+      // The question may earn curiosidade_de_gato: it is stored right away.
+      expect(progress.achievements).toHaveBeenCalledWith('u');
       const call = ai.generateText.mock.calls[0]![0];
       expect(call.prompt).toBe('Por que?');
       expect(call.instructions).toContain('Derivadas');
       expect(call.instructions).toContain('x2');
+    });
+
+    it('recalls what the person said before into the instructions', async () => {
+      recall.recall.mockResolvedValue([
+        { text: 'odeio decorar fórmulas', day: '2026-11-25' },
+      ]);
+
+      await service.ask('u', 7, 1, 'Por que?');
+
+      expect(recall.recall).toHaveBeenCalledWith('u', 'Por que?');
+      expect(ai.generateText.mock.calls[0]![0].instructions).toContain(
+        '- 2026-11-25: odeio decorar fórmulas',
+      );
     });
 
     it('an abusive question gets the safe reply, without calling the model or saving', async () => {
@@ -213,11 +240,11 @@ describe('CardTalkService', () => {
     });
 
     it.each([
-      ['an unknown subject', null, stop()],
-      ['a stop not stored', discipline, null],
+      ['an unknown subject', null, chapter()],
+      ['a chapter not stored', discipline, null],
     ])('404s for %s without calling the model or saving', async (_, d, c) => {
       paths.discipline.mockResolvedValue(d);
-      paths.stopContent.mockResolvedValue(c);
+      paths.chapterContent.mockResolvedValue(c);
 
       await expect(service.ask('u', 7, 1, 'q')).rejects.toBeInstanceOf(
         NotFoundException,
@@ -226,7 +253,7 @@ describe('CardTalkService', () => {
       expect(paths.saveQuestion).not.toHaveBeenCalled();
     });
 
-    it('404s for a stop past the made run and saves nothing', async () => {
+    it('404s for a chapter past the made run and saves nothing', async () => {
       paths.madeCount.mockResolvedValue(1);
 
       await expect(service.ask('u', 7, 1, 'q')).rejects.toBeInstanceOf(

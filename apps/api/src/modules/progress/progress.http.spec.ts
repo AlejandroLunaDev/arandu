@@ -10,12 +10,15 @@ const list = (n: number) => Array.from({ length: n }, (_, i) => `c${i}`);
 describe('progress routes', () => {
   let app: INestApplication;
   const wallet = {
-    novelos: 2,
-    maxNovelos: 3,
-    nextNoveloAt: '2026-03-11T03:00:00.000Z',
-    peixinhos: 0,
+    peixinhos: 50,
+    dailyPeixinhos: 60,
+    dailyGift: 10,
+    nextRefillAt: '2026-03-11T03:00:00.000Z',
+    lessonPrice: 15,
+    currency: 0,
+    continuePrice: 5,
     marcadores: 0,
-    refillPrice: 15,
+    vidas: 0,
   };
   const repo = {
     wallet: vi.fn(),
@@ -24,14 +27,15 @@ describe('progress routes', () => {
     calendar: vi.fn(),
     journey: vi.fn(),
     topicCounts: vi.fn(),
+    saveAchievements: vi.fn(),
+    achievementRows: vi.fn().mockResolvedValue([]),
     questionTimes: vi.fn(),
     studyTimes: vi.fn(),
     lessonsDone: vi.fn(),
     discipline: vi.fn(),
-    spend: vi.fn(),
-    reread: vi.fn(),
     reflection: vi.fn(),
     saveReflection: vi.fn(),
+    dailyGift: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -45,14 +49,13 @@ describe('progress routes', () => {
     });
     repo.journey.mockResolvedValue({ discipline: null, weeklyGoal: null });
     repo.topicCounts.mockResolvedValue(new Map());
+    repo.achievementRows.mockResolvedValue([]);
     repo.questionTimes.mockResolvedValue([]);
     repo.studyTimes.mockResolvedValue([]);
     repo.lessonsDone.mockResolvedValue(new Map());
     repo.discipline.mockResolvedValue({ id: 7, name: 'C', topics: ['a', 'b'] });
-    repo.spend.mockResolvedValue(wallet);
-    repo.reread.mockResolvedValue(wallet);
     repo.reflection.mockResolvedValue({
-      stops: [],
+      chapters: [],
       questions: 2,
       feeling: null,
     });
@@ -75,10 +78,10 @@ describe('progress routes', () => {
   });
 
   describe('GET /me/books/:disciplineId', () => {
-    it('returns the stops with their state', async () => {
+    it('returns the chapters with their state', async () => {
       const res = await server().get('/me/books/7').expect(200);
 
-      expect(res.body.stops.map((s: { state: string }) => s.state)).toEqual([
+      expect(res.body.chapters.map((s: { state: string }) => s.state)).toEqual([
         'current',
         'locked',
       ]);
@@ -177,68 +180,17 @@ describe('progress routes', () => {
     });
   });
 
-  describe('POST /me/novelos/spend', () => {
-    it('spends for the user and returns the wallet', async () => {
-      const res = await server().post('/me/novelos/spend').expect(200);
-
-      expect(repo.spend).toHaveBeenCalledWith(USER_ID);
-      expect(res.body).toEqual(wallet);
-    });
+  it("gives the day's gift on POST /me/daily-gift", async () => {
+    repo.dailyGift.mockResolvedValue({ peixinhos: 10, wallet });
+    const res = await server().post('/me/daily-gift').expect(200);
+    expect(repo.dailyGift).toHaveBeenCalledWith(USER_ID);
+    expect(res.body).toEqual({ peixinhos: 10, wallet });
   });
 
-  describe('POST /stops/:disciplineId/:topic/reread', () => {
-    it('gives back for the current stop', async () => {
-      const res = await server().post('/stops/7/0/reread').expect(200);
-
-      expect(repo.reread).toHaveBeenCalledWith(USER_ID, 7, 0);
-      expect(res.body).toEqual(wallet);
-    });
-
-    it('gives back for a finished stop', async () => {
-      repo.finishes.mockResolvedValue([
-        {
-          disciplineId: 7,
-          topic: 0,
-          mistakes: 0,
-          day: '2026-03-10',
-          completedAt: new Date('2026-03-10T15:00:00Z'),
-        },
-      ]);
-
-      await server().post('/stops/7/0/reread').expect(200);
-
-      expect(repo.reread).toHaveBeenCalledWith(USER_ID, 7, 0);
-    });
-
-    it('409s for a locked stop', async () => {
-      await server().post('/stops/7/1/reread').expect(409);
-
-      expect(repo.reread).not.toHaveBeenCalled();
-    });
-
-    it('404s for an unknown subject', async () => {
-      repo.discipline.mockResolvedValue(null);
-
-      await server().post('/stops/7/0/reread').expect(404);
-
-      expect(repo.reread).not.toHaveBeenCalled();
-    });
-
-    it('404s for a topic out of range', async () => {
-      await server().post('/stops/7/2/reread').expect(404);
-
-      expect(repo.reread).not.toHaveBeenCalled();
-    });
-
-    it.each([
-      '/stops/0/0/reread',
-      '/stops/7/-1/reread',
-      '/stops/7/201/reread',
-      '/stops/x/0/reread',
-    ])('404s for %s', async (url) => {
+  it.each(['/me/novelos/spend', '/chapters/7/0/reread'])(
+    'has no novelos route: %s is a 404',
+    async (url) => {
       await server().post(url).expect(404);
-
-      expect(repo.reread).not.toHaveBeenCalled();
-    });
-  });
+    },
+  );
 });

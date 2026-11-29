@@ -7,6 +7,7 @@ import {
   StandardSchemaValidationPipe,
   type Type,
 } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { MemoryRepository } from '../src/modules/memory/memory.repository.js';
@@ -28,9 +29,17 @@ class FakeAuthGuard implements CanActivate {
 
 /** A MemoryRepository with nothing stored: a new person, and sessions that open with SESSION_ID. */
 export const fakeMemoryRepository = () => ({
-  read: vi
-    .fn()
-    .mockResolvedValue({ profile: null, summary: '', facts: [], sessions: [] }),
+  read: vi.fn().mockResolvedValue({
+    profile: null,
+    summary: '',
+    facts: [],
+    enabled: true,
+    sessions: [],
+  }),
+  enabled: vi.fn().mockResolvedValue(true),
+  setEnabled: vi.fn().mockResolvedValue(undefined),
+  keep: vi.fn().mockResolvedValue(undefined),
+  recall: vi.fn().mockResolvedValue([]),
   conversations: vi.fn().mockResolvedValue({ conversations: [] }),
   facts: vi.fn().mockResolvedValue([]),
   deleteFact: vi.fn().mockResolvedValue(true),
@@ -45,6 +54,7 @@ export const fakeMemoryRepository = () => ({
     .mockResolvedValue({ sessionIds: [], questionIds: [], transcript: '' }),
   saveFacts: vi.fn().mockResolvedValue(true),
   forget: vi.fn().mockResolvedValue(undefined),
+  deleteHomeSessions: vi.fn().mockResolvedValue(undefined),
 });
 
 export const withMemory = (
@@ -60,6 +70,7 @@ export async function createHttpApp(
   const builder = Test.createTestingModule({
     imports: [
       AiModule.forRoot({ isGlobal: true, models: { default: model } }),
+      ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
       ...imports,
     ],
     providers: [
@@ -73,7 +84,11 @@ export async function createHttpApp(
       { provide: APP_FILTER, useClass: AllExceptionsFilter },
     ],
   });
-  for (const [token, value] of overrides)
+  // Every feature module reaches MemoryModule now (recall, #170): a new person unless the spec brings its own.
+  const all: [Type, object][] = overrides.some(([t]) => t === MemoryRepository)
+    ? overrides
+    : [...overrides, withMemory(fakeMemoryRepository())];
+  for (const [token, value] of all)
     builder.overrideProvider(token).useValue(value);
   const app = (await builder.compile()).createNestApplication();
   await app.init();

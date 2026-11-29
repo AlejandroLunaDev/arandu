@@ -3,6 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { createHttpApp, USER_ID } from '../../../test/http-app.js';
 import { ProgressRepository } from '../progress/progress.repository.js';
+import { ProgressService } from '../progress/progress.service.js';
 import { GameModule } from './game.module.js';
 import { GameRepository } from './game.repository.js';
 
@@ -16,6 +17,7 @@ describe('game routes', () => {
     caixas: vi.fn(),
     open: vi.fn(),
     buy: vi.fn(),
+    shop: vi.fn(),
     wardrobe: vi.fn(),
     updateWardrobe: vi.fn(),
   };
@@ -25,7 +27,14 @@ describe('game routes', () => {
     for (const fn of Object.values(repo)) fn.mockResolvedValue({ ok: true });
     app = await createHttpApp([GameModule], fakeModel({ object: {} }), [
       [GameRepository, repo],
-      [ProgressRepository, {}],
+      [
+        ProgressRepository,
+        {
+          experiences: () => Promise.resolve(['book']),
+          careers: (id: string) => Promise.resolve([`career of ${id}`]),
+        },
+      ],
+      [ProgressService, { achievements: () => Promise.resolve(['badge']) }],
     ]);
   });
   afterEach(() => app.close());
@@ -66,6 +75,20 @@ describe('game routes', () => {
     });
   });
 
+  it('GET /me/summary gathers the experiences, careers, achievements and caixas of the user', async () => {
+    repo.caixas.mockResolvedValue(['caixa']);
+
+    const res = await server().get('/me/summary').expect(200);
+
+    expect(repo.caixas).toHaveBeenCalledWith(USER_ID);
+    expect(res.body).toEqual({
+      experiences: ['book'],
+      careers: [`career of ${USER_ID}`],
+      achievements: ['badge'],
+      caixas: ['caixa'],
+    });
+  });
+
   it('GET /me/caixas lists the caixas of the user', async () => {
     await server().get('/me/caixas').expect(200);
 
@@ -86,14 +109,28 @@ describe('game routes', () => {
     });
   });
 
+  it('GET /me/shop returns the shop of the user', async () => {
+    await server().get('/me/shop').expect(200);
+
+    expect(repo.shop).toHaveBeenCalledWith(USER_ID);
+  });
+
   describe('POST /me/shop/:item', () => {
-    it.each(['novelos', 'marcador'])('buys %s', async (item) => {
+    it.each([
+      'marcador',
+      'peixinhos',
+      'vida',
+      'caixa_comum',
+      'caixa_media',
+      'caixa_premium',
+      'promotion',
+    ])('buys %s', async (item) => {
       await server().post(`/me/shop/${item}`).expect(200);
 
       expect(repo.buy).toHaveBeenCalledWith(USER_ID, item);
     });
 
-    it.each(['cachecol', 'caixa', 'Novelos'])('404s for %s', async (item) => {
+    it.each(['cachecol', 'caixa', 'novelos'])('404s for %s', async (item) => {
       await server().post(`/me/shop/${item}`).expect(404);
 
       expect(repo.buy).not.toHaveBeenCalled();

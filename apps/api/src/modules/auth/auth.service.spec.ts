@@ -11,7 +11,6 @@ const identity: GoogleIdentity = {
   googleSub: 'g-1',
   email: 'a@b.c',
   name: 'Ana',
-  avatarUrl: null,
 };
 const client = { userAgent: 'UA', ip: '1.1.1.1' };
 const guest: Caller = { userId: 'guest-1', sessionId: 'sess-g', guest: true };

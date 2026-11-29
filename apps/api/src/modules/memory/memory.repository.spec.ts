@@ -123,13 +123,13 @@ describe('MemoryRepository unsummarized', () => {
     });
   });
 
-  it('returns stop questions even with no session', async () => {
+  it('returns chapter questions even with no session', async () => {
     const result = await scripted([], [question]).unsummarized('u');
 
     expect(result.sessionIds).toEqual([]);
     expect(result.questionIds).toEqual([9]);
     expect(result.transcript).toBe(
-      'Questions on stop cards (source stop):\n- (Limites) Por que 0/0?',
+      'Questions on chapter cards (source chapter):\n- (Limites) Por que 0/0?',
     );
   });
 
@@ -151,7 +151,7 @@ describe('MemoryRepository unsummarized', () => {
     expect(result.sessionIds).toEqual(['s1']);
     expect(result.questionIds).toEqual([9]);
     expect(result.transcript).toBe(
-      'Session (source onboarding):\nuser: Oi\n\nQuestions on stop cards (source stop):\n- (Limites) Por que 0/0?',
+      'Session (source onboarding):\nuser: Oi\n\nQuestions on chapter cards (source chapter):\n- (Limites) Por que 0/0?',
     );
   });
 });
@@ -170,7 +170,7 @@ describe('MemoryRepository saveFacts', () => {
   }: {
     now?: Row[];
     readIds?: number[];
-    facts?: { text: string; source: 'stop' }[];
+    facts?: { text: string; source: 'chapter' }[];
     sessionIds?: string[];
     questionIds?: number[];
     sessionsLeft?: number;
@@ -187,7 +187,7 @@ describe('MemoryRepository saveFacts', () => {
           return Promise.resolve(
             Array.from({ length: sessionsLeft }, () => ({})),
           );
-        if (q.includes('from public.stop_questions'))
+        if (q.includes('from public.chapter_questions'))
           return Promise.resolve(
             Array.from({ length: questionsLeft }, () => ({})),
           );
@@ -217,8 +217,8 @@ describe('MemoryRepository saveFacts', () => {
     const { saved, writes, helpers } = await run({
       now: old,
       facts: [
-        { text: 'b', source: 'stop' },
-        { text: 'c', source: 'stop' },
+        { text: 'b', source: 'chapter' },
+        { text: 'c', source: 'chapter' },
       ],
       sessionIds: ['s1'],
       questionIds: [4],
@@ -228,12 +228,12 @@ describe('MemoryRepository saveFacts', () => {
     expect(writes).toEqual([
       'delete from public.arandu_facts where id in ?',
       'insert into public.arandu_facts ?',
-      'update public.arandu_sessions set summarized_at = now() where id in ?',
-      'update public.stop_questions set summarized_at = now() where id in ?',
+      'update public.arandu_sessions s set summarized_at = coalesce((select max(m.created_at) from public.arandu_messages m where m.session_id = s.id), now()) where s.id in ?',
+      'update public.chapter_questions set summarized_at = now() where id in ?',
     ]);
     expect(helpers).toContainEqual([1]);
     expect(helpers).toContainEqual([
-      { user_id: 'u', text: 'c', source: 'stop' },
+      { user_id: 'u', text: 'c', source: 'chapter' },
     ]);
   });
 
@@ -241,8 +241,8 @@ describe('MemoryRepository saveFacts', () => {
     const { saved, writes } = await run({
       now: old,
       facts: [
-        { text: 'a', source: 'stop' },
-        { text: 'b', source: 'stop' },
+        { text: 'a', source: 'chapter' },
+        { text: 'b', source: 'chapter' },
       ],
     });
 
@@ -252,7 +252,7 @@ describe('MemoryRepository saveFacts', () => {
 
   it('cuts a new fact to 300 characters', async () => {
     const { helpers } = await run({
-      facts: [{ text: 'x'.repeat(400), source: 'stop' }],
+      facts: [{ text: 'x'.repeat(400), source: 'chapter' }],
     });
 
     const [rows] = helpers as [{ text: string }[]];
@@ -270,7 +270,7 @@ describe('MemoryRepository saveFacts', () => {
   ])('saves nothing and returns false when %s', async (_, over) => {
     const { saved, writes } = await run({
       now: old,
-      facts: [{ text: 'z', source: 'stop' }],
+      facts: [{ text: 'z', source: 'chapter' }],
       ...over,
     });
 
@@ -281,6 +281,7 @@ describe('MemoryRepository saveFacts', () => {
 
 describe('MemoryRepository conversations', () => {
   const session = (startedAt: string, kind = 'career') => ({
+    id: 's1',
     kind,
     professionSlug: 'direito',
     startedAt: new Date(startedAt),
@@ -307,7 +308,7 @@ describe('MemoryRepository conversations', () => {
     ]);
   });
 
-  it('maps a stop question to a card with its question and answer', async () => {
+  it('maps a chapter question to a card with its question and answer', async () => {
     const { conversations } = await scripted(
       [],
       [card('2026-11-02T00:00:00Z')],
@@ -315,10 +316,11 @@ describe('MemoryRepository conversations', () => {
 
     expect(conversations).toEqual([
       {
+        sessionId: null,
         kind: 'card',
         startedAt: '2026-11-02T00:00:00.000Z',
         professionSlug: null,
-        stop: { disciplineId: 7, topic: 2 },
+        chapter: { disciplineId: 7, topic: 2 },
         messages: [
           { role: 'user', text: 'Por que 0/0?' },
           { role: 'assistant', text: 'Porque sim.' },
@@ -327,16 +329,17 @@ describe('MemoryRepository conversations', () => {
     ]);
   });
 
-  it('keeps a session as it is, with no stop', async () => {
+  it('keeps a session as it is, with no chapter', async () => {
     const { conversations } = await scripted(
       [session('2026-11-01T00:00:00Z')],
       [],
     ).conversations('u');
 
     expect(conversations[0]).toMatchObject({
+      sessionId: 's1',
       kind: 'career',
       professionSlug: 'direito',
-      stop: null,
+      chapter: null,
       messages: [{ role: 'user', text: 'Oi' }],
     });
   });
@@ -384,5 +387,84 @@ describe('MemoryRepository saveCovered', () => {
 
     expect(tag.mock.calls[0]?.slice(1)).toEqual([covered, 's1']);
     expect(array).not.toHaveBeenCalled();
+  });
+});
+
+describe('MemoryRepository home talks (#199)', () => {
+  /** A sql tag that records every query's text and values. */
+  const recording = () => {
+    const queries: { text: string; values: unknown[] }[] = [];
+    const tag = vi.fn((strings: TemplateStringsArray, ...values: unknown[]) => {
+      queries.push({ text: strings.join('?'), values });
+      return Promise.resolve([]);
+    });
+    return { repo: new MemoryRepository(tag as unknown as Sql), queries };
+  };
+
+  it('deletes only the home talks of the person, and with memory on only the folded ones', async () => {
+    const { repo, queries } = recording();
+
+    await repo.deleteHomeSessions('u', false);
+
+    const [query] = queries;
+    expect(query?.text).toContain('delete from public.arandu_sessions');
+    expect(query?.text).toContain('user_id = ?');
+    expect(query?.text).toContain("kind = 'home'");
+    expect(query?.text).toContain('m.created_at > s.summarized_at');
+    expect(query?.values).toEqual(['u', false]);
+  });
+
+  it('reads only what a session got after its last fold, so a talk picked up later is never read whole again', async () => {
+    const { repo, queries } = recording();
+
+    await repo.unsummarized('u');
+
+    expect(queries[0]?.text).toContain('m.created_at > s.summarized_at');
+  });
+});
+
+describe('MemoryRepository setEnabled', () => {
+  /** A transaction whose queries answer `off` to the switch read, and that records every query. */
+  const recording = (off: boolean) => {
+    const queries: string[] = [];
+    const tx = vi.fn((strings: TemplateStringsArray) => {
+      const text = strings.join('?');
+      queries.push(text);
+      return Promise.resolve(text.includes('not enabled') && off ? [{}] : []);
+    });
+    const sql = { begin: (fn: (t: typeof tx) => unknown) => fn(tx) };
+    return { repo: new MemoryRepository(sql as unknown as Sql), queries };
+  };
+
+  it('turning memory back on marks what was said while off as folded, so Arandu never learns it', async () => {
+    const { repo, queries } = recording(true);
+
+    await repo.setEnabled('u', true);
+
+    expect(
+      queries.some((q) =>
+        q.includes('update public.arandu_sessions set summarized_at'),
+      ),
+    ).toBe(true);
+    expect(
+      queries.some((q) =>
+        q.includes('update public.chapter_questions set summarized_at'),
+      ),
+    ).toBe(true);
+  });
+
+  it('turning it on while it was already on, or off, folds nothing away', async () => {
+    for (const [off, enabled] of [
+      [false, true],
+      [true, false],
+    ] as const) {
+      const { repo, queries } = recording(off);
+
+      await repo.setEnabled('u', enabled);
+
+      expect(queries.some((q) => q.includes('summarized_at = now()'))).toBe(
+        false,
+      );
+    }
   });
 });

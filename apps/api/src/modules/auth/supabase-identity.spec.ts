@@ -38,7 +38,6 @@ describe('SupabaseIdentity', () => {
       googleSub: 'g-1',
       email: 'a@b.c',
       name: 'Ana',
-      avatarUrl: 'http://img',
     });
     expect(fetchMock.mock.calls[0]![0]).toBe(
       'https://p.supabase.co/auth/v1/user',

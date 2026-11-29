@@ -51,7 +51,8 @@ def parse_curriculum(doc):
             section = first  # 'Disciplinas Obrigatórias', 'Disciplinas Optativas Eletivas', ...
         elif match := re.fullmatch(r"(\d+)º Período Ideal", first):
             term = int(match[1])
-        elif row and row[0][1] and "obterDisciplina" in row[0][1]:
+        # A subject row opens with its code, linked to its page; a note that links a subject mid-text is not one (5065).
+        elif row and row[0][1] and f"obterDisciplina?sgldis={first}&" in row[0][1]:
             if section is None or term is None or len(row) < 5:
                 raise ValueError(f"subject row outside a section and term: {row}")
             hours = row[4][0]  # CH, the subject's total hours
@@ -89,6 +90,8 @@ def parse_discipline(doc):
     topics, titles = (_lines(match[1]) if match else [] for match in sections)
     cut = next((i for i, line in enumerate(topics) if LABEL.match(line)), len(topics))
     topics = topics[:cut]  # some pages write their bibliography inside the Conteúdo Programático
+    if len(topics) == 1:  # a programa written as one line ('1 - História; 2 - Noções; ...') is its items
+        topics = curricula.split_topics(topics[0])
     titles = [t for t in titles if not LABEL.match(t)]
     return heading[1], " ".join(entities.unescape(heading[2]).split()), topics or None, titles or None
 

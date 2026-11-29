@@ -5,6 +5,7 @@ import { getFontEmbedCSS, toCanvas } from "html-to-image";
 import Image from "next/image";import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import {
   BOOK_EVENT,
+  bookWidth,
   getBook,
   getOwnBook,
   openHeight,
@@ -109,7 +110,7 @@ export function BookPages() {
   useEffect(() => {
     const el = host.current;
     if (!opened || !el) return;
-    const fit = () => el.style.setProperty("--k", String(openHeight(innerWidth, innerHeight) / el.offsetHeight));
+    const fit = () => el.style.setProperty("--k", String(openHeight(bookWidth(), innerHeight) / el.offsetHeight));
     fit();
     el.focus();
     addEventListener("resize", fit);
@@ -188,7 +189,8 @@ export function BookPages() {
 
   // On a touch screen the pages also turn under a swipe, sideways, as a book's leaves do.
   const onSwipeStart = (e: PointerEvent) => {
-    swipe.current = e.pointerType === "mouse" ? null : { x: e.clientX, y: e.clientY };
+    // A second finger makes it a pinch (run-stage), not a swipe.
+    swipe.current = e.pointerType === "mouse" || !e.isPrimary ? null : { x: e.clientX, y: e.clientY };
   };
   const onSwipeEnd = (e: PointerEvent) => {
     const from = swipe.current;
@@ -301,10 +303,12 @@ function OfferingPage({ offering: { institution, course, curriculum }, professio
   // The same small copies the book loaded ahead (BookPages).
   const photoSrc = photo && thumb(photo);
   const logoSrc = logo && thumb(logo);
-  const where = [course.campus.name, course.campus.city]
-    .filter((x) => x !== null)
-    .map(calm)
-    .join(" · ");
+  const where = course.campus
+    ? [course.campus.name, course.campus.city]
+        .filter((x) => x !== null)
+        .map(calm)
+        .join(" · ")
+    : "A distância";
   const kind = [course.degree && DEGREE[course.degree], course.durationYears && `${course.durationYears} anos`].filter(Boolean).join(" · ");
   const firstYear = curriculum?.years.find((y) => y.year === 1)?.subjects ?? [];
   return (

@@ -62,6 +62,23 @@ describe('Memory', () => {
 
       expect(memory.forget).toHaveBeenCalledWith(USER_ID);
     });
+
+    it('PATCH turns the memory off and returns it', async () => {
+      const res = await request(app.getHttpServer())
+        .patch('/arandu/memory')
+        .send({ enabled: false })
+        .expect(200);
+
+      expect(memory.setEnabled).toHaveBeenCalledWith(USER_ID, false);
+      expect(res.body.enabled).toBe(true); // what the fake repository reads back
+    });
+
+    it('PATCH refuses anything but the switch', async () => {
+      await request(app.getHttpServer())
+        .patch('/arandu/memory')
+        .send({ enabled: 'no' })
+        .expect(400);
+    });
   });
 
   describe('GET /arandu/memory/conversations', () => {
@@ -72,7 +89,7 @@ describe('Memory', () => {
             kind: 'career',
             startedAt: '2026-11-02T00:00:00.000Z',
             professionSlug: 'direito',
-            stop: null,
+            chapter: null,
             messages: [{ role: 'user', text: 'Oi' }],
           },
         ],
@@ -118,6 +135,66 @@ describe('Memory', () => {
     );
   });
 
+  describe('deleteHomeChats', () => {
+    const remove = () => app.get(MemoryService).deleteHomeChats(USER_ID);
+
+    it('folds the talks into the facts first, then deletes only the folded home ones', async () => {
+      memory.unsummarized.mockResolvedValue({
+        sessionIds: ['h1'],
+        questionIds: [],
+        transcript: 'Session (source onboarding):\nuser: Gosto de xadrez',
+      });
+
+      await remove();
+
+      expect(memory.saveFacts).toHaveBeenCalledWith(
+        USER_ID,
+        [],
+        [{ text: 'Gosta de lógica.', source: 'conversation' }],
+        ['h1'],
+        [],
+      );
+      expect(memory.deleteHomeSessions).toHaveBeenCalledWith(USER_ID, false);
+      expect(memory.saveFacts.mock.invocationCallOrder[0]).toBeLessThan(
+        memory.deleteHomeSessions.mock.invocationCallOrder[0]!,
+      );
+      expect(memory.forget).not.toHaveBeenCalled();
+    });
+
+    it('with memory off, learns nothing and deletes every home talk', async () => {
+      memory.enabled.mockResolvedValue(false);
+
+      await remove();
+
+      expect(model.calls).toHaveLength(0);
+      expect(memory.deleteHomeSessions).toHaveBeenCalledWith(USER_ID, true);
+    });
+
+    it('deletes nothing when the fold fails, so no talk is lost unlearned', async () => {
+      memory.unsummarized.mockResolvedValue({
+        sessionIds: ['h1'],
+        questionIds: [],
+        transcript: 't',
+      });
+      await app.close();
+      app = await createHttpApp(
+        [MemoryModule],
+        fakeModel({
+          object: {
+            facts: Array.from({ length: 16 }, () => ({
+              text: 'a',
+              source: 'chapter',
+            })),
+          },
+        }),
+        [withMemory(memory)],
+      );
+
+      await expect(remove()).rejects.toThrow();
+      expect(memory.deleteHomeSessions).not.toHaveBeenCalled();
+    });
+  });
+
   describe('openSession', () => {
     const open = () =>
       app.get(MemoryService).openSession(USER_ID, 'career', 'direito');
@@ -152,12 +229,12 @@ describe('Memory', () => {
       expect(id).toBe(SESSION_ID);
     });
 
-    it('folds stop questions even with no unsummarized session', async () => {
+    it('folds chapter questions even with no unsummarized session', async () => {
       memory.unsummarized.mockResolvedValue({
         sessionIds: [],
         questionIds: [9],
         transcript:
-          'Questions on stop cards (source stop):\n- (Limites) Por quê?',
+          'Questions on chapter cards (source chapter):\n- (Limites) Por quê?',
       });
 
       await open();
@@ -184,6 +261,15 @@ describe('Memory', () => {
       await expect(open()).resolves.toBe(SESSION_ID);
     });
 
+    it('with memory off, folds nothing in, so Arandu learns nothing new', async () => {
+      memory.enabled.mockResolvedValue(false);
+      await open();
+
+      expect(memory.unsummarized).not.toHaveBeenCalled();
+      expect(model.calls).toHaveLength(0);
+      expect(memory.createSession).toHaveBeenCalledOnce();
+    });
+
     it('skips the model when there is nothing to fold', async () => {
       await open();
 
@@ -205,7 +291,7 @@ describe('Memory', () => {
           object: {
             facts: Array.from({ length: 16 }, () => ({
               text: 'a',
-              source: 'stop',
+              source: 'chapter',
             })),
           },
         }),

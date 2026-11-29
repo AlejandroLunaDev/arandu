@@ -1,5 +1,18 @@
-import type { AranduMemory, Conversations } from '@arandu/contracts';
-import { Controller, Delete, Get, HttpCode, Param } from '@nestjs/common';
+import type {
+  AranduMemory,
+  Conversations,
+  MemorySwitch,
+} from '@arandu/contracts';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+} from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import { z } from 'zod';
 import { UserId } from '../auth/user-id.decorator.js';
 import { MemoryService } from './memory.service.js';
@@ -11,12 +24,24 @@ export class MemoryController {
   constructor(private readonly memory: MemoryService) {}
 
   /** Everything Arandu remembers about the person, so they can see it (§5 transparency). */
+  @SkipThrottle({ burst: true, daily: true })
   @Get()
   read(@UserId() userId: string): Promise<AranduMemory> {
     return this.memory.read(userId);
   }
 
+  /** Settings: Arandu's memory on or off. Off, it stops learning and recalling; nothing already kept is deleted. */
+  @Patch()
+  setEnabled(
+    @UserId() userId: string,
+    @Body({ schema: z.object({ enabled: z.boolean() }).strict() })
+    body: MemorySwitch,
+  ): Promise<AranduMemory> {
+    return this.memory.setEnabled(userId, body.enabled);
+  }
+
   /** S2: the conversations with Arandu as text, newest first. */
+  @SkipThrottle({ burst: true, daily: true })
   @Get('conversations')
   conversations(@UserId() userId: string): Promise<Conversations> {
     return this.memory.conversations(userId);

@@ -40,31 +40,10 @@ export interface Course {
     | null;
   shift: "matutino" | "vespertino" | "noturno" | "integral" | null;
   durationYears: number | null;
-  campus: { name: string | null; city: string };
+  modality: "presencial" | "a_distancia";
+  /** Null for a distance course: the census gives it no campus or city. */
+  campus: { name: string | null; city: string } | null;
   source: Source;
-}
-
-export interface Cutoff {
-  /** "1-2024" for SISU and ProUni (term-year), "2026" for Fuvest and ENEM-USP. */
-  edition: string;
-  /** phase1_min is Fuvest points out of 90; the others are out of 1000. Never compare across metrics. */
-  metric: "final_cutoff" | "first_call_min" | "phase1_min";
-  /** Set for Fuvest and ENEM-USP lists, which publish one per call. */
-  callNumber: number | null;
-  /** Set for ProUni only. */
-  scholarship: "integral" | "parcial" | null;
-  quota: string;
-  quotaLabel: string;
-  score: number;
-}
-
-export interface AdmissionRoute {
-  route: "sisu" | "prouni" | "fuvest" | "enem_usp";
-  /** Scores of different scales are never compared. A ProUni score is a scholarship cut-off. */
-  scale: "enem" | "fuvest" | "prouni";
-  source: Source;
-  /** Oldest edition first. */
-  cutoffs: Cutoff[];
 }
 
 export interface Curriculum {
@@ -75,7 +54,6 @@ export interface Curriculum {
 export interface Offering {
   institution: Institution;
   course: Course;
-  admission: AdmissionRoute[];
   curriculum: Curriculum | null;
 }
 
@@ -94,7 +72,7 @@ export interface Book {
   profession: { slug: string; name: string };
   /** Up to 3 institutions with a photo, one offering each: the sample's own institution first, then FIAP where it
    * offers the profession, then the rest in a neutral order. Each has a real first-year curriculum, except FIAP's,
-   * which is null where its grade is unknown. `admission` is empty: the book does not show cut-offs. */
+   * which is null where its grade is unknown. */
   offerings: Offering[];
   /** 1-2 subjects. */
   sample: SampleSubject[];
@@ -149,13 +127,16 @@ export type AranduChatRequest =
       message: string;
       /** The courses on screen (up to 12, unique courseIds, from CareerOption.offerings), so Arandu can tell them apart by place. */
       choices?: CourseChoice[];
+      /** Every career shown in earlier lists (up to 40), so a new list never brings one of them back. */
+      seenSlugs?: string[];
     };
 
 export interface CourseChoice {
   courseId: number;
   course: string;
   institution: string;
-  city: string;
+  /** Null for a distance course: the census gives it no city. */
+  city: string | null;
 }
 
 export interface AranduChatReply {
@@ -170,6 +151,11 @@ export interface AranduChatReply {
    * web moves on. Null while they doubt, ask, or name a career offered at several places (Arandu asks which).
    */
   chosenCourseId: number | null;
+  /**
+   * Only among the recommended careers, when the person turned the list down or asked for other careers: a new list,
+   * none of the ones they saw. The web shows it at once; the reply is a short sentence that brings it.
+   */
+  recommendations?: Recommendations;
 }
 
 /** The onboarding's topics, one question each (docs/05-functional-map.md S1). */
@@ -206,9 +192,8 @@ export type OnboardingRequest =
 
 export interface OnboardingReply {
   sessionId: string;
+  /** Arandu's reaction and its next question, which the person answers in their own words. */
   reply: string;
-  /** Tappable answers to the question in `reply`; the person can always write freely. Empty when done. */
-  quickReplies: string[];
   profile: AranduProfile;
   /** Topics answered, of all of them: "3 de 7". */
   progress: { answered: number; total: number };
@@ -230,7 +215,8 @@ export interface CareerOption {
     courseId: number;
     course: string;
     institution: Institution;
-    city: string;
+    /** Null for a distance course: the census gives it no city. */
+    city: string | null;
   }[];
 }
 
@@ -242,12 +228,14 @@ export interface Recommendations {
 /** GET /arandu/memory/conversations (S2): what the person and Arandu said, as text, newest first. */
 export interface Conversations {
   conversations: {
-    /** The onboarding, a talk about a career, one among the recommended careers (O10), or a question on a stop's card (T1). */
-    kind: "onboarding" | "career" | "choosing" | "card";
+    /** The session to go on with (POST /arandu/home for a home talk); null for a card question, which has none. */
+    sessionId: string | null;
+    /** The onboarding, a talk about a career, one among the recommended careers (O10), the home talk, or a question on a chapter's card (T1). */
+    kind: "onboarding" | "career" | "choosing" | "home" | "card";
     startedAt: string;
     professionSlug: string | null;
-    /** The stop a card question was about; null for the other kinds. */
-    stop: { disciplineId: number; topic: number } | null;
+    /** The chapter a card question was about; null for the other kinds. */
+    chapter: { disciplineId: number; topic: number } | null;
     /** Oldest first. */
     messages: { role: "user" | "assistant"; text: string }[];
   }[];
@@ -261,12 +249,36 @@ export interface AranduMemory {
   summary: string;
   /** What Arandu remembers, oldest first; each one can be deleted (DELETE /arandu/memory/facts/:id). */
   facts: AranduFact[];
+  /** Off: Arandu stops learning from the person and recalling what they said (PATCH /arandu/memory). On by default. */
+  enabled: boolean;
   /** Newest first, the last 50. */
   sessions: {
-    kind: "onboarding" | "career" | "choosing";
+    kind: "onboarding" | "career" | "choosing" | "home";
     professionSlug: string | null;
     startedAt: string;
   }[];
+}
+
+/** PATCH /arandu/memory: turns Arandu's memory on or off; returns the AranduMemory. */
+export interface MemorySwitch {
+  enabled: boolean;
+}
+
+/**
+ * POST /arandu/home: Arandu on the home. Without a message it opens a new session and greets the person with what they
+ * did since they last came; with one it answers it, in the session sent (a new one without sessionId), grounded on the
+ * curricula of the person's career: it can be opened at any moment, the "talk to Arandu" of the app.
+ */
+export interface HomeChatRequest {
+  sessionId?: string;
+  message?: string;
+}
+
+export interface HomeChatReply {
+  sessionId: string;
+  reply: string;
+  /** The curricula sources of the person's career when the reply used them; empty otherwise and on the greeting. */
+  sources: Source[];
 }
 
 /** One onboarding question as the person answered it (O02-O08): the options they tapped and their own words. */
@@ -282,12 +294,12 @@ export interface ProfileReadingRequest {
   answers: OnboardingAnswer[];
 }
 
-/** A first-semester subject a path can start with: a book on the shelf, each topic one stop. */
+/** A first-semester subject a path can start with: a book on the shelf, each topic one chapter. */
 export interface PathSubject {
   disciplineId: number;
   code: string | null;
   name: string;
-  /** The official topics, in the source's order; the index is the stop. */
+  /** The official topics, in the source's order; the index is the chapter. */
   topics: string[];
 }
 
@@ -296,7 +308,8 @@ export interface CareerPath {
   courseId: number;
   institution: string;
   course: string;
-  city: string;
+  /** Null for a distance course: the census gives it no city. */
+  city: string | null;
   shift: string | null;
   subjects: PathSubject[];
   source: Source;
@@ -324,8 +337,8 @@ export interface Journey {
 /** PATCH /me/journey: only the fields sent change. */
 export type JourneyUpdate = Partial<Journey>;
 
-/** One card Arandu explains a stop with: every card cites where it comes from. */
-export interface StopCard {
+/** One card Arandu explains a chapter with: every card cites where it comes from. */
+export interface ChapterCard {
   title: string;
   text: string;
   /** `quote` is copied word for word from the page at `url`, and the API checked it is there. */
@@ -336,8 +349,8 @@ export interface StopCard {
 export type ExerciseMode = "reconhecer" | "produzir";
 
 /**
- * The exercises of a stop (R01-R12). Answers come with them: the client checks them and reports the mistakes. "Revisão
- * relâmpago" (R11) is not here: the client replays the items missed in this stop against a timer.
+ * The exercises of a chapter (R01-R12). Answers come with them: the client checks them and reports the mistakes. "Revisão
+ * relâmpago" (R11) is not here: the client replays the items missed in this chapter against a timer.
  */
 export type Exercise = { mode: ExerciseMode; why: string } & (
   | { kind: "escolha_uma"; prompt: string; options: string[]; answer: number }
@@ -346,12 +359,16 @@ export type Exercise = { mode: ExerciseMode; why: string } & (
       kind: "verdadeiro_ou_falso";
       statements: { text: string; answer: boolean; why: string }[];
     }
-  /** `text` marks each gap with ___; `answers` fill them in order; `tiles` holds them plus distractors. */
+  /**
+   * `text` marks each gap with ___; `answers` fill them in order; `tiles` holds them plus distractors. With `code`,
+   * `text` is lines of code: show it monospaced, keeping its line breaks and indentation.
+   */
   | {
       kind: "complete_a_frase";
       text: string;
       tiles: string[];
       answers: string[];
+      code?: boolean;
     }
   /** `answer` is the sentence's words in order; the client shuffles them, plus `distractors`. */
   | {
@@ -387,55 +404,103 @@ export type Exercise = { mode: ExerciseMode; why: string } & (
       segments: string[];
       answer: number;
     }
-  /** `steps` in the right order; the client shuffles them. */
-  | { kind: "ordene"; prompt: string; steps: string[] }
-  /** A free answer by text or voice, graded by POST /stops/:disciplineId/:topic/explain against `ideas`. */
+  /** `steps` in the right order; the client shuffles them. With `code`, each step is a line of code, shown monospaced. */
+  | { kind: "ordene"; prompt: string; steps: string[]; code?: boolean }
+  /** A free answer by text or voice, graded by POST /chapters/:disciplineId/:topic/explain against `ideas`. */
   | { kind: "explique_para_o_arandu"; prompt: string; ideas: string[] }
+  /**
+   * A problem to solve, with new values on every play. `answer` is the index of the right option; `mistakes[i]` says
+   * which typical mistake leads to option i (null for the right one), to show when the person picks it.
+   */
+  | {
+      kind: "resolva";
+      prompt: string;
+      options: string[];
+      answer: number;
+      mistakes: (string | null)[];
+    }
 );
 
-/** GET /stops/:disciplineId/:topic: a stop of a subject, the same for everyone. */
-export interface StopContent {
+/** GET /chapters/:disciplineId/:topic: a chapter of a subject, the same for everyone. */
+export interface ChapterContent {
   discipline: { id: number; name: string };
   topic: { index: number; text: string; total: number };
-  /** 1-3. */
-  cards: StopCard[];
+  /**
+   * The titles of lessons 1-3: each lesson is a different part of the topic, with its own cards and exercises (#157).
+   * Empty for a chapter made before that, whose lessons share its cards.
+   */
+  lessonTitles: string[];
+  /** Every lesson's cards in lesson order: 3 per lesson (2 in a few), or 3 to 5 in a chapter made before #157. */
+  cards: ChapterCard[];
   exercises: Exercise[];
 }
 
-/** Where an exercise lives: lesson 4 mixes in misses from earlier stops, so /explain goes to `topic`. */
+/**
+ * Where an exercise comes from: `index` is the chapter piece it tests (a concept, a statement, a problem...), in the
+ * chapter `topic`. Report a miss with this `topic` and `index`.
+ */
 export type LessonExercise = Exercise & { topic: number; index: number };
 
 /**
- * GET /stops/:disciplineId/:topic/lessons/:lesson (1-4): one lesson of a chapter, for this person. Lessons 1-3 split the
- * stop's exercises in a random order that stays the same for them; lesson 4 reviews what they missed. 409
- * `lesson_locked` before the lessons ahead of it are done.
+ * POST /chapters/:disciplineId/:topic/lessons/:lesson/start (1-3): enters one lesson of a chapter, for this person,
+ * built from the chapter's pieces: 1 recognises, 2 applies, 3 solves and produces. Entering costs `Wallet.lessonPrice`
+ * peixinhos until the lesson is done: 409 `not_enough_peixinhos` with too few, and nothing is spent. A done lesson, and
+ * every lesson of a finished chapter, is practice: free, and it gives no rewards. Lessons 1 and 2 open in any
+ * order, 3 once both are done: 409 `lesson_locked` before. The same person gets the same lesson again; another person
+ * gets another variant. Each lesson is a full pass: its cards, its exercises, then its misses again until right.
+ *
+ * GET /chapters/:disciplineId/:topic/lessons/:lesson (1-3) serves the same lesson as a sample (O14-O18, #163): public,
+ * one variant for everyone, never locked, recording and charging nothing; 404 `chapter_not_found` like the chapter GET.
  */
 export interface Lesson {
   index: number;
-  total: 4;
-  /** The stop's cards, in lesson 1 only; GET /stops/:disciplineId/:topic has them to re-read at any time. */
-  cards: StopCard[] | null;
+  total: 3;
+  /** The part of the topic this lesson teaches (#157); null in a chapter made before that. */
+  title: string | null;
+  /** This lesson's cards: its own, or its share of an older chapter's (all of them when it has fewer than 3). */
+  cards: ChapterCard[];
   exercises: LessonExercise[];
+  /**
+   * Mistakes the lesson allows: each one costs a life, and the last one loses the lesson's progress, unless the person
+   * goes on with POST /chapters/:disciplineId/:topic/lessons/:lesson/continue (all lives back, for `Wallet.continuePrice`
+   * currency) or POST /chapters/:disciplineId/:topic/lessons/:lesson/extra-life (1 life back, for one of `Wallet.vidas`:
+   * 409 `not_enough_vidas` with none). Both return the Wallet.
+   */
+  lives: number;
 }
 
-/** POST /stops/:disciplineId/:topic/lessons/:lesson/result: the exercises missed at least once. */
+/** POST /chapters/:disciplineId/:topic/lessons/:lesson/result: the exercises missed at least once. */
 export interface LessonResultRequest {
   missed: { topic: number; index: number }[];
+  /** Wrong answers in the lesson, each a life lost (#178): an exercise missed twice is two. Never fewer than `missed`. */
+  livesLost?: number;
 }
 
-/** A lesson's rewards (0 on a replay); lesson 4 also finishes the chapter, with its peixinhos. */
-export interface LessonResult extends StopResult {
+/** A lesson's rewards; a replay gives none. Lesson 3 also finishes the chapter. */
+export interface LessonResult {
+  /**
+   * Sabedoria this finish took outside its caixa (#178): 0 on a first finish, whose sabedoria (25 - 5 per life lost)
+   * comes in its caixa; below 0 for lives lost on a replay, or past a first finish's 25 after continuing.
+   */
+  sabedoria: number;
+  /** The day's first lesson or chapter: a new patinha. */
+  patinha: boolean;
+  /** The caixa this lesson's first finish earned (open it with POST /me/caixas/:id/open); null on a replay. */
+  caixaId: number | null;
+  achievements: AchievementCode[];
   chapterDone: boolean;
+  /** This lesson finished the last chapter of the subject: the experience is over (GET /me/experiences). */
+  experienceDone: boolean;
 }
 
-/** POST /stops/:disciplineId/:topic/result: how many mistakes the person made before getting every item right. */
-export interface StopResultRequest {
+/** POST /chapters/:disciplineId/:topic/result: how many mistakes the person made before getting every item right. */
+export interface ChapterResultRequest {
   mistakes: number;
-  /** Mistakes in the stop's revisão relâmpago; null when it had none (nothing was missed). */
+  /** Mistakes in the chapter's revisão relâmpago; null when it had none (nothing was missed). */
   relampagoMistakes?: number | null;
 }
 
-/** POST /stops/:disciplineId/:topic/explain: the person's answer to "Explique para o Arandu", typed or spoken. */
+/** POST /chapters/:disciplineId/:topic/explain: the person's answer to "Explique para o Arandu", typed or spoken. */
 export interface ExplainRequest {
   answer: string;
 }
@@ -447,7 +512,7 @@ export interface ExplainReply {
   reply: string;
 }
 
-/** POST /stops/:disciplineId/:topic/ask (T1): a question about the stop's cards. */
+/** POST /chapters/:disciplineId/:topic/ask (T1): a question about the chapter's cards. */
 export interface AskRequest {
   question: string;
 }
@@ -459,39 +524,97 @@ export interface AskReply {
 }
 
 export type AchievementCode =
-  | "primeira_parada"
+  | "primeiro_capitulo"
   | "nenhum_novelo_perdido"
   | "semana_de_patinhas"
   | "primeiro_livro"
   | "relampago"
   | "curiosidade_de_gato";
 
-export interface StopResult {
-  /** Sabedoria this finish gave: 0 when the stop was already finished. */
+export interface ChapterResult {
+  /** Sabedoria this finish gave: 0 when the chapter was already finished. */
   sabedoria: number;
-  /** Peixinhos this finish gave: 0 when the stop was already finished. */
+  /** Peixinhos this finish gave: 0 when the chapter was already finished. */
   peixinhos: number;
-  /** The first stop of the day: a new patinha. */
+  /** The first chapter of the day: a new patinha. */
   patinha: boolean;
   /** Achievements this finish earned. */
   achievements: AchievementCode[];
+  /** This finish was the last chapter of the subject: the experience is over (GET /me/experiences). */
+  experienceDone: boolean;
 }
 
-/** Novelos, peixinhos and page markers (all amounts are demo values). */
+/**
+ * GET /me/experiences: the subjects the person finished, newest first, each with the career they were trying. The
+ * profile's books are these subjects and its careers their professions; achievements are in GET /me, the collection in
+ * GET /me/caixas.
+ */
+export interface Experience {
+  discipline: { id: number; name: string };
+  /** The journey's career when the subject is in it; null otherwise, or once the career left the catalog. */
+  profession: { slug: string; name: string } | null;
+  completedAt: string;
+  /** Arandu's closing suggestion for the book; null before the person said how it felt. */
+  suggestion: BookClosing["suggestion"] | null;
+}
+
+/**
+ * GET /me/summary: the profile ("Quem sou eu"). Each experience is a finished book; `careers` are the careers the person
+ * tried (the journey's and their finished books'), finished once `done` reaches `total`.
+ */
+export interface Summary {
+  experiences: Experience[];
+  /** First-semester progress: `total` subjects of the career's first semester with content, `done` of them finished. */
+  careers: { slug: string; name: string; done: number; total: number }[];
+  /** The whole catalog, locked ones included with their progress. */
+  achievements: Achievement[];
+  caixas: Caixa[];
+}
+
+/** Peixinhos, the currency and page markers (all amounts are demo values). */
 export interface Wallet {
-  novelos: number;
-  maxNovelos: number;
-  /** When the next novelo comes back; null when full. */
-  nextNoveloAt: string | null;
+  /** The energy: entering a lesson costs `lessonPrice`. Caixas and the season add more. */
   peixinhos: number;
+  /** A new wallet starts with this, and the day's gift brings the peixinhos up to it; more than this is kept. */
+  dailyPeixinhos: number;
+  /**
+   * The day's gift still waiting: what is missing to reach `dailyPeixinhos`, once per São Paulo day. Show it on the day's
+   * first visit and give it with POST /me/daily-gift. 0 once given, or with `dailyPeixinhos` or more. Entering a lesson
+   * before that gives it too.
+   */
+  dailyGift: number;
+  /** The next day's gift: the next São Paulo midnight. */
+  nextRefillAt: string;
+  lessonPrice: number;
+  /** The game's currency (its name is not chosen yet): it comes in caixas. */
+  currency: number;
+  /** Currency to go on with a lesson after its last life (POST /chapters/:d/:t/lessons/:n/continue). */
+  continuePrice: number;
   marcadores: number;
-  /** Peixinhos that refill the novelos (POST /me/shop/novelos). */
-  refillPrice: number;
+  /**
+   * Extra lives kept for later, from the shop and caixas. After a lesson's last life, one of them gives 1 life back
+   * (POST /chapters/:d/:t/lessons/:n/extra-life).
+   */
+  vidas: number;
 }
 
+/** POST /me/daily-gift: the peixinhos the day's gift gave (0 when already given today), and the wallet after it. */
+export interface DailyGift {
+  peixinhos: number;
+  wallet: Wallet;
+}
+
+/** One achievement of the catalog (#196): earned once it has `earnedAt`, locked while that is null. */
 export interface Achievement {
   code: AchievementCode;
-  earnedAt: string;
+  /** pt-BR, from the catalog. */
+  name: string;
+  /** How it is earned, pt-BR. */
+  description: string;
+  /** Where the person is toward `goal` (e.g. 4 of 7 days); equal to `goal` once earned. */
+  progress: number;
+  goal: number;
+  earnedAt: string | null;
 }
 
 /** GET /me: the home (S1) and "Você" (K1). Days are São Paulo days, "YYYY-MM-DD". */
@@ -504,9 +627,9 @@ export interface Home {
     studied: number;
     goal: 3 | 5 | 7 | null;
   };
-  /** For S3 "Voltou": null before the first stop. */
+  /** For S3 "Voltou": null before the first chapter. */
   lastStudiedOn: string | null;
-  /** The book the person is on and its next stop; null before choosing one. `nextTopic` is null when it is done. */
+  /** The book the person is on and its next chapter; null before choosing one. `nextTopic` is null when it is done. */
   current: {
     disciplineId: number;
     name: string;
@@ -516,15 +639,15 @@ export interface Home {
   achievements: Achievement[];
 }
 
-/** GET /me/books/:disciplineId: the path of stops (P1, K3). */
+/** GET /me/books/:disciplineId: the path of chapters (P1, K3). */
 export interface BookProgress {
   discipline: { id: number; name: string };
-  stops: {
+  chapters: {
     index: number;
     text: string;
     state: "done" | "current" | "locked";
-    /** Lessons of the chapter done, 0-4: the circle fills one quarter each; 4 when done. */
-    lessonsDone: number;
+    /** The chapter's three lessons: all done in a done chapter, all locked in a locked one. */
+    lessons: { index: 1 | 2 | 3; state: "done" | "open" | "locked" }[];
   }[];
 }
 
@@ -532,32 +655,48 @@ export interface BookProgress {
 export type LeagueId =
   "calouro" | "veterano" | "monitor" | "mestre" | "filosofo" | "sabio";
 
-/** GET /me/league (L1): this week's league of 12 by weekly sabedoria. Others show only a nickname and sabedoria. */
+/**
+ * GET /me/league (L1, #178): the person's league is the range their total sabedoria is in, like Clash Royale's trophies.
+ * Sabedoria goes up with lessons and down with lives lost; reaching a range moves them up, falling below theirs moves
+ * them down. Others show only a nickname, avatar and sabedoria.
+ */
 export interface League {
-  league: { id: LeagueId; name: string; rank: number };
-  /** The round in progress (its length is a game setting, 1 day in the demo): first São Paulo day, days, end. */
-  round: { startsOn: string; days: number; endsAt: string };
-  /** How many move up at the end of the round. */
-  promoteTop: number;
-  /** Best first. `demo` rivals fill the league while there are few people. */
+  /** `min` and `max` bound the league's range of total sabedoria; `max` is null in Sábio. */
+  league: {
+    id: LeagueId;
+    name: string;
+    rank: number;
+    min: number;
+    max: number | null;
+  };
+  /** The six leagues in order, each from the total sabedoria it starts at: the ladder the sheet shows. */
+  leagues: { id: LeagueId; name: string; min: number }[];
+  /** The person's total sabedoria, the league score: it can go down, never below 0. */
+  sabedoria: number;
+  /** The next league and the sabedoria still missing to reach it; null in Sábio. */
+  next: { id: LeagueId; name: string; missing: number } | null;
+  /** The league's players (people and NPCs, `demo`) by total, best first: the best 20, plus the person at their real position when below them. */
   rows: {
     position: number;
     nickname: string;
+    /** A cat portrait of the web, "/img/npcs/<CatAvatar>.webp", a person's or an NPC's; never a photo. */
+    avatarUrl: string | null;
     sabedoria: number;
     you: boolean;
     demo: boolean;
   }[];
   /** A promotion the person has not seen yet (L7); cleared by POST /me/league/promotion/seen. */
   promotion: { from: LeagueId; to: LeagueId; caixaId: number } | null;
+  /** A demotion the person has not seen yet; outfits and caixas are kept. Cleared by the same POST. */
+  demotion: { from: LeagueId; to: LeagueId } | null;
 }
 
 export type SeasonReward =
   | { kind: "peixinhos"; amount: number }
   | { kind: "caixa" }
-  | { kind: "novelos_cheios" }
   | { kind: "marcador" };
 
-/** GET /me/season (L3): a level every 50 sabedoria of the season, 8 levels. Only studying moves it. */
+/** GET /me/season (L3): a level every 100 sabedoria earned in the season, 8 levels; lives lost take it back. */
 export interface Season {
   season: number;
   endsOn: string;
@@ -577,19 +716,68 @@ export interface Season {
 /** What a caixa held, rolled on the server when opened (L4). */
 export interface CaixaContents {
   peixinhos: number;
+  currency: number;
+  sabedoria: number;
   marcador: boolean;
-  novelosCheios: boolean;
   /** A room item, e.g. "planta"; null when none. */
   roomItem: string | null;
+  /** Extra lives, added to `Wallet.vidas`. */
+  vidas: number;
 }
 
 export interface Caixa {
   id: number;
-  /** Why it was earned: "season:1:2", "promotion:veterano" or "demo_finished". */
+  /**
+   * Why it was earned: "lesson:<disciplineId>:<topic>:<lesson>", "season:1:2", "promotion:veterano", "demo_finished",
+   * or "shop:<tier>:<uuid>" when bought (the tier is a caixa ShopItemId).
+   */
   reason: string;
   createdAt: string;
   openedAt: string | null;
   contents: CaixaContents | null;
+}
+
+/** What the shop sells; "promotion" is the week's promotion. */
+export type ShopItemId =
+  | "marcador"
+  | "peixinhos"
+  | "vida"
+  | "caixa_comum"
+  | "caixa_media"
+  | "caixa_premium"
+  | "promotion";
+
+/** A shop item. Caixas are a surprise: what they hold is rolled within `gives` when opened, and never has currency. */
+export interface ShopItem {
+  id: ShopItemId;
+  price: number;
+  /** What the price is paid in. */
+  pays: "currency" | "peixinhos";
+  caixa: boolean;
+  /** A fixed amount has min = max; chances are percents (100 = always). */
+  gives: {
+    peixinhos: { min: number; max: number };
+    vidas: { min: number; max: number };
+    marcador: number;
+    planta: number;
+  };
+}
+
+/** GET /me/shop: the items, and this São Paulo week's promotion, once per person per week. */
+export interface Shop {
+  items: ShopItem[];
+  promotion: ShopItem & { endsAt: string; bought: boolean };
+}
+
+/**
+ * POST /me/shop/:item: the wallet after it, and the new caixa's id when a caixa was bought (open it with
+ * POST /me/caixas/:id/open). 409 `not_enough_currency` or `not_enough_peixinhos` with too few, and nothing is taken;
+ * 409 `promotion_bought` for a second purchase of the week's promotion; 409 `marcadores_full` for a page marker with
+ * every one held.
+ */
+export interface ShopPurchase {
+  wallet: Wallet;
+  caixaId: number | null;
 }
 
 /** GET /me/wardrobe (L6): owned league outfits and room items, and what Arandu wears. */
@@ -611,7 +799,7 @@ export interface WardrobeUpdate {
 export interface AranduFact {
   id: number;
   text: string;
-  source: "onboarding" | "stop" | "conversation";
+  source: "onboarding" | "chapter" | "conversation";
   createdAt: string;
 }
 
@@ -624,16 +812,31 @@ export interface BookReflectionRequest {
 /** GET /me/books/:disciplineId/reflection (S4): Arandu's reading of the book, never a grade. */
 export interface BookReflection {
   discipline: { id: number; name: string };
-  /** Every stop of the book is done. */
+  /** Every chapter of the book is done. */
   finished: boolean;
-  /** Exercise items answered right the first time, of all the items in the finished stops. */
+  /** Exercise items answered right the first time, of all the items in the finished chapters. */
   items: { right: number; total: number };
   questions: number;
-  /** Stops finished with no mistake. */
+  /** Chapters finished with no mistake. */
   further: string[];
-  /** The stop with the most mistakes; null when none had any. */
+  /** The chapter with the most mistakes; null when none had any. */
   stuck: string | null;
   feeling: BookReflectionRequest | null;
+  /** Arandu's closing, once the book is finished and its feeling sent; null before, or while it cannot be written. */
+  closing: BookClosing | null;
+}
+
+/** Arandu's closing of a finished book: its reading in a few sentences, ending in a decision the person makes. */
+export interface BookClosing {
+  /** Brazilian Portuguese, 2 to 4 sentences, ending with one question. */
+  text: string;
+  /**
+   * The way Arandu suggests, never a verdict: the app shows all three and the person picks. "seguir": keep living the
+   * career, at one of the institutions that offer it.
+   */
+  suggestion: "seguir" | "outra_carreira" | "rever_capitulo";
+  /** The chapter (its topic index) to go back to, with "rever_capitulo"; otherwise null. */
+  chapter: number | null;
 }
 
 /** Every error response is `{ error: ApiError }`. Branch on `code`; `message` is for people and never parsed. */
@@ -687,7 +890,56 @@ export interface Me {
   guest: boolean;
   email: string | null;
   name: string | null;
+  /** The person's cat, "/img/npcs/<CatAvatar>.webp"; never their Google photo. */
   avatarUrl: string | null;
+}
+
+/** The 35 cat portraits a person can be (apps/web/public/img/npcs/<cat>.webp); a new account gets one at random. */
+export type CatAvatar =
+  | "apontador"
+  | "atlas-aberto"
+  | "biblioteca-viva"
+  | "borracha-fiel"
+  | "caderno-azul"
+  | "cafe-e-livros"
+  | "clipe-dourado"
+  | "coruja-noturna"
+  | "dever-de-casa"
+  | "estojo-cheio"
+  | "eureka"
+  | "fichamento"
+  | "folha-pautada"
+  | "giz-de-cera"
+  | "glossario"
+  | "grifo-verde"
+  | "hora-do-estudo"
+  | "ideia-fixa"
+  | "lapis-veloz"
+  | "leitora-voraz"
+  | "lousa-limpa"
+  | "lupa-curiosa"
+  | "mapa-mental"
+  | "marca-texto"
+  | "marcador-roxo"
+  | "nota-dez"
+  | "pergunta-boa"
+  | "ponto-e-virgula"
+  | "post-it-amarelo"
+  | "prova-surpresa"
+  | "rascunho"
+  | "regua-e-compasso"
+  | "resumo-bom"
+  | "sublinhado"
+  | "tinta-fresca";
+
+/** PUT /me/avatar: the cat the person picks. Anything but a CatAvatar is a 400 validation_failed. */
+export interface AvatarUpdate {
+  cat: CatAvatar;
+}
+
+/** PUT /me/avatar's answer: the cat now shown, as GET /auth/me and the league give it. */
+export interface Avatar {
+  avatarUrl: string;
 }
 
 /** The `error.code` of an auth error. */

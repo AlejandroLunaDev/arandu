@@ -1,0 +1,527 @@
+/* Você's sheet (voce-view.tsx): one column that scrolls inside the panel, each part rising in turn as it opens. */
+.voce {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+  padding: 4px 0 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.voce > * {
+  animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.voce > :nth-child(2) {
+  animation-delay: 0.05s;
+}
+
+.voce > :nth-child(3) {
+  animation-delay: 0.1s;
+}
+
+.voce > :nth-child(4) {
+  animation-delay: 0.15s;
+}
+
+.voce > :nth-child(n + 5) {
+  animation-delay: 0.2s;
+}
+
+.voce h2,
+.voce h3,
+.voce p {
+  margin: 0;
+}
+
+.cap {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sec {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+/* Who: the cat (a button that opens the editor), the nickname, its breed and league. */
+.who {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.me {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.face {
+  position: relative;
+  flex: none;
+  width: 76px;
+  height: 76px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink-800);
+  box-shadow: inset 0 0 0 2px var(--border);
+  cursor: pointer;
+}
+
+.face img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  transform-origin: 50% 90%;
+  animation: breathe 3.6s ease-in-out infinite;
+}
+
+.face svg {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 26px;
+  height: 26px;
+  padding: 6px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--amber-400);
+  box-shadow: 0 0 0 3px var(--ink-900);
+  fill: none;
+  stroke: var(--ink-950);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.face[aria-expanded="true"] {
+  box-shadow: inset 0 0 0 2px var(--amber-400);
+}
+
+.me h2 {
+  font: 800 20px/24px var(--font-bricolage), var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+.me p {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.me .league {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  color: var(--amber-300);
+  font-weight: 600;
+}
+
+/* The editor, under the cat: the nickname, then the 35 cats by breed, then saving both. */
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--ink-850);
+  animation: rise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.editor label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.editor input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  outline: none;
+  background: var(--ink-950);
+  box-shadow: inset 0 0 0 1.5px var(--border);
+  color: var(--text);
+  font: 400 16px var(--font-body);
+}
+
+.editor input:focus-visible {
+  box-shadow: inset 0 0 0 1.5px var(--primary);
+}
+
+.editor small {
+  color: var(--border-strong);
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.editor label[data-bad] input {
+  box-shadow: inset 0 0 0 1.5px var(--error);
+}
+
+.editor label[data-bad] small {
+  color: var(--error);
+}
+
+.cats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cats button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: 500 10px/12px var(--font-body);
+  text-align: center;
+  cursor: pointer;
+}
+
+.cats img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--ink-800);
+  box-shadow: inset 0 0 0 1.5px var(--border);
+  transition: transform 0.15s;
+}
+
+.cats button[aria-pressed="true"] {
+  color: var(--amber-300);
+  font-weight: 700;
+}
+
+.cats button[aria-pressed="true"] img {
+  box-shadow: 0 0 0 3px var(--amber-400);
+  transform: scale(1.05);
+}
+
+.save {
+  height: 46px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--amber-400);
+  color: var(--ink-950);
+  font: 700 15px var(--font-body);
+  cursor: pointer;
+}
+
+.save:disabled {
+  background: var(--ink-800);
+  color: var(--border-strong);
+  cursor: default;
+}
+
+/* The numbers: each 3D prop beside its count, on one line. */
+.nums {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nums li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 56px;
+  border-radius: 14px;
+  background: var(--ink-850);
+}
+
+.nums img {
+  flex: none;
+  width: auto;
+  height: 34px;
+}
+
+.nums span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.nums b {
+  font: 800 18px/1 var(--font-bricolage), var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.nums small {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 13px;
+  white-space: nowrap;
+}
+
+/* A career: its first semester's subjects as spines, lit when finished; the whole semester glows. */
+.career {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--ink-850);
+}
+
+.career[data-got] {
+  box-shadow: inset 0 0 0 1.5px var(--amber-800);
+}
+
+.career header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.career b {
+  flex: 1;
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.career small {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.career[data-got] small {
+  color: var(--amber-300);
+  font-weight: 600;
+}
+
+.spines {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 34px;
+}
+
+.spines i {
+  width: 10px;
+  height: 30px;
+  border-radius: 2px;
+  background: var(--ink-700);
+}
+
+.spines i:nth-child(3n + 2) {
+  height: 34px;
+}
+
+.spines i:nth-child(3n) {
+  height: 26px;
+}
+
+.spines i[data-on] {
+  background: var(--amber-400);
+}
+
+.spines i[data-on]:nth-child(2n) {
+  background: var(--primary-fill);
+}
+
+.career[data-got] .spines i {
+  animation: glint 0.6s ease-out both;
+}
+
+/* Achievements: earned ones lit; the rest grey, by name. */
+.ach {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ach li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 6px;
+  border-radius: 14px;
+  background: var(--ink-850);
+  font-size: 11px;
+  line-height: 14px;
+  text-align: center;
+}
+
+.ach li > span:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--primary-tint);
+}
+
+.ach img {
+  width: auto;
+  max-width: 38px;
+  height: auto;
+  max-height: 38px;
+}
+
+.ach b {
+  font-weight: 600;
+}
+
+.ach small {
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 13px;
+}
+
+/* How far a locked one is (4 de 7), under how it is earned. */
+.ach em {
+  margin-top: auto;
+  color: var(--amber-300);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ach li[data-off] b {
+  color: var(--text-muted);
+}
+
+.ach li[data-off] > span:first-child {
+  background: var(--ink-800);
+}
+
+.ach li[data-off] img {
+  opacity: 0.3;
+  filter: grayscale(1);
+}
+
+/* The six leagues, each Arandu's style, in colour; the person's is framed and moves. */
+.ladder {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 0;
+  padding: 8px 2px;
+  border-radius: 14px;
+  background: var(--ink-850);
+  list-style: none;
+}
+
+.ladder li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 0 4px;
+  border-radius: 12px;
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 12px;
+}
+
+.ladder img {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+}
+
+.ladder li[aria-current] {
+  background: color-mix(in srgb, var(--amber-400) 12%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--amber-800);
+  color: var(--amber-300);
+  font-weight: 700;
+}
+
+.ladder li[aria-current] img {
+  animation: bob 2.4s ease-in-out infinite;
+}
+
+.out {
+  display: flex;
+  justify-content: center;
+}
+
+.out button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: 500 14px var(--font-body);
+  cursor: pointer;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes breathe {
+  50% {
+    transform: scale(1.03, 0.97);
+  }
+}
+
+@keyframes bob {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes glint {
+  from {
+    filter: brightness(1.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voce > *,
+  .editor,
+  .face img,
+  .cats img,
+  .career[data-got] .spines i,
+  .ladder li[aria-current] img {
+    animation: none;
+    transition: none;
+  }
+}

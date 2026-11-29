@@ -2,17 +2,19 @@ import type {
   BookProgress,
   BookReflection,
   BookReflectionRequest,
+  DailyGift,
+  Experience,
   Home,
-  Wallet,
 } from '@arandu/contracts';
 import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import { z } from 'zod';
 import { UserId } from '../auth/user-id.decorator.js';
+import { RecallService } from '../memory/recall.service.js';
 import { ProgressRepository } from './progress.repository.js';
 import { ProgressService } from './progress.service.js';
-import { stopNotFound } from '../paths/paths.errors.js';
-import { stopNotOpen, subjectNotFound } from './progress.errors.js';
-import { id, param, topic } from '../../core/http/params.js';
+import { subjectNotFound } from './progress.errors.js';
+import { id, param } from '../../core/http/params.js';
 
 const reflection = z
   .object({
@@ -29,14 +31,31 @@ export class ProgressController {
   constructor(
     private readonly progress: ProgressService,
     private readonly repository: ProgressRepository,
+    private readonly recall: RecallService,
   ) {}
 
   /** S1 and K1: wallet, sabedoria, the week's patinhas, the current book and the achievements. */
+  @SkipThrottle({ burst: true, daily: true })
   @Get('me')
   home(@UserId() userId: string): Promise<Home> {
     return this.progress.home(userId);
   }
 
+  /** The day's gift (#145): what is missing to reach the daily peixinhos, given once per São Paulo day. */
+  @Post('me/daily-gift')
+  @HttpCode(200)
+  dailyGift(@UserId() userId: string): Promise<DailyGift> {
+    return this.repository.dailyGift(userId);
+  }
+
+  /** The subjects the person finished, each with its career: the profile's books and careers. */
+  @SkipThrottle({ burst: true, daily: true })
+  @Get('me/experiences')
+  experiences(@UserId() userId: string): Promise<Experience[]> {
+    return this.repository.experiences(userId);
+  }
+
+  @SkipThrottle({ burst: true, daily: true })
   @Get('me/books/:disciplineId')
   book(
     @UserId() userId: string,
@@ -64,29 +83,6 @@ export class ProgressController {
   ): Promise<void> {
     await this.progress.book(userId, disciplineId); // 404 for an unknown subject
     await this.repository.saveReflection(userId, disciplineId, body);
-  }
-
-  /** A mistake in an exercise (P5). */
-  @Post('me/novelos/spend')
-  @HttpCode(200)
-  spend(@UserId() userId: string): Promise<Wallet> {
-    return this.repository.spend(userId);
-  }
-
-  /** P6: at 0 novelos, re-reading the stop's cards gives one back, once per stop. */
-  @Post('stops/:disciplineId/:topic/reread')
-  @HttpCode(200)
-  async reread(
-    @UserId() userId: string,
-    @Param('disciplineId', param(id, stopNotFound)) disciplineId: number,
-    @Param('topic', param(topic, stopNotFound)) topicIndex: number,
-  ): Promise<Wallet> {
-    const stop = (await this.progress.book(userId, disciplineId)).stops[
-      topicIndex
-    ];
-    if (!stop) throw stopNotFound();
-    // Only the stop the person is on, or one they finished: never a novelo per stop of the catalog.
-    if (stop.state === 'locked') throw stopNotOpen();
-    return this.repository.reread(userId, disciplineId, topicIndex);
+    if (body.text) await this.recall.remember(userId, body.text);
   }
 }

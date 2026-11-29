@@ -14,6 +14,7 @@ import {
 } from '../careers/careers.repository.js';
 import { SAFE_REPLY } from '../arandu/arandu.safety.js';
 import { CareerChatModule } from './career-chat.module.js';
+import { ProgressRepository } from '../progress/progress.repository.js';
 import {
   careerChatInstructions,
   choosingInstructions,
@@ -52,6 +53,7 @@ describe('POST /arandu/chat', () => {
     app = await createHttpApp([CareerChatModule], model, [
       withMemory(memory),
       [CareersRepository, { firstTerm }],
+      [ProgressRepository, { studied: vi.fn().mockResolvedValue([]) }],
     ]);
   });
 
@@ -140,6 +142,7 @@ describe('POST /arandu/chat', () => {
     app = await createHttpApp([CareerChatModule], model, [
       withMemory(memory),
       [CareersRepository, { firstTerm }],
+      [ProgressRepository, { studied: vi.fn().mockResolvedValue([]) }],
     ]);
 
     const res = await post().expect(200);
@@ -285,7 +288,12 @@ describe('POST /arandu/chat among the recommended careers', () => {
     chosenCourseId?: number | null;
   }) => {
     model = fakeModel({
-      object: { chosenCourseId: null, ...object, reply: 'Claro!' },
+      object: {
+        chosenCourseId: null,
+        moreCareers: false,
+        ...object,
+        reply: 'Claro!',
+      },
     });
     memory = fakeMemoryRepository();
     firstTerm = vi.fn(async (slug: string) =>
@@ -301,6 +309,7 @@ describe('POST /arandu/chat among the recommended careers', () => {
     app = await createHttpApp([CareerChatModule], model, [
       withMemory(memory),
       [CareersRepository, { firstTerm }],
+      [ProgressRepository, { studied: vi.fn().mockResolvedValue([]) }],
     ]);
   };
 
@@ -373,6 +382,21 @@ describe('POST /arandu/chat among the recommended careers', () => {
     expect(res.body.reply).toBe('Claro!');
   });
 
+  it('takes a distance course, which has no city', async () => {
+    await app.close();
+    await start({ professionSlug: 'arquitetura', chosenCourseId: 11 });
+    const distance = {
+      courseId: 11,
+      course: 'Arquitetura',
+      institution: 'Unip',
+      city: null,
+    };
+
+    const res = await post({ ...body, choices: [distance] }).expect(200);
+
+    expect(res.body.chosenCourseId).toBe(11);
+  });
+
   it('returns null when the model picks an id but no choices were sent', async () => {
     await app.close();
     await start({ professionSlug: 'arquitetura', chosenCourseId: 7 });
@@ -429,12 +453,81 @@ describe('POST /arandu/chat among the recommended careers', () => {
     expect(memory.createSession).not.toHaveBeenCalled();
   });
 
+  it('brings other careers than the ones on screen when the person asks for them, from what they said', async () => {
+    await app.close();
+    model = fakeModel(
+      {
+        object: {
+          professionSlug: null,
+          chosenCourseId: null,
+          moreCareers: true,
+          reply: 'Separei outras carreiras.',
+        },
+      },
+      {
+        object: {
+          careers: [{ slug: 'quimica', reason: 'Porque você curte química.' }],
+        },
+      },
+    );
+    memory = fakeMemoryRepository();
+    memory.read.mockResolvedValue({
+      profile: { likedSubjects: ['química'] },
+      summary: null,
+      sessions: [],
+    });
+    const quimica = {
+      profession: { slug: 'quimica', name: 'Química' },
+      offerings: [],
+    };
+    const withFirstTerm = vi
+      .fn()
+      .mockResolvedValue([
+        {
+          profession: { slug: 'arquitetura', name: 'Arquitetura' },
+          offerings: [],
+        },
+        {
+          profession: { slug: 'medicina', name: 'Medicina' },
+          offerings: [],
+        },
+        quimica,
+      ]);
+    app = await createHttpApp([CareerChatModule], model, [
+      withMemory(memory),
+      [CareersRepository, { firstTerm, withFirstTerm }],
+      [ProgressRepository, { studied: vi.fn().mockResolvedValue([]) }],
+    ]);
+
+    const res = await post({
+      ...body,
+      message: 'Não gostei, me mostra outras',
+      seenSlugs: ['medicina'],
+    }).expect(200);
+
+    expect(res.body).toMatchObject({
+      reply: 'Separei outras carreiras.',
+      professionSlug: null,
+      chosenCourseId: null,
+      recommendations: {
+        careers: [{ ...quimica, reason: 'Porque você curte química.' }],
+      },
+    });
+    // The careers seen, on screen or in an earlier list, are not offered again, and the person's words reach the pick.
+    expect(model.lastCall?.instructions).not.toMatch(/^arquitetura:/m);
+    expect(model.lastCall?.instructions).not.toMatch(/^medicina:/m);
+    expect(model.lastCall?.instructions).toContain(
+      'Não gostei, me mostra outras',
+    );
+  });
+
   it('replaces an abusive model reply and drops its chosen course, even when the id is on screen', async () => {
     await app.close();
     model = fakeModel({
       object: {
         professionSlug: 'arquitetura',
         chosenCourseId: 9,
+        moreCareers: false,
         reply: 'arrombado',
       },
     });
@@ -442,6 +535,7 @@ describe('POST /arandu/chat among the recommended careers', () => {
     app = await createHttpApp([CareerChatModule], model, [
       withMemory(memory),
       [CareersRepository, { firstTerm }],
+      [ProgressRepository, { studied: vi.fn().mockResolvedValue([]) }],
     ]);
 
     const res = await post(withChoices).expect(200);
@@ -454,12 +548,11 @@ describe('POST /arandu/chat among the recommended careers', () => {
     ]);
   });
 
-  it('gives the courses on screen to the model', async () => {
+  it('gives the careers on screen to the model, without their places', async () => {
     await post(withChoices).expect(200);
 
-    expect(model.lastCall?.instructions).toContain(
-      '7: Arquitetura, Mackenzie, São Paulo',
-    );
+    expect(model.lastCall?.instructions).toContain('7: Arquitetura');
+    expect(model.lastCall?.instructions).not.toContain('Mackenzie');
   });
 
   it.each([
@@ -541,18 +634,20 @@ describe('career chat prompts', () => {
     );
   });
 
-  it('lists the courses on screen and the confirmation rule, or says the choice is always null', () => {
+  it('lists the careers on screen and the confirmation rule, or says the choice is always null', () => {
     const professions = [{ slug: 'direito', profession: direito() }];
     const withChoices = choosingInstructions(professions, undefined, [
       { courseId: 7, course: 'Direito', institution: 'USP', city: 'São Paulo' },
       { courseId: 9, course: 'Direito', institution: 'PUC', city: 'Santos' },
+      { courseId: 11, course: 'Direito', institution: 'Unip', city: null },
     ]);
 
-    expect(withChoices).toContain('7: Direito, USP, São Paulo');
-    expect(withChoices).toContain('9: Direito, PUC, Santos');
+    // The person picks a career: a choice's place never reaches the model, so it cannot ask for one.
+    expect(withChoices).toContain('7: Direito');
+    expect(withChoices).toContain('11: Direito');
+    expect(withChoices).not.toContain('Unip');
+    expect(withChoices).toContain('never a place');
     expect(withChoices).toContain('short warm confirmation');
-    expect(withChoices).toContain('offered at more than one place');
-    expect(withChoices).toContain('which');
     expect(withChoices).toContain(
       'replaces the one about ending with exactly one question',
     );
@@ -569,5 +664,43 @@ describe('career chat prompts', () => {
       'The real first-term subjects of this career at São Paulo institutions are listed below, with their sources. When',
     );
     expect(prompt).toContain('What you know, and its limits:');
+  });
+
+  it('both chats know the subjects the person tried, as information, and say nothing without any', () => {
+    const studied = [
+      {
+        name: 'Cálculo',
+        done: 3,
+        made: 6,
+        stuck: 'Limites',
+        feeling: { chips: ['difícil'], text: 'gostei das contas' },
+        suggestion: 'rever_capitulo' as const,
+      },
+      {
+        name: 'Física',
+        done: 1,
+        made: 6,
+        stuck: null,
+        feeling: null,
+        suggestion: null,
+      },
+    ];
+    const line =
+      '- Cálculo: 3 of 6 chapters; hardest: Limites; felt: difícil, gostei das contas; your suggestion when it ended: rever_capitulo\n- Física: 1 of 6 chapters';
+
+    expect(careerChatInstructions(direito(), undefined, studied)).toContain(
+      line,
+    );
+    expect(
+      choosingInstructions(
+        [{ slug: 'direito', profession: direito() }],
+        undefined,
+        [],
+        studied,
+      ),
+    ).toContain(line);
+    expect(careerChatInstructions(direito())).not.toContain(
+      'already tried in the app',
+    );
   });
 });

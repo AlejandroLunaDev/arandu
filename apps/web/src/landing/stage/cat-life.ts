@@ -35,8 +35,17 @@ const READ_Z = -0.05;
 const READ: [number, number] = [18, 28];
 /** Seconds he sleeps. */
 const SLEEP: [number, number] = [40, 80];
+/** Seconds a doze takes, lying down and then shutting his eyes, before the dream opens. */
+const DOZE: [number, number] = [0.6, 0.5];
 const LINE = 1.3;
 const LINES = 5;
+
+/** At the pompom: how far right of it he stands (m), how many times he leaps up at it, how high (m), and how long (s)
+ *  he stays before he goes back to his place. */
+const PLAY_SIDE = 0.15;
+const PLAY_LEAPS = 3;
+const PLAY_LEAP = 0.35;
+const PLAY_REST = 1.2;
 
 /** How small his toy shows while he carries it. */
 export const CARRY = 0.5;
@@ -46,6 +55,9 @@ const AHEAD = 0.12;
 const LEAP_UP = 1.5;
 /** How far (m) from the screen's sides he keeps his feet. */
 const ROOM = 0.25;
+/** How much faster than his stroll he trots off the screen, and how far (m) past its right side he goes. */
+const HURRY = 5;
+const PAST = 0.5;
 
 const FACE_CAMERA = -Math.PI / 2;
 const RIGHT = 0;
@@ -92,6 +104,16 @@ export type Life = {
   poke(): void;
   /** His toy was thrown, in room i: he goes to fetch it. */
   fetch(room: number, toy: THREE.Object3D): void;
+  /** Something swings over the floor of room i, `bob` (its room's frame, kept up to date): he goes under it to play. */
+  play(room: number, bob: THREE.Vector3): void;
+  /** He gets down to the floor and trots off the screen's `side` (right unless told); then done. Nothing stops him. */
+  exit(done: () => void, side?: "left" | "right"): void;
+  /** He goes to his bed, lies down and shuts his eyes, then `asleep`; he sleeps on until wake. Nothing on the page stirs him. */
+  doze(asleep: () => void): void;
+  /** Out of a doze: he opens his eyes and gets up. */
+  wake(): void;
+  /** Just entered: he trots in from off the screen's `from` side to his seat. */
+  comeIn(from: "left" | "right"): void;
   /** One frame: idle is how long the page has been quiet, in seconds. */
   update(dt: number, idle: number): void;
   dispose(): void;
@@ -152,6 +174,12 @@ export function makeLife(rooms: Room[], world: (room: number) => RoomPhysics | n
   let stop = false;
   let leaving = false;
   let busy = false;
+  let exiting = false;
+  /** In a doze the page asked for (doze), until wake. */
+  let dozing = false;
+  /** Under the swinging pompom, at play. */
+  let playing = false;
+  let speed = SPEED;
   let rest = 0;
   let last = "";
   let sitTo = 1;
@@ -178,6 +206,7 @@ export function makeLife(rooms: Room[], world: (room: number) => RoomPhysics | n
     stop = false;
     calm = true;
     busy = false;
+    dozing = false;
     sitTo = 1;
     lidsTo = 0;
     earsTo = 0;
@@ -252,7 +281,7 @@ export function makeLife(rooms: Room[], world: (room: number) => RoomPhysics | n
     yield* stand();
     yield* face(dx >= 0 ? RIGHT : LEFT);
     for (let done = 0; done < far;) {
-      const step = Math.min(SPEED * dt, far - done);
+      const step = Math.min(speed * dt, far - done);
       done += step;
       pose.pos.x += (dx * step) / far;
       pose.pos.z += (dz * step) / far;
@@ -441,6 +470,31 @@ export function makeLife(rooms: Room[], world: (room: number) => RoomPhysics | n
     } finally {
       lidsTo = 0;
       lieTo = 0;
+    }
+  }
+
+  /** sleep's way down, for the dream: `asleep` once his eyes are shut (or the doze is cut short), then he sleeps on. */
+  function* dozeOff(r: Room, asleep: () => void): Doing {
+    let told = false;
+    try {
+      // He hurries, as to a walk-off: the person is waiting on him.
+      speed = SPEED * HURRY;
+      if (r.bed) yield* goTo(r, r.bed.at.clone());
+      speed = SPEED;
+      yield* sitDown(r.face);
+      lieTo = 1;
+      yield* pause(DOZE[0]);
+      lidsTo = 1;
+      yield* pause(DOZE[1]);
+      told = true;
+      asleep();
+      for (;;) yield;
+    } finally {
+      speed = SPEED;
+      lidsTo = 0;
+      lieTo = 0;
+      // Cut short by a walk-off (a tap on the nav while he dozes), the app is leaving: no dream to open.
+      if (!told && !exiting) asleep();
     }
   }
 
@@ -652,6 +706,54 @@ export function makeLife(rooms: Room[], world: (room: number) => RoomPhysics | n
     }
   }
 
+  /**
+   * The pompom swung: eyes on it, he goes under it, on its right (Sophia comes at it from the left), and leaps at it a
+   * few times; a moment after, he walks back to his place and sits.
+   */
+  function* play(r: Room, bob: THREE.Vector3): Doing {
+    playing = true;
+    pose.look = bob;
+    try {
+      yield* walkTo(clamp(bob.x + PLAY_SIDE, r.walk.from + PLAY_SIDE, r.walk.to));
+      for (let i = 0; i < PLAY_LEAPS; i++) {
+        yield* jump(pose.pos.clone(), PLAY_LEAP);
+        yield* pause(0.2);
+      }
+      pose.look = null;
+      yield* pause(PLAY_REST);
+      yield* walkTo(r.seat.position.x, r.seat.position.z);
+      yield* sitDown(r.face);
+    } finally {
+      playing = false;
+      pose.look = null;
+    }
+  }
+
+  function* trotOff(r: Room, done: () => void, side: "left" | "right"): Doing {
+    try {
+      speed = SPEED * HURRY;
+      const floor = new THREE.Vector3(pose.pos.x, r.ground ?? 0, r.front ?? pose.pos.z);
+      if (Math.abs(pose.pos.y - floor.y) > 0.05) yield* goTo(r, floor);
+      const edges = world(room)?.edges();
+      const out = side === "left" ? (edges?.left ?? pose.pos.x - 4) - PAST : (edges?.right ?? pose.pos.x + 4) + PAST;
+      yield* walkTo(out, pose.pos.z);
+      // Something in his way he could not hop: he goes on past it, out of sight.
+      yield* plod(out, pose.pos.z);
+    } finally {
+      speed = SPEED;
+      done();
+    }
+  }
+
+  function* trotIn(r: Room): Doing {
+    try {
+      speed = SPEED * HURRY;
+      yield* home(r);
+    } finally {
+      speed = SPEED;
+    }
+  }
+
   /** What he does next, never the same twice in a row; off the plank, he first climbs back. */
   const choose = (): Doing => {
     const r = rooms[room]!;
@@ -701,17 +803,57 @@ export function makeLife(rooms: Room[], world: (room: number) => RoomPhysics | n
       if (job && calm) stop = true;
     },
     poke() {
-      if (room < 0 || busy || leaving) return;
+      if (room < 0 || busy || leaving || exiting) return;
       end();
       job = startle();
       calm = false;
     },
+    doze(asleep) {
+      const r = rooms[room];
+      if (!r || busy || leaving || exiting || still) return asleep();
+      end();
+      job = dozeOff(r, asleep);
+      calm = false;
+      dozing = true;
+    },
+    wake() {
+      if (dozing) end();
+    },
     fetch(i, toy) {
       const w = world(i);
-      if (i !== room || !w || busy || leaving || still) return;
+      if (i !== room || !w || busy || leaving || still || exiting) return;
       end();
       job = fetch(rooms[i]!, w, toy);
       // The pointer that threw it does not call him off it.
+      calm = false;
+    },
+    play(i, bob) {
+      if (i !== room || playing || busy || leaving || still || exiting || fetching) return;
+      end();
+      job = play(rooms[i]!, bob);
+      calm = false;
+    },
+    exit(done, side = "right") {
+      if (exiting) return;
+      if (room < 0 || still) {
+        done();
+        return;
+      }
+      exiting = true;
+      end();
+      job = trotOff(rooms[room]!, done, side);
+      calm = false;
+    },
+    comeIn(from) {
+      if (room < 0 || still) return;
+      const r = rooms[room]!;
+      const edges = world(room)?.edges();
+      const x = from === "left" ? (edges?.left ?? pose.pos.x - 4) - PAST : (edges?.right ?? pose.pos.x + 4) + PAST;
+      // Placed now, before a frame shows him on his seat.
+      pose.pos.set(x, r.ground ?? 0, r.front ?? pose.pos.z);
+      pose.sit = 0;
+      end();
+      job = trotIn(r);
       calm = false;
     },
     update(step, idle) {

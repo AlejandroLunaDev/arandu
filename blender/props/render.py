@@ -24,6 +24,7 @@ BOOKS, srgb = BUILD["BOOKS"], BUILD["srgb"]
 
 FRONT = Vector((0.35, -1.0, 0.3))  # from the front, a little to the right and above
 BELOW = Vector((0.35, -1.0, -0.12))  # a hanging lamp is seen from under it
+STRAIGHT = Vector((0.0, -1.0, 0.0))  # square on, for the app's own UI (the bottom nav's signpost)
 SHOTS = {  # file name: objects in the shot, direction from the shot toward the camera
     "books": (list(BOOKS), FRONT),
     "shelf-large": (["ShelfLarge"], FRONT),
@@ -38,6 +39,18 @@ SHOTS = {  # file name: objects in the shot, direction from the shot toward the 
     "ball": (["Ball"], FRONT),
     "paw": (["Paw"], FRONT),
     "fish": (["Fish"], FRONT),
+    "mouse": (["Mouse"], FRONT),
+    "caixa-comum": (["CaixaComum", "CaixaComumLid"], FRONT),
+    "caixa-media": (["CaixaMedia", "CaixaMediaLid"], FRONT),
+    "caixa-premium": (["CaixaPremium", "CaixaPremiumLid"], FRONT),
+    "head": (["Head"], FRONT),
+    "marcador": (["Marcador"], FRONT),
+    "signpost": (["Signpost"], STRAIGHT),
+    "sign-board": (["SignBoard"], STRAIGHT),
+    "carimbo": (["Carimbo"], FRONT),
+    "picture-light": (["PictureLight"], FRONT),
+    "wall-sconce": (["WallSconce"], FRONT),
+    "globe-sconce": (["GlobeSconce"], FRONT),
 }
 BOOK_COLORS = {  # the landing's book colors
     "BookThick": "#6B3FA0", "Book": "#B97F22", "BookShort": "#9B72CF",
@@ -114,7 +127,9 @@ def sun(name, toward, strength):
     return obj
 
 
-def render_all():
+def render_all(only=None, shoot=None):
+    """Render every shot, or only the ones named in `only`. shoot(file, objs), when given, renders a framed shot in
+    place of the one still (swim.py renders the fish's frames)."""
     scene, r = bpy.context.scene, bpy.context.scene.render
     BUILD["build"]()
     dress_books()
@@ -143,12 +158,17 @@ def render_all():
         background.inputs["Strength"].default_value = 0.6
         os.makedirs(OUT, exist_ok=True)
         for file, (names, toward) in SHOTS.items():
+            if only and file not in only:
+                continue
             objs = [bpy.data.objects[n] for n in names]
             if "LampPendantCord" in names:
                 bpy.data.objects["LampPendantCord"].scale.z = 0.35
             for o in scene.objects:
                 o.hide_render = o not in objs and o not in lights
             frame(cam, [o for o in objs if o.type == "MESH"], toward)
+            if shoot:
+                shoot(file, objs)
+                continue
             r.filepath = os.path.join(OUT, file + ".png")
             bpy.ops.render.render(write_still=True)
             print("Props: rendered", r.filepath)

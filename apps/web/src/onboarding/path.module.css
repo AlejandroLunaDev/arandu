@@ -1,4 +1,4 @@
-/* O11-O21: the first semester, the rhythm, the first stop and the sign-up. Compact scale: 14px text, 8-12px radii. */
+/* O11-O21: the first semester, the rhythm, the first chapter and the sign-up. Compact scale: 14px text, 8-12px radii. */
 
 .card {
   display: flex;
@@ -31,6 +31,16 @@
   color: var(--ink-900);
   font: 800 20px/1 var(--font-bricolage), var(--font-display);
   letter-spacing: -0.01em;
+}
+
+/* P7: the lesson's own title, over the chapter's topic. */
+.lessonTitle {
+  margin: 6px 0 0;
+  color: var(--violet-200);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 18px;
+  text-wrap: balance;
 }
 
 .meta {
@@ -157,7 +167,7 @@
   line-height: 18px;
 }
 
-/* The stop's header: close, progress, the "primeira parada" tag. */
+/* The chapter's header: close, progress, and the lives or the "amostra" tag. */
 .top {
   display: flex;
   flex: none;
@@ -198,32 +208,6 @@
   inset: -6px;
 }
 
-.progress {
-  flex: 1;
-  height: 10px;
-  overflow: hidden;
-  border: 0;
-  border-radius: 99px;
-  background: var(--ink-800);
-  appearance: none;
-}
-
-.progress::-webkit-progress-bar {
-  background: var(--ink-800);
-}
-
-.progress::-webkit-progress-value {
-  border-radius: 99px;
-  background: var(--amber-400);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--amber-400) 50%, transparent);
-  transition: width 0.3s;
-}
-
-.progress::-moz-progress-bar {
-  border-radius: 99px;
-  background: var(--amber-400);
-}
-
 .first {
   flex: none;
   padding: 3px 8px;
@@ -234,8 +218,8 @@
   font-weight: 600;
 }
 
-/* The stop fills the screen, so an exercise's button sits at the bottom like every other step's. */
-.stop {
+/* The chapter fills the screen, so an exercise's button sits at the bottom like every other step's. */
+.chapter {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -272,25 +256,9 @@
   text-wrap: balance;
 }
 
-/* O14's page: Arandu reads perched on its top edge. */
-.page {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin: 72px 0 0;
-  padding: 24px 22px 20px;
-  border: 2px solid var(--violet-400);
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--ink-900) 55%, transparent);
-  box-shadow: 0 0 28px color-mix(in srgb, var(--violet-400) 18%, transparent);
-}
-
-.page p {
-  margin: 0;
-  font-size: 16px;
-  line-height: 25px;
-  white-space: pre-line;
+/* O14: the card's caption and title, over Arandu's words. */
+.cardHead {
+  padding: 12px 16px 0;
 }
 
 /* 28px, its hit area grown to 44px by an invisible ring. */
@@ -351,7 +319,7 @@
   text-align: center;
 }
 
-/* O15-O18's ledge: a prop and Arandu, between the exercise and its button. */
+/* Arandu, sitting between the exercise and its button. */
 .stage {
   position: relative;
   flex: none;
@@ -359,28 +327,6 @@
   height: 178px;
   margin: 8px -16px 0;
   pointer-events: none;
-}
-
-.ledge {
-  position: absolute;
-  right: 16px;
-  bottom: 0;
-  left: 16px;
-  height: 8px;
-  border-radius: 4px;
-  background: var(--ink-800);
-  box-shadow: 0 4px 0 var(--ink-900);
-}
-
-.prop {
-  position: absolute;
-  bottom: 6px;
-  left: 184px;
-  width: auto;
-  height: auto;
-  max-height: 104px;
-  object-fit: contain;
-  object-position: 50% 100%;
 }
 
 .stageCat {
@@ -399,17 +345,17 @@
 }
 
 /* An answer's state once checked: right is green, wrong red. */
-.stop [data-state="ok"] {
+.chapter [data-state="ok"] {
   border-color: var(--success) !important;
   background: color-mix(in srgb, var(--success) 14%, transparent) !important;
 }
 
-.stop [data-state="no"] {
+.chapter [data-state="no"] {
   border-color: var(--error) !important;
   background: color-mix(in srgb, var(--error) 14%, transparent) !important;
 }
 
-.stop [data-state="done"] {
+.chapter [data-state="done"] {
   opacity: 0.4;
 }
 
@@ -556,7 +502,7 @@
   line-height: 21px;
 }
 
-/* O19: the stop is done. */
+/* O19: the chapter is done. */
 .done {
   display: flex;
   flex-direction: column;
@@ -685,7 +631,7 @@
   margin: 12px 16px 0;
 }
 
-/* The novelos left, in a stop off the onboarding (P4-P6). */
+/* The lives left, in a lesson off the onboarding (P4-P6). */
 .lives {
   display: flex;
   flex: none;
@@ -694,14 +640,14 @@
 }
 
 .lives img {
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   object-fit: contain;
 }
 
+/* No lives left: the cat head goes grey. */
 .lives img[data-off] {
-  opacity: 0.2;
-  filter: grayscale(1);
+  filter: grayscale(1) brightness(0.6);
 }
 
 .lives b {
@@ -772,4 +718,176 @@
 .slot:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+
+/* toque_no_trecho: the sentence's segments, each a tap target that still reads as one sentence. */
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+}
+
+.segment {
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1.5px dashed var(--ink-600);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: 500 15px/1.4 var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.segment[aria-pressed="true"] {
+  border-style: solid;
+  border-color: var(--violet-400);
+  background: var(--violet-900);
+}
+
+/* monte_a_frase: the line being built, over the word bank. */
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 6px;
+  min-height: 92px;
+  margin: 0;
+  padding: 10px;
+  border: 1.5px solid var(--ink-700);
+  border-radius: 12px;
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* na_grade and separe_nas_cestas: places to drop the picked item, each holding what was put there. */
+.baskets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.grid > b {
+  align-self: center;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.place {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 96px;
+  padding: 8px;
+  border: 1.5px solid var(--ink-700);
+  border-radius: 12px;
+}
+
+/* The whole place is the drop button; its items sit over it. */
+.placeName {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 8px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--violet-200);
+  font: 700 13px/1.2 var(--font-body);
+  cursor: pointer;
+}
+
+.placeName:disabled {
+  cursor: default;
+}
+
+.placeName:not(:disabled) {
+  background: color-mix(in srgb, var(--violet-900) 40%, transparent);
+}
+
+.baskets .placed {
+  margin-top: 22px;
+}
+
+.placed {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* explique_para_o_arandu: the person's own words, then what Arandu read in them. */
+.explain {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1.5px solid var(--ink-700);
+  border-radius: 12px;
+  background: var(--ink-850);
+  color: var(--text);
+  font: 400 16px/1.45 var(--font-body);
+  resize: vertical;
+}
+
+.explain:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.explained {
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.ideas {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ideas li {
+  display: flex;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* A ring for an idea left out, a check for one the person said. */
+.ideas li::before {
+  flex: none;
+  width: 18px;
+  content: "○";
+  color: var(--ink-500);
+  text-align: center;
+}
+
+.ideas li[data-got] {
+  color: var(--text);
+}
+
+.ideas li[data-got]::before {
+  content: "✓";
+  color: var(--success);
+  font-weight: 800;
 }

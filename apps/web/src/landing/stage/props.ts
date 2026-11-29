@@ -18,8 +18,10 @@ export type PropName =
   | "LampMushroom"
   | "LampPendant"
   | "PlantPot"
+  | "PlantFloor"
   | "YarnBall"
   | "Ball"
+  | "BookPompom"
   | "BookOpen"
   | "Desk"
   | "Notebook"
@@ -36,14 +38,24 @@ export type PropName =
   | "PencilCup"
   | "Mug"
   | "NeonSign"
+  | "NeonApp"
+  | "NeonDemo"
   | "StringLights"
+  | "StringLightsShort"
+  | "Rug"
+  | "EndTable"
   | "FarolSantander"
   | "FrameTall"
   | "FrameSquare"
   | "Tv"
   | "SideTable"
   | "GithubPlaque"
-  | "MottoSign";
+  | "MottoSign"
+  | "Carimbo"
+  | "PictureLight"
+  | "WallSconce"
+  | "GlobeSconce"
+  | "LedBar";
 
 /** A book's dress: the token names of its cover and of its print (title and bands). */
 export type BookLook = { cover: string; band: string };
@@ -89,6 +101,8 @@ export const DESK_TOP = 0.98;
 export const SOFA_SEAT = 0.61;
 /** The top of the round side table beside the sofa (build.py, SIDE_TABLE). */
 export const SIDE_TABLE_TOP = 0.55;
+/** The height (m) of the small round table's top (build.py, END_TABLE). */
+export const END_TABLE_TOP = 0.52;
 
 // The colliders of the props that are not books or shelves, measured from blender/props/build.py.
 // They follow each mesh closely enough to stand, tip and roll like it; the heavy parts are the bases.
@@ -129,6 +143,8 @@ const SHAPES: Partial<Record<PropName, Shape[]>> = {
     cylinder(0.08, 0, SIDE_TABLE_TOP - 0.035, 0),
     box(0.4, SIDE_TABLE_TOP, SIDE_TABLE_TOP + 0.16, 0.009, 0, 0, -0.06),
   ],
+  // The small round table: its top and its column.
+  EndTable: [cylinder(0.2, END_TABLE_TOP - 0.03, END_TABLE_TOP, 0), cylinder(0.03, 0, END_TABLE_TOP - 0.03, 0)],
   Sofa: [
     box(1.17, 0.105, 0.415, 0.535, 0),
     ...[-1, 1].flatMap((sx) => [
@@ -170,11 +186,24 @@ export type Kit = {
   wear(open: THREE.Object3D, book: THREE.Object3D): void;
   /** Width (x), height (y) and depth (z) of a prop, in metres. */
   size(name: PropName): THREE.Vector3;
+  /**
+   * A finished book's library stamp, inked in green, laid on the dressed book (its own frame, the Carimbo's
+   * proportions): "CONCLUÍDO" across its front cover, or a round seal low on its spine, for the shelf.
+   */
+  imprint(book: THREE.Object3D, on: "cover" | "spine"): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
+  /** The GitHub plaque with words burnt into its face instead of the mark: the Quarto's league. Not a link. */
+  plaque(text: string): THREE.Object3D;
+  /**
+   * The wash an LED bar paints on the wall under its shelf: a unit square, scaled to the bar's length and the wash's
+   * height, brightest along its top edge. Painted, not lit: a real light per bar slowed phones down.
+   */
+  wash(): THREE.Mesh;
   /** The colliders of a prop. A shelf's is its plank alone. */
   shapes(name: PropName): Shape[];
   tick(time: number): void;
   dispose(): void;
 };
+
 
 // The plant's vertices carry "_sway": 0 at the pot, 1 at the vine tips.
 const SWAY_HEAD = /* glsl */ `
@@ -191,11 +220,18 @@ const GLOW: Record<string, [string, number]> = {
   NeonTube: ["cream-50", 2.2],
   NeonBorder: ["error", 2.6],
   StringBulb: ["amber-200", 1.8],
+  SconceGlass: ["amber-100", 1.1],
+  LedDiffuser: ["amber-300", 2],
 };
 /** The screens give their own light and take none: no lamp leaves a spot on a screen that is on. */
 const SCREENS: Record<string, string> = { TvScreen: "violet-950" };
 /** What the notebook's screen shows from across the room: a capture of the portfolio it opens. */
 const NOTEBOOK_SHOT = "/img/portfolio.webp";
+/** How much a finished book's stamp carries its own light (Kit.imprint). */
+const STAMP_GLOW = 0.9;
+/** The LED bars' wash on the wall (Kit.wash): its texture's side (px) and how strongly it adds its warm light. */
+const WASH_TEXTURE = 64;
+const WASH_STRENGTH = 0.32;
 /** How much the photos carry their own light, so they read in the dark room. */
 const FRAME_GLOW = 0.35;
 /** The frames' pictures: Wikimedia Commons photos of universities, credited when the camera closes in on them (stage.tsx). */
@@ -253,7 +289,7 @@ export function makeKit(gltf: GLTF): Kit {
   const protos = new Map<string, THREE.Object3D>();
   for (const child of gltf.scene.children) protos.set(child.name, child);
 
-  const owned: Array<THREE.Material | THREE.Texture> = [];
+  const owned: Array<THREE.Material | THREE.Texture | THREE.BufferGeometry> = [];
   const time = { value: 0 };
 
   gltf.scene.traverse((o) => {
@@ -345,18 +381,24 @@ export function makeKit(gltf: GLTF): Kit {
     return p;
   };
 
-  const sizes = new Map<string, THREE.Vector3>();
-  const size = (name: PropName) => {
-    let s = sizes.get(name);
-    if (!s) {
+  const boxes = new Map<string, THREE.Box3>();
+  const box = (name: PropName) => {
+    let b = boxes.get(name);
+    if (!b) {
       const p = proto(name);
       const saved = p.position.clone();
       p.position.set(0, 0, 0);
       p.updateMatrixWorld(true);
-      s = new THREE.Box3().setFromObject(p).getSize(new THREE.Vector3());
+      b = new THREE.Box3().setFromObject(p);
       p.position.copy(saved);
-      sizes.set(name, s);
+      boxes.set(name, b);
     }
+    return b;
+  };
+  const sizes = new Map<string, THREE.Vector3>();
+  const size = (name: PropName) => {
+    let s = sizes.get(name);
+    if (!s) sizes.set(name, (s = box(name).getSize(new THREE.Vector3())));
     return s;
   };
 
@@ -454,18 +496,114 @@ export function makeKit(gltf: GLTF): Kit {
         g.lineWidth = w * 0.012;
         g.strokeRect(w * 0.08, h * 0.06, w * 0.84, h * 0.88);
         g.translate(w / 2, h * 0.5);
-        write(g, career, w * 0.3, w * 0.74);
+        // A title of several words that would shrink past reading on one line goes on two (the tower's chapters).
+        const lines = spineLines(g, career, w * 0.3, w * 0.53);
+        const size = lines.length === 1 ? w * 0.3 : w * 0.2;
+        lines.forEach((line, i) => {
+          g.save();
+          g.translate(0, (i - (lines.length - 1) / 2) * size * 1.15);
+          write(g, line, size, w * 0.74);
+          g.restore();
+        });
         return;
       }
       g.fillRect(w * 0.12, h * 0.14, w * 0.76, h * 0.01);
       g.fillRect(w * 0.12, h * 0.46, w * 0.76, h * 0.01);
       g.translate(w / 2, h * 0.3);
-      write(g, career, w * 0.17, w * 0.76);
+      // A long title goes on two lines, so a book held up close (shelf-scene.ts) can be read.
+      const lines = spineLines(g, career, w * 0.17, w * 0.76);
+      const size = lines.length === 1 ? w * 0.17 : w * 0.12;
+      lines.forEach((line, i) => {
+        g.save();
+        g.translate(0, (i - (lines.length - 1) / 2) * size * 1.15);
+        write(g, line, size, w * 0.76);
+        g.restore();
+      });
     });
     // Named as the blanks' materials, so an open copy of the book can wear them too.
     spine.name = "BookSpine";
     covers.name = "BookCover";
     return { spine, covers };
+  };
+
+  // The stamp's two marks, drawn once in the palette's green (done, not an error), worn a little as ink is: rubber never
+  // inks evenly.
+  const stamps = new Map<"cover" | "spine", THREE.CanvasTexture>();
+  const stampArt = (on: "cover" | "spine") => {
+    let map = stamps.get(on);
+    if (map) return map;
+    const canvas = document.createElement("canvas");
+    canvas.width = on === "cover" ? 600 : 256;
+    canvas.height = on === "cover" ? 250 : 256;
+    const g = canvas.getContext("2d");
+    if (!g) throw new Error("No 2D canvas for the stamp");
+    const w = canvas.width;
+    const h = canvas.height;
+    g.strokeStyle = g.fillStyle = tokenValue("success");
+    g.lineCap = g.lineJoin = "round";
+    if (on === "cover") {
+      g.lineWidth = 14;
+      g.beginPath();
+      g.roundRect(10, 10, w - 20, h - 20, 22);
+      g.stroke();
+      g.lineWidth = 4;
+      g.beginPath();
+      g.roundRect(30, 30, w - 60, h - 60, 12);
+      g.stroke();
+      g.translate(w / 2, h / 2 + 4);
+      write(g, "CONCLUÍDO", 118, w - 110);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+    } else {
+      g.lineWidth = 18;
+      g.beginPath();
+      g.arc(w / 2, h / 2, 112, 0, Math.PI * 2);
+      g.stroke();
+      g.lineWidth = 5;
+      g.beginPath();
+      g.arc(w / 2, h / 2, 86, 0, Math.PI * 2);
+      g.stroke();
+      g.lineWidth = 24;
+      g.beginPath();
+      g.moveTo(78, 132);
+      g.lineTo(114, 168);
+      g.lineTo(180, 94);
+      g.stroke();
+    }
+    g.globalCompositeOperation = "destination-out";
+    for (let i = 0; i < (w * h) / 160; i++) {
+      g.globalAlpha = Math.random() * 0.8;
+      g.beginPath();
+      g.arc(Math.random() * w, Math.random() * h, 0.6 + Math.random() * 2.4, 0, Math.PI * 2);
+      g.fill();
+    }
+    map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 4;
+    owned.push(map);
+    stamps.set(on, map);
+    return map;
+  };
+  // Laid just off the face, in the book's own frame: its front cover faces +X (held up, it turns to the camera), its
+  // spine +Z (on the shelf). On the cover, under the title, tilted as a stamp lands; on the spine, under its low band.
+  const imprint = (book: THREE.Object3D, on: "cover" | "spine") => {
+    const b = box(book.userData.prop as PropName);
+    const tall = b.max.y - b.min.y;
+    const map = stampArt(on);
+    // It carries a little of its own light, so it reads on a dark shelf.
+    const material = new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: tokenColor("success"), emissiveIntensity: STAMP_GLOW, transparent: true, depthWrite: false, roughness: 0.9 });
+    if (on === "spine") {
+      const side = Math.min((b.max.x - b.min.x) * 0.8, tall * 0.13);
+      owned.push(material);
+      const seal = new THREE.Mesh(new THREE.PlaneGeometry(side, side), material);
+      seal.position.set((b.min.x + b.max.x) / 2, b.min.y + tall * 0.068, b.max.z + 0.0008);
+      return seal;
+    }
+    const width = (b.max.z - b.min.z) * 0.72;
+    const mark = new THREE.Mesh(new THREE.PlaneGeometry(width, width * 0.42), material);
+    mark.position.set(b.max.x + 0.0008, b.min.y + tall * 0.34, (b.min.z + b.max.z) / 2);
+    mark.rotation.set(0, Math.PI / 2, 0);
+    mark.rotateZ(0.16);
+    return mark;
   };
 
   const clothe = (o: THREE.Object3D, d: { spine: THREE.Material; covers: THREE.Material }) =>
@@ -512,6 +650,69 @@ export function makeKit(gltf: GLTF): Kit {
     });
   };
 
+  const plaque = (text: string) => {
+    const o = make("GithubPlaque");
+    const map = woodFace(0.336, 0.126, (g, w, h, font) => {
+      g.textAlign = "center";
+      g.font = `600 ${h * 0.56}px ${font}`;
+      const fit = Math.min(1, (w * 0.86) / g.measureText(text).width);
+      g.font = `600 ${h * 0.56 * fit}px ${font}`;
+      g.fillText(text, w / 2, h * 0.54);
+    });
+    const face = new THREE.MeshStandardMaterial({
+      name: "PlaqueArt",
+      map,
+      roughness: 0.7,
+      emissive: tokenColor("cream-50"),
+      emissiveMap: map,
+      emissiveIntensity: FRAME_GLOW,
+    });
+    owned.push(map, face);
+    o.traverse((m) => {
+      if (m instanceof THREE.Mesh && m.material.name === "PlaqueArt") m.material = face;
+    });
+    o.userData.text = text;
+    return o;
+  };
+
+  // One texture, material and square for every wash: down from the bar it fades out, and toward the bar's ends too.
+  let washing: { geometry: THREE.PlaneGeometry; material: THREE.MeshBasicMaterial } | null = null;
+  const wash = () => {
+    if (!washing) {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = WASH_TEXTURE;
+      const g = canvas.getContext("2d");
+      if (!g) throw new Error("No 2D canvas for a shelf's wash");
+      const lit = tokenValue("cream-50");
+      const down = g.createLinearGradient(0, 0, 0, WASH_TEXTURE);
+      down.addColorStop(0, lit);
+      down.addColorStop(1, "transparent");
+      g.fillStyle = down;
+      g.fillRect(0, 0, WASH_TEXTURE, WASH_TEXTURE);
+      const across = g.createLinearGradient(0, 0, WASH_TEXTURE, 0);
+      across.addColorStop(0, "transparent");
+      across.addColorStop(0.2, lit);
+      across.addColorStop(0.8, lit);
+      across.addColorStop(1, "transparent");
+      g.globalCompositeOperation = "destination-in";
+      g.fillStyle = across;
+      g.fillRect(0, 0, WASH_TEXTURE, WASH_TEXTURE);
+      const map = new THREE.CanvasTexture(canvas);
+      const material = new THREE.MeshBasicMaterial({
+        color: tokenColor("amber-200"),
+        map,
+        transparent: true,
+        opacity: WASH_STRENGTH,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const geometry = new THREE.PlaneGeometry(1, 1);
+      owned.push(map, material, geometry);
+      washing = { geometry, material };
+    }
+    return new THREE.Mesh(washing.geometry, washing.material);
+  };
+
   const open = (dressed: THREE.Object3D) => {
     const o = make("BookOpen");
     wear(o, dressed);
@@ -525,6 +726,9 @@ export function makeKit(gltf: GLTF): Kit {
     open,
     wear,
     size,
+    imprint,
+    plaque,
+    wash,
     shapes,
     tick(t) {
       time.value = t;

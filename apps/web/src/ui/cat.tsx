@@ -9,9 +9,11 @@ import styles from "./ui.module.css";
 const STILL: Record<CatMood, string> = {
   sit: "sitting",
   lie: "lying",
+  sleep: "lying",
   read: "looking-down",
   hop: "paws-up",
   stand: "standing",
+  walk: "standing",
   surprised: "paws-up",
   angry: "standing",
   sad: "lying",

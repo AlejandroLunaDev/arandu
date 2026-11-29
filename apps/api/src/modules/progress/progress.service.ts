@@ -1,21 +1,47 @@
 import type {
   Achievement,
+  AchievementCode,
+  BookClosing,
   BookProgress,
   BookReflection,
+  BookReflectionRequest,
   Home,
 } from '@arandu/contracts';
-import { Injectable } from '@nestjs/common';
-import { achievementsOf, addDays } from './progress.logic.js';
-import { ProgressRepository } from './progress.repository.js';
+import { AiModelError, AiOutputError, AiService } from '@nestjs/ai';
+import { Injectable, Logger } from '@nestjs/common';
+import { z } from 'zod';
+import { isAbusive } from '../arandu/arandu.safety.js';
+import { closingInstructions } from './closing.prompt.js';
+import { achievementsOf, addDays, progressOf } from './progress.logic.js';
+import { DEMO_CHAPTERS, ProgressRepository } from './progress.repository.js';
 import { subjectNotFound } from './progress.errors.js';
-import { LESSONS } from '../paths/lessons.logic.js';
+import { lessonOpen } from '../paths/lessons.logic.js';
 
-/** The home (S1, K1), each book's path (P1, K3) and the achievements (K4), all derived from the stops finished. */
+// The suggestion comes first, so the model decides the way before it writes about it.
+const closingDraft = z.object({
+  suggestion: z.enum(['seguir', 'outra_carreira', 'rever_capitulo']),
+  chapter: z.number().int(),
+  text: z.string().min(1),
+});
+
+/** The home (S1, K1), each book's path (P1, K3) and the achievements (K4), all derived from the chapters finished. */
 @Injectable()
 export class ProgressService {
-  constructor(private readonly progress: ProgressRepository) {}
+  private readonly logger = new Logger(ProgressService.name);
 
-  async achievements(userId: string): Promise<Achievement[]> {
+  constructor(
+    private readonly progress: ProgressRepository,
+    private readonly ai: AiService,
+  ) {}
+
+  /**
+   * The whole catalog (#196). The rules first store what the history has earned, plus `now`, earned by the finish that
+   * calls this; a locked achievement carries its progress.
+   */
+  async achievements(
+    userId: string,
+    now: AchievementCode[] = [],
+  ): Promise<Achievement[]> {
     const [finishes, questions, studied] = await Promise.all([
       this.progress.finishes(userId),
       this.progress.questionTimes(userId),
@@ -24,7 +50,30 @@ export class ProgressService {
     const topics = await this.progress.topicCounts([
       ...new Set(finishes.map((f) => f.disciplineId)),
     ]);
-    return achievementsOf(finishes, topics, questions, studied);
+    const at = new Date().toISOString();
+    await this.progress.saveAchievements(userId, [
+      ...achievementsOf(finishes, topics, questions, studied),
+      ...now.map((code) => ({ code, earnedAt: at })),
+    ]);
+    const progress = progressOf(
+      finishes,
+      topics,
+      questions,
+      studied,
+      DEMO_CHAPTERS,
+    );
+    // A catalog row whose rule is not deployed yet (its migration is pushed before the merge) is left out.
+    return (await this.progress.achievementRows(userId))
+      .filter((a) => a.code in progress)
+      .map(({ earnedAt, ...a }) => {
+        const { goal, progress: done } = progress[a.code];
+        return {
+          ...a,
+          goal,
+          progress: earnedAt ? goal : done,
+          earnedAt: earnedAt?.toISOString() ?? null,
+        };
+      });
   }
 
   async home(userId: string): Promise<Home> {
@@ -34,19 +83,16 @@ export class ProgressService {
       sabedoria,
       { today, monday },
       journey,
-      questions,
       studied,
+      achievements,
     ] = await Promise.all([
       this.progress.wallet(userId),
       this.progress.finishes(userId),
       this.progress.sabedoria(userId),
       this.progress.calendar(),
       this.progress.journey(userId),
-      this.progress.questionTimes(userId),
       this.progress.studyTimes(userId),
-    ]);
-    const topics = await this.progress.topicCounts([
-      ...new Set(finishes.map((f) => f.disciplineId)),
+      this.achievements(userId),
     ]);
     const studiedDays = new Set(studied.map((f) => f.day));
     const days = Array.from({ length: 7 }, (_, i) => {
@@ -79,41 +125,120 @@ export class ProgressService {
       },
       lastStudiedOn: studied.at(-1)?.day ?? null,
       current,
-      achievements: achievementsOf(finishes, topics, questions, studied),
+      achievements: achievements.filter((a) => a.earnedAt),
     };
   }
 
-  /** The stops of a subject: done, the first one not done (current), and the rest locked. */
+  /** The chapters of a subject: done, the first one not done (current), and the rest locked. */
   /** S4: Arandu's reading of a book, never a grade. */
   async reflection(
     userId: string,
     disciplineId: number,
   ): Promise<BookReflection> {
     const book = await this.book(userId, disciplineId);
-    const { stops, questions, feeling } = await this.progress.reflection(
-      userId,
-      disciplineId,
-    );
-    const text = (topic: number) => book.stops[topic]?.text ?? '';
-    const worst = stops.reduce<(typeof stops)[number] | null>(
+    const { chapters, questions, feeling, closing } =
+      await this.progress.reflection(userId, disciplineId);
+    const text = (topic: number) => book.chapters[topic]?.text ?? '';
+    const worst = chapters.reduce<(typeof chapters)[number] | null>(
       (w, s) => (s.mistakes > (w?.mistakes ?? 0) ? s : w),
       null,
     );
-    return {
+    const reading = {
       discipline: book.discipline,
       finished:
-        book.stops.length > 0 && book.stops.every((s) => s.state === 'done'),
+        book.chapters.length > 0 &&
+        book.chapters.every((s) => s.state === 'done'),
       // shortcut: an exercise counts as one item and each mistake as one item missed; count statements and pairs
       // one by one if the reflection needs more precision.
       items: {
-        right: stops.reduce((n, s) => n + Math.max(0, s.items - s.mistakes), 0),
-        total: stops.reduce((n, s) => n + s.items, 0),
+        right: chapters.reduce(
+          (n, s) => n + Math.max(0, s.items - s.mistakes),
+          0,
+        ),
+        total: chapters.reduce((n, s) => n + s.items, 0),
       },
       questions,
-      further: stops.filter((s) => s.mistakes === 0).map((s) => text(s.topic)),
+      further: chapters
+        .filter((s) => s.mistakes === 0)
+        .map((s) => text(s.topic)),
       stuck: worst ? text(worst.topic) : null,
       feeling,
     };
+    return {
+      ...reading,
+      // Null while the book is not finished, also when chapters were added after its closing was written.
+      closing: !reading.finished
+        ? null
+        : (closing ??
+          (feeling
+            ? await this.close(
+                userId,
+                book,
+                chapters,
+                feeling,
+                questions,
+                worst,
+              )
+            : null)),
+    };
+  }
+
+  /**
+   * Arandu's closing of a finished book, written once and stored. Null when the model fails or writes something unsafe:
+   * the next read tries again.
+   */
+  private async close(
+    userId: string,
+    book: BookProgress,
+    chapters: { topic: number; mistakes: number }[],
+    feeling: BookReflectionRequest,
+    questions: number,
+    worst: { topic: number } | null,
+  ): Promise<BookClosing | null> {
+    const mistakes = (topic: number) =>
+      chapters.find((c) => c.topic === topic)?.mistakes ?? 0;
+    const where = await this.progress.institutionsOf(
+      userId,
+      book.discipline.id,
+    );
+    const prompt = `Subject: ${book.discipline.name}
+Career they are trying: ${where?.career ?? '-'}
+Institutions in São Paulo that teach it: ${where?.institutions.join(', ') || '-'}
+Chapters (number. topic: mistakes):
+${book.chapters.map((c) => `${c.index + 1}. ${c.text}: ${mistakes(c.index)}`).join('\n')}
+Questions they asked you about the cards: ${questions}
+How it felt: ${feeling.chips.join(', ') || '-'}
+In their words: ${feeling.text ?? '-'}`;
+    let draft: z.infer<typeof closingDraft>;
+    try {
+      ({ object: draft } = await this.ai.generateObject({
+        label: 'arandu-book-closing',
+        schema: closingDraft,
+        instructions: closingInstructions(),
+        prompt,
+        maxOutputTokens: 500,
+      }));
+    } catch (error) {
+      if (!(error instanceof AiModelError || error instanceof AiOutputError))
+        throw error;
+      this.logger.warn(
+        `Closing of book ${book.discipline.id} failed: ${String(error)}`,
+      );
+      return null;
+    }
+    if (isAbusive(draft.text)) return null;
+    // A chapter to go back to that is not in the book becomes the hardest one, or no going back at all.
+    const back = book.chapters[draft.chapter - 1]
+      ? draft.chapter - 1
+      : worst?.topic;
+    const closing: BookClosing =
+      draft.suggestion !== 'rever_capitulo'
+        ? { text: draft.text, suggestion: draft.suggestion, chapter: null }
+        : back === undefined
+          ? { text: draft.text, suggestion: 'seguir', chapter: null }
+          : { text: draft.text, suggestion: 'rever_capitulo', chapter: back };
+    await this.progress.saveClosing(userId, book.discipline.id, closing);
+    return closing;
   }
 
   async book(userId: string, disciplineId: number): Promise<BookProgress> {
@@ -124,17 +249,37 @@ export class ProgressService {
         .filter((f) => f.disciplineId === disciplineId)
         .map((f) => f.topic),
     );
-    const lessons = await this.progress.lessonsDone(userId, disciplineId);
+    const lessonsDone = await this.progress.lessonsDone(userId, disciplineId);
+    const lessons = (
+      state: (lesson: 1 | 2 | 3) => 'done' | 'open' | 'locked',
+    ) => ([1, 2, 3] as const).map((index) => ({ index, state: state(index) }));
     let currentFound = false;
     return {
       discipline: { id: discipline.id, name: discipline.name },
-      stops: discipline.topics.map((text, index) => {
+      chapters: discipline.topics.map((text, index) => {
         if (done.has(index))
-          return { index, text, state: 'done', lessonsDone: LESSONS };
-        const lessonsDone = lessons.get(index) ?? 0;
-        if (currentFound) return { index, text, state: 'locked', lessonsDone };
+          return { index, text, state: 'done', lessons: lessons(() => 'done') };
+        if (currentFound)
+          return {
+            index,
+            text,
+            state: 'locked',
+            lessons: lessons(() => 'locked'),
+          };
         currentFound = true;
-        return { index, text, state: 'current', lessonsDone };
+        const finished = lessonsDone.get(index) ?? new Set<number>();
+        return {
+          index,
+          text,
+          state: 'current',
+          lessons: lessons((n) =>
+            finished.has(n)
+              ? 'done'
+              : lessonOpen(n, finished)
+                ? 'open'
+                : 'locked',
+          ),
+        };
       }),
     };
   }

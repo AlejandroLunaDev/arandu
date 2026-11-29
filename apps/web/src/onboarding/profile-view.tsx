@@ -38,6 +38,7 @@ export function ProfileView({
   failed,
   onFix,
   onNext,
+  onRestart,
 }: {
   profile: AranduProfile;
   /** Arandu's answer to the last correction, or null before any. */
@@ -46,6 +47,7 @@ export function ProfileView({
   failed: boolean;
   onFix: (text: string) => void;
   onNext: () => void;
+  onRestart: () => void;
 }) {
   const { done } = useReveal(SAY);
   return (
@@ -73,17 +75,34 @@ export function ProfileView({
           </div>
         )}
       </div>
-      <footer className={`${styles.foot} ${styles.last}`}>
-        {failed && (
-          <p className={styles.error} role="alert">
-            Não consegui buscar as carreiras agora. Tenta de novo?
-          </p>
-        )}
-        <MainButton disabled={busy} onClick={onNext}>
-          Ver onde dá pra estudar
-        </MainButton>
-      </footer>
-      {done && <Composer placeholder="Corrigir ou acrescentar algo" busy={busy} onSend={onFix} />}
+      {done ? (
+        <Composer placeholder="Corrigir ou acrescentar algo" busy={busy} onSend={onFix}>
+          <footer className={`${styles.foot} ${styles.last}`}>
+            {failed && (
+              <p className={styles.error} role="alert">
+                Não consegui buscar as carreiras agora. Tenta de novo?
+              </p>
+            )}
+            <MainButton disabled={busy} onClick={onNext}>
+              Ver onde dá pra estudar
+            </MainButton>
+            <button type="button" className={styles.restart} disabled={busy} onClick={onRestart}>
+              Recomeçar a conversa
+            </button>
+          </footer>
+        </Composer>
+      ) : (
+        <footer className={`${styles.foot} ${styles.last}`}>
+          {failed && (
+            <p className={styles.error} role="alert">
+              Não consegui buscar as carreiras agora. Tenta de novo?
+            </p>
+          )}
+          <MainButton disabled={busy} onClick={onNext}>
+            Ver onde dá pra estudar
+          </MainButton>
+        </footer>
+      )}
     </main>
   );
 }

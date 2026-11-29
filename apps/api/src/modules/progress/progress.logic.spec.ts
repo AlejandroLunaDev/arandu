@@ -3,16 +3,13 @@ import {
   addDays,
   type Finish,
   dayOf,
-  MAX_NOVELOS,
   nextMidnight,
-  noveloPrice,
-  refill,
+  progressOf,
 } from './progress.logic.js';
 
 // 02:59Z is still 23:59 on the 9th in São Paulo; 03:00Z is 00:00 on the 10th.
 const BEFORE_MIDNIGHT = new Date('2026-03-10T02:59:00.000Z');
 const AT_MIDNIGHT = new Date('2026-03-10T03:00:00.000Z');
-const YESTERDAY = new Date('2026-03-09T15:00:00.000Z');
 
 describe('dayOf', () => {
   it('counts the day in São Paulo, not in UTC', () => {
@@ -29,65 +26,6 @@ describe('nextMidnight', () => {
     ['2026-12-31T12:00:00.000Z', '2027-01-01T03:00:00.000Z'],
   ])('after %s comes %s', (now, midnight) => {
     expect(nextMidnight(new Date(now)).toISOString()).toBe(midnight);
-  });
-});
-
-describe('refill', () => {
-  it('keeps the count on the same São Paulo day', () => {
-    expect(refill(1, YESTERDAY, BEFORE_MIDNIGHT)).toEqual({
-      novelos: 1,
-      at: YESTERDAY,
-    });
-  });
-
-  it('gives all novelos back once São Paulo midnight passes', () => {
-    expect(refill(0, YESTERDAY, AT_MIDNIGHT)).toEqual({
-      novelos: MAX_NOVELOS,
-      at: AT_MIDNIGHT,
-    });
-  });
-
-  it('does not reset at 03:00Z when at is already on that São Paulo day', () => {
-    const at = new Date('2026-03-10T03:30:00.000Z');
-    expect(refill(1, at, new Date('2026-03-10T20:00:00.000Z'))).toEqual({
-      novelos: 1,
-      at,
-    });
-  });
-
-  it('clamps an old 5-novelo row to 3 on the same day', () => {
-    expect(refill(5, YESTERDAY, BEFORE_MIDNIGHT)).toEqual({
-      novelos: 3,
-      at: YESTERDAY,
-    });
-  });
-
-  it('is 3 after a day change even from an old 5', () => {
-    expect(refill(5, YESTERDAY, AT_MIDNIGHT).novelos).toBe(3);
-  });
-});
-
-describe('noveloPrice', () => {
-  const day = '2026-03-10';
-  const now = new Date('2026-03-10T15:00:00.000Z');
-
-  it.each([
-    [0, 15],
-    [1, 20],
-    [2, 35],
-    [3, 50],
-    [4, 50],
-    [9, 50],
-  ])('with %i bought today the next costs %i', (bought, price) => {
-    expect(noveloPrice(bought, day, now)).toBe(price);
-  });
-
-  it('starts again at 15 on a new day', () => {
-    expect(noveloPrice(4, '2026-03-09', now)).toBe(15);
-  });
-
-  it('is 15 when nothing was ever bought', () => {
-    expect(noveloPrice(0, null, now)).toBe(15);
   });
 });
 
@@ -128,10 +66,10 @@ describe('achievementsOf', () => {
     expect(achievementsOf([], topics)).toEqual([]);
   });
 
-  it('first finish earns primeira_parada at its time, nothing else', () => {
+  it('first finish earns primeiro_capitulo at its time, nothing else', () => {
     const f = finish('2026-03-10');
     expect(achievementsOf([f], topics)).toEqual([
-      { code: 'primeira_parada', earnedAt: f.completedAt.toISOString() },
+      { code: 'primeiro_capitulo', earnedAt: f.completedAt.toISOString() },
     ]);
   });
 
@@ -295,20 +233,8 @@ describe('achievementsOf', () => {
   });
 
   describe('relampago', () => {
-    it('is the first finish with 0 relampago mistakes', () => {
-      const a = finish('2026-03-10', { relampagoMistakes: 2 });
-      const b = finish('2026-03-11', { topic: 1, relampagoMistakes: 0 });
-      const c = finish('2026-03-12', { topic: 2, relampagoMistakes: 0 });
-      expect(
-        achievementsOf([a, b, c], topics).find((x) => x.code === 'relampago'),
-      ).toEqual({ code: 'relampago', earnedAt: b.completedAt.toISOString() });
-    });
-
-    it('is not earned with mistakes or without a relampago round (null)', () => {
-      const run = [
-        finish('2026-03-10', { relampagoMistakes: 1 }),
-        finish('2026-03-11', { topic: 1, relampagoMistakes: null }),
-      ];
+    it('is never earned from the history, only by a lesson finished with no life lost (#196)', () => {
+      const run = [finish('2026-03-10', { relampagoMistakes: 0 })];
       expect(codes(achievementsOf(run, topics))).not.toContain('relampago');
     });
   });
@@ -332,13 +258,9 @@ describe('achievementsOf', () => {
     });
 
     it('is sorted among the others by earnedAt', () => {
-      const f = finish('2026-03-10', { relampagoMistakes: 0 }, 23);
+      const f = finish('2026-03-10', {}, 23);
       const list = achievementsOf([f], topics, asked(10));
-      expect(codes(list)).toEqual([
-        'curiosidade_de_gato',
-        'primeira_parada',
-        'relampago',
-      ]);
+      expect(codes(list)).toEqual(['curiosidade_de_gato', 'primeiro_capitulo']);
     });
   });
 
@@ -350,9 +272,80 @@ describe('achievementsOf', () => {
     const times = list.map((a) => a.earnedAt);
     expect(times).toEqual([...times].sort());
     expect(codes(list)).toEqual([
-      'primeira_parada',
+      'primeiro_capitulo',
       'nenhum_novelo_perdido',
       'primeiro_livro',
     ]);
+  });
+});
+
+describe('progressOf', () => {
+  const finish = (day: string, over: Partial<Finish> = {}): Finish => ({
+    disciplineId: 1,
+    topic: 0,
+    mistakes: 1,
+    relampagoMistakes: null,
+    day,
+    completedAt: new Date(`${day}T15:00:00Z`),
+    ...over,
+  });
+  const days = (...list: string[]) => list.map((day) => ({ day }));
+
+  it('starts every achievement at 0, a book at the chapters it would have', () => {
+    expect(progressOf([], new Map(), [], [], 2)).toEqual({
+      primeiro_capitulo: { progress: 0, goal: 1 },
+      nenhum_novelo_perdido: { progress: 0, goal: 1 },
+      semana_de_patinhas: { progress: 0, goal: 7 },
+      primeiro_livro: { progress: 0, goal: 2 },
+      relampago: { progress: 0, goal: 1 },
+      curiosidade_de_gato: { progress: 0, goal: 10 },
+    });
+  });
+
+  it('counts the longest run of days, so a rest never takes progress away', () => {
+    const studied = days(
+      '2026-03-01',
+      '2026-03-02',
+      '2026-03-02',
+      '2026-03-03',
+      '2026-03-04',
+      '2026-03-06',
+    );
+    expect(
+      progressOf([], new Map(), [], studied, 2).semana_de_patinhas,
+    ).toEqual({ progress: 4, goal: 7 });
+  });
+
+  it('follows the book with the most chapters finished, toward its own chapters', () => {
+    const finishes = [
+      finish('2026-03-01', { disciplineId: 1, topic: 0 }),
+      finish('2026-03-02', { disciplineId: 2, topic: 0 }),
+      finish('2026-03-03', { disciplineId: 2, topic: 1 }),
+    ];
+    const topics = new Map([
+      [1, 2],
+      [2, 3],
+    ]);
+    expect(progressOf(finishes, topics, [], [], 2).primeiro_livro).toEqual({
+      progress: 2,
+      goal: 3,
+    });
+  });
+
+  it('counts a clean chapter, the first chapter and the questions, up to their goals', () => {
+    const asked = Array.from({ length: 10 }, () => new Date());
+    const p = progressOf(
+      [
+        finish('2026-03-01', { mistakes: 0 }),
+        finish('2026-03-02', { topic: 1 }),
+      ],
+      new Map(),
+      asked,
+      [],
+      2,
+    );
+    expect(p.primeiro_capitulo).toEqual({ progress: 1, goal: 1 });
+    expect(p.nenhum_novelo_perdido).toEqual({ progress: 1, goal: 1 });
+    expect(p.curiosidade_de_gato).toEqual({ progress: 10, goal: 10 });
   });
 });

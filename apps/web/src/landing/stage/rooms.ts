@@ -21,7 +21,8 @@ export type Solid = { object: THREE.Object3D; shapes: Shape[] };
  * The hanging lamp. Its cord runs up from it to `top`, where it hangs from; the entrance lifts that
  * point by `lift`. `on` is false where the layout leaves the lamp out.
  */
-export type Pendant = Solid & { top: number; lift: number; on: boolean };
+/** `bob`: how far under its origin, in its own units, the part the pointer swings it by hangs (the lamp's shade). */
+export type Pendant = Solid & { top: number; lift: number; on: boolean; bob: number };
 
 /** The free stretch of plank around the seat: the cat's feet may go from `from` to `to`, at height `y`. */
 export type Walk = { y: number; from: number; to: number };
@@ -46,6 +47,8 @@ export type Room = {
   /** What holds them: the shelves' planks. */
   fixtures: Solid[];
   pendant: Pendant | null;
+  /** The Quarto's way into Arandu's dream: the middle of "Chat" raised on the sofa's cream pillow (build.py, SofaChat). */
+  chat?: THREE.Object3D;
   /** Where he goes to sleep, in the content (m), and the seat it is on, from one end to the other; null where he sleeps on his plank. */
   /** His bed and the stretch of it he walks; edge is the z of its front edge, where he jumps on and off. */
   bed: { at: THREE.Vector3; from: number; to: number; edge: number } | null;
@@ -61,6 +64,10 @@ export type Room = {
   walk: Walk;
   /** The books next to that stretch, which he may take down to read. */
   reads: Read[];
+  /** Where Sophia sits in this room, on its floor (content, m); none where she is not. */
+  guardian?: THREE.Vector3;
+  /** The study's subject books, out of the physics: run-stage holds one up at a tap. */
+  subjects?: THREE.Object3D[];
   /** The cat's turn about Y while he sits here. */
   face: number;
   /** Pixels per metre. */
@@ -228,9 +235,9 @@ function base(anchor: HTMLElement, face: number) {
 }
 
 /** The furniture: it holds what falls on it, like the shelves, and never moves. */
-const FURNITURE = new Set<PropName>(["Desk", "ChairGamer", "Sofa", "SideTable", "PaperBin", "Mug", "Notebook"]);
+const FURNITURE = new Set<PropName>(["Desk", "ChairGamer", "Sofa", "SideTable", "EndTable", "PaperBin", "Mug", "Notebook"]);
 /** What only dresses the room: on the wall, or on the desk, out of the physics. */
-const DECOR = new Set<PropName>(["NeonSign", "StringLights", "Tv", "FrameTall", "FrameSquare", "GithubPlaque", "MottoSign"]);
+const DECOR = new Set<PropName>(["NeonSign", "NeonApp", "NeonDemo", "StringLights", "StringLightsShort", "Rug", "Tv", "FrameTall", "FrameSquare", "GithubPlaque", "MottoSign", "PictureLight", "WallSconce", "GlobeSconce", "LedBar"]);
 /** The frames hang larger than they were modelled, to read from across the room. */
 const FRAME_SCALE = 1.3;
 
@@ -266,6 +273,21 @@ function wallAndFloor(parent: THREE.Object3D, width: number, height: number, flo
   );
   ground.rotation.x = -Math.PI / 2;
 }
+
+/**
+ * An LED bar (blender/props/build.py, shelf_led) under a shelf's front edge, along most of its length; y: the plank's
+ * underside. It sits up inside the plank, so only the light it gives shows, never the bar.
+ */
+function ledUnder(content: THREE.Object3D, kit: Kit, x: number, y: number, z: number, length: number) {
+  place(content, kit, "LedBar", x, y + LED_UNDER.tuck, z).scale.x = length * LED_UNDER.span;
+  // Its light is painted on the wall under it (Kit.wash), its top edge at the plank's underside.
+  put(content, kit.wash(), x, y - LED_UNDER.wash / 2, ON_WALL + 0.002).scale.set(length * LED_UNDER.span, LED_UNDER.wash, 1);
+}
+/**
+ * How far out from a shelf's middle the bar runs, clear of the brackets (m), how much of the shelf's length it spans,
+ * and how far up into the plank it goes: the bar's whole height (build.py, shelf_led).
+ */
+const LED_UNDER = { front: 0.145, span: 0.9, tuck: 0.017, wash: 0.7 };
 
 /** A prop at x, y (m), z out from the shelves' middle, turned `turn` degrees about the vertical. */
 function place(content: THREE.Object3D, kit: Kit, name: PropName, x: number, y: number, z = 0, turn = 0) {
@@ -382,7 +404,7 @@ function shelves(kit: Kit, content: THREE.Object3D, low: [number, number], mid: 
 /** The wide room: the desk under the TV on the left, the neon, then the shelves over the sofa. */
 const WIDE = { width: 7.45, height: 3.35 };
 /** The phone's room: the TV on top, the neon, then the shelves. */
-const TALL = { width: 2, height: 4.1 };
+const TALL = { width: 2, height: 4.36 };
 
 /**
  * The pencils in the cup, one to each quarter of it (sx, sz), leaning out toward its rim: they never
@@ -399,6 +421,8 @@ const PENCIL_LEAN = (6 * Math.PI) / 180;
 /** The notebook lies on the desk's felt mat. */
 const DESK_MAT = DESK_TOP + 0.006;
 
+/** From the code's plaque to the "DEMO" one beside it (m): the plaque's width and a gap. */
+const PLAQUE_STEP = 0.42;
 /**
  * The hero: Arandu's room at night. On a wide screen, a gamer chair at a desk with a notebook, the TV
  * on the wall above it, the neon sign and fairy lights, three shelves of books where the cat waits,
@@ -419,11 +443,15 @@ export function heroRoom(anchor: HTMLElement, kit: Kit): Room {
   let row: ReturnType<typeof shelves>;
   if (phone) {
     row = shelves(kit, content, [1, 0.35], [1, 1.1], [1, 1.85], true);
-    // High enough that its panel (0.56 m) clears the grand books' tops on the shelf under it.
-    place(content, kit, "NeonSign", 1, 2.68, ON_WALL);
-    place(content, kit, "Tv", 1, 3.55, ON_WALL).scale.setScalar(1.75 / 2.2);
+    // The way into the app high enough that its panel (0.21 m) clears the grand books' tops on the shelf under
+    // it, and the neon over it.
+    place(content, kit, "NeonApp", 1, 2.5, ON_WALL);
+    place(content, kit, "NeonSign", 1, 2.94, ON_WALL);
+    place(content, kit, "Tv", 1, 3.81, ON_WALL).scale.setScalar(1.75 / 2.2);
     // The link to Arandu's code hangs from a nail under the TV's right corner.
-    place(content, kit, "GithubPlaque", 1.62, 2.86, ON_WALL);
+    place(content, kit, "GithubPlaque", 1.62, 3.12, ON_WALL);
+    // The experience is a demo: a wooden plaque like the code's says so, hung beside it on its left.
+    put(content, kit.plaque("DEMO"), 1.62 - PLAQUE_STEP, 3.12, ON_WALL);
   } else {
     place(content, kit, "ChairGamer", 0.85, 0, 0.72, 60);
     place(content, kit, "Desk", 2.15, 0, 0.32);
@@ -442,7 +470,8 @@ export function heroRoom(anchor: HTMLElement, kit: Kit): Room {
     place(content, kit, "PaperBallLarge", 3.28, 0.006, TOY_DEPTH + 0.01);
     place(content, kit, "PaperBallSmall", 3.33, 0.14, TOY_DEPTH - 0.02, 40);
     place(content, kit, "PaperBall", 3.55, 0, TOY_DEPTH);
-    place(content, kit, "Sofa", 4.9, 0, 0.5);
+    // The landing has no chat: its sofa's pillow is plain (build.py, SofaChat).
+    place(content, kit, "Sofa", 4.9, 0, 0.5).getObjectByName("SofaChat")?.removeFromParent();
     // Its right seat cushion, in front of the knitted pillow: right under his shelf's end, a hop down.
     // The seat's cushions reach 1.02 m out (props.ts, Sofa).
     room.bed = { at: new THREE.Vector3(5.25, SOFA_SEAT, 0.62), from: 4.01, to: 5.81, edge: 1 };
@@ -454,6 +483,10 @@ export function heroRoom(anchor: HTMLElement, kit: Kit): Room {
     // The link to Arandu's code hangs from a nail under the TV's right corner, past the desk's end.
     place(content, kit, "GithubPlaque", 3.22, 1.4, ON_WALL);
     place(content, kit, "NeonSign", 4.05, 2.5, ON_WALL);
+    // The way into the app, under the neon.
+    place(content, kit, "NeonApp", 4.05, 2.05, ON_WALL);
+    // The experience is a demo: a wooden plaque like the code's says so, hung beside it on its left.
+    put(content, kit.plaque("DEMO"), 3.22 - PLAQUE_STEP, 1.4, ON_WALL);
     place(content, kit, "StringLights", 3.55, 3.22, ON_WALL);
     row = shelves(kit, content, [5.3, 1.45], [6.5, 2.2], [5.15, 2.85], false);
     sideTable(kit, content);
@@ -474,5 +507,213 @@ export function heroRoom(anchor: HTMLElement, kit: Kit): Room {
     content.position.y = -0.5 * (1 - rise);
   };
   collect(room, kit);
+  return room;
+}
+
+/** The Quarto's room, a phone wide: the sofa and a small table, the shelves over them; the wall runs up past the screen. */
+const QUARTO = { width: 3.3, height: 6.5 };
+const QUARTO_SOFA = 1.4;
+/** How much larger than the GitHub plaque the league's is: its name must read across the room on a phone. */
+const LEAGUE_PLAQUE = 1.5;
+/** Where the hanging lamp's shade sits (m), and its cord: stretched from the model's 1 m to run past the room's top (6.5 m),
+ *  which a tall screen shows whole; it swings from that top. */
+const QUARTO_PENDANT = { x: 1.65, y: 4.4, cord: 3.6 };
+
+/**
+ * The app's Quarto: Arandu's living room. The sofa where he sits on a rug, and over it the
+ * landing's shelves of professions: their titles change, and a tap opens one (run-stage). His yarn, the Farol
+ * Santander, a plant and a little lamp among the books, two frames, the fairy lights and a hanging lamp over it all.
+ * The wall is the room's own width, so a wide screen shows the page's sides, not more wall.
+ */
+export function quartoRoom(anchor: HTMLElement, kit: Kit): Room {
+  anchor.dataset.metres = String(QUARTO.width);
+  const room = base(anchor, FACE.left);
+  const { content } = room;
+  const paint = (color: string) => new THREE.MeshStandardMaterial({ color: tokenColor(color), roughness: 0.95 });
+  // The wall and the floor far wider than the room, as the landing's: their edges never show, under the column's cut or
+  // the camera.
+  put(content, new THREE.Mesh(new THREE.PlaneGeometry(QUARTO.width * 4, QUARTO.height * 2), paint(WALL_COLOR)), QUARTO.width / 2, QUARTO.height / 2, ON_WALL - 0.001);
+  const floor = put(content, new THREE.Mesh(new THREE.PlaneGeometry(QUARTO.width * 4, FLOOR_DEPTH * 4), paint(FLOOR_COLOR)), QUARTO.width / 2, 0, ON_WALL + FLOOR_DEPTH * 2);
+  floor.rotation.x = -Math.PI / 2;
+  room.ground = 0;
+  room.front = 1.2;
+
+  place(content, kit, "Rug", QUARTO_SOFA, 0, 1.25);
+  room.chat = place(content, kit, "Sofa", QUARTO_SOFA, 0, 0.5).getObjectByName("SofaChat");
+  // As in the hero's wide room: his seat on the left cushion, the whole seat his to walk and sleep on.
+  room.seat = seatAt(content, QUARTO_SOFA - 0.45, SOFA_SEAT);
+  room.seat.position.z = 0.62;
+  room.walk = { y: SOFA_SEAT, from: QUARTO_SOFA - 0.8, to: QUARTO_SOFA + 0.8 };
+  room.bed = { at: new THREE.Vector3(QUARTO_SOFA + 0.35, SOFA_SEAT, 0.62), from: QUARTO_SOFA - 0.89, to: QUARTO_SOFA + 0.91, edge: 1 };
+
+  // The low shelf, his seat being the sofa, is all books, end to end. Every title here is a stand-in: run-stage puts
+  // the API's professions on them.
+  put(content, kit.make("ShelfLarge"), 1.1, 1.55);
+  standBooks(kit, content, 0.36, 1.55, [
+    ["Book", LOOK.v6, "Psicologia"],
+    ["BookTall", LOOK.a6, "Medicina"],
+    ["BookSlim", LOOK.c3, "Letras"],
+    ["BookThick", LOOK.v8, "Engenharia"],
+    ["Book", LOOK.v4, "Economia"],
+    ["BookPaperback", LOOK.a8, "Música"],
+    ["BookTall", LOOK.i7, "Arquitetura"],
+    ["BookSlim", LOOK.a4, "Jornalismo"],
+    ["Book", LOOK.c3, "Nutrição"],
+    ["BookThick", LOOK.v6, "Administração"],
+    ["BookShort", LOOK.a6, "Biologia"],
+    ["BookSlim", LOOK.v8, "Odontologia"],
+    ["BookTall", LOOK.v4, "Veterinária"],
+    ["Book", LOOK.a8, "História"],
+    ["BookPaperback", LOOK.c3, "Geografia"],
+    ["BookSlim", LOOK.i7, "Enfermagem"],
+    ["Book", LOOK.v6, "Farmácia"],
+    ["BookThick", LOOK.a8, "Contabilidade"],
+    ["BookSlim", LOOK.v4, "Teatro"],
+    ["BookShort", LOOK.a4, "Filosofia", "lean"],
+  ]);
+  // His yarn on the rug, left of the sofa's front.
+  const yarn = put(content, kit.make("YarnBall"), 0.45, 0, 1.3);
+  yarn.rotation.y = 0.6;
+  // The middle one: the Farol Santander, books, the plant over its edge.
+  put(content, kit.make("ShelfMedium"), 2.45, 2.3);
+  put(content, kit.make("FarolSantander"), 2.04, 2.3);
+  standBooks(kit, content, 2.12, 2.3, [
+    ["BookSlim", LOOK.i7, "Química"],
+    ["BookPaperback", LOOK.a8, "Música"],
+    ["BookSlim", LOOK.v8, "Física"],
+  ]);
+  put(content, kit.make("PlantPot"), 2.68, 2.3, 0.05);
+  // The top one: a few books and the little lamp.
+  put(content, kit.make("ShelfSmall"), 0.65, 3.05);
+  standBooks(kit, content, 0.4, 3.05, [
+    ["BookShort", LOOK.c3, "Design"],
+    ["BookSlim", LOOK.a6, "Direito"],
+    ["BookPaperback", LOOK.v4, "Pedagogia"],
+  ]);
+  put(content, kit.make("LampMushroom"), 0.8, 3.05);
+
+  place(content, kit, "FrameTall", 2.5, 3.45, ON_WALL).scale.setScalar(FRAME_SCALE);
+  place(content, kit, "FrameSquare", 1.5, 3.35, ON_WALL).scale.setScalar(FRAME_SCALE);
+  place(content, kit, "StringLightsShort", 0.35, 4.85, ON_WALL);
+  // The experience is a demo: a small neon says so, between the two frames, a little smaller so it clears them.
+  place(content, kit, "NeonDemo", 2.0, 3.38, ON_WALL).scale.setScalar(0.85);
+  place(content, kit, "Ball", 2.55, 0, 1.3);
+  // The person's league on a plaque from a nail, low on the right: past the low shelf's end, under the plant's vines.
+  const league = anchor.closest<HTMLElement>("[data-league-name]")?.dataset.leagueName;
+  if (league) put(content, kit.plaque(league), 2.5, 1.5, ON_WALL).scale.setScalar(LEAGUE_PLAQUE);
+  const lamp = put(content, kit.make("LampPendant"), QUARTO_PENDANT.x, QUARTO_PENDANT.y);
+  lamp.getObjectByName("LampPendantCord")?.scale.setY(QUARTO_PENDANT.cord);
+
+  // No books to read here: he reads those beside him on his plank, and here he sits on the sofa, under the shelves.
+  // Each shelf lights the wall under it: the room's low half is never black between its lamps.
+  for (const shelf of content.children.filter((o) => String(o.userData.prop).startsWith("Shelf"))) {
+    ledUnder(content, kit, shelf.position.x, shelf.position.y - SHELF_PLANK, shelf.position.z + LED_UNDER.front, kit.size(shelf.userData.prop as PropName).x);
+  }
+  collect(room, kit);
+  // The hanging lamp swings on its own joint (physics.ts), not with the props.
+  room.props = room.props.filter((p) => p.object !== lamp);
+  room.pendant = { object: lamp, shapes: kit.shapes("LampPendant"), top: QUARTO_PENDANT.y + QUARTO_PENDANT.cord, lift: 0, on: true, bob: 0.09 };
+  return room;
+}
+
+/** The study, the Quarto's width (so Arandu is his size there): its floor, and high in the middle its shelf. */
+const ESTUDO = { width: 3.3, height: 6.5 };
+const ESTUDO_SHELF_Y = 1.85;
+/** How much of the room's width the shelf spans: it is drawn big, a display, out of the floor's scale. */
+const ESTUDO_SPAN = 0.78;
+/** The study's wall lights: the picture light's plate height (over the tallest book), and the pair of sconces. */
+const ESTUDO_LIGHTS = {
+  picture: 3.35,
+  sconces: [
+    ["WallSconce", 0.12, 2.6],
+    ["WallSconce", ESTUDO.width - 0.12, 2.6],
+  ] as const,
+  scale: 1.5,
+};
+/** Where Sophia sits, the subjects' keeper, and where he sits: both on the floor, either side of the rug's middle. */
+const ESTUDO_SOPHIA = { x: 1.05, z: 0.85 };
+const ESTUDO_SEAT = { x: 2.25, z: 0.9 };
+/** The pompom (blender/props/build.py book_pompom): its middle under the knot it hangs by, and its radius. */
+const POMPOM = { drop: 0.148, r: 0.022 };
+/** The subjects' books, in turn: the wider spines, so a title has room. */
+const SUBJECT_SHAPES: BookName[] = ["BookThick", "Book", "BookTall"];
+const SUBJECT_LOOKS = [LOOK.v6, LOOK.a6, LOOK.v4, LOOK.a8, LOOK.c3, LOOK.v8, LOOK.a4, LOOK.i7];
+/** What the page lays on the study's anchor (data-subjects): the subjects, and the one the person is on. */
+export type ShelfSubject = { id: number; name: string };
+
+/**
+ * The app's study (/app/catalogo), where Arandu goes from the Quarto to pick a book. Its floor is at his scale: the
+ * rug where he and Sophia sit (she is the keeper of the subjects) and a tall plant. Over it, out of that scale, one
+ * big shelf with the first semester's subjects, the smallest that holds them, drawn to span the room. It stands out
+ * of the physics; its books are Room.subjects (userData.subject: the discipline id), which run-stage holds up at a tap
+ * and picks at a second. A pompom hangs off the shelf under the one the person is on; the ones done carry a library
+ * stamp (userData.done). A brass picture light over the shelf and two sconces light it.
+ */
+export function estudoRoom(anchor: HTMLElement, kit: Kit): Room {
+  anchor.dataset.metres = String(ESTUDO.width);
+  const room = base(anchor, FACE.left);
+  const { content } = room;
+  const paint = (color: string) => new THREE.MeshStandardMaterial({ color: tokenColor(color), roughness: 0.95 });
+  // The wall and the floor far wider than the room, as the landing's: their edges never show, under the column's cut or
+  // the camera.
+  put(content, new THREE.Mesh(new THREE.PlaneGeometry(ESTUDO.width * 4, ESTUDO.height * 2), paint(WALL_COLOR)), ESTUDO.width / 2, ESTUDO.height / 2, ON_WALL - 0.001);
+  const floor = put(content, new THREE.Mesh(new THREE.PlaneGeometry(ESTUDO.width * 4, FLOOR_DEPTH * 4), paint(FLOOR_COLOR)), ESTUDO.width / 2, 0, ON_WALL + FLOOR_DEPTH * 2);
+  floor.rotation.x = -Math.PI / 2;
+  room.ground = 0;
+  room.front = 1.2;
+  place(content, kit, "Rug", ESTUDO.width / 2, 0, 1.0);
+  place(content, kit, "PlantFloor", 0.4, 0, 0.45);
+  // A library's lights, not the Quarto's fairy lights: a brass picture light over the books, down on them, and a pair
+  // of sconces lighting the wall up, one at each side of the shelf, clear of it.
+  place(content, kit, "PictureLight", ESTUDO.width / 2, ESTUDO_LIGHTS.picture, ON_WALL);
+  for (const [name, x, y] of ESTUDO_LIGHTS.sconces) put(content, kit.make(name), x, y, ON_WALL).scale.setScalar(ESTUDO_LIGHTS.scale);
+
+  // His place is the floor: he sits on the rug and walks its width.
+  room.seat = seatAt(content, ESTUDO_SEAT.x, 0);
+  room.seat.position.z = ESTUDO_SEAT.z;
+  room.walk = { y: 0, from: ESTUDO_SOPHIA.x + 0.4, to: ESTUDO.width - 0.3 };
+  room.guardian = new THREE.Vector3(ESTUDO_SOPHIA.x, 0, ESTUDO_SOPHIA.z);
+
+  // The shelf and its books at their own size, in a group scaled up to span the room; collect() skips it.
+  const subjects = JSON.parse(anchor.dataset.subjects ?? "[]") as ShelfSubject[];
+  const current = Number(anchor.dataset.current);
+  const done = new Set(JSON.parse(anchor.dataset.done ?? "[]") as number[]);
+  const shapes = subjects.map((_, i) => SUBJECT_SHAPES[i % SUBJECT_SHAPES.length]!);
+  const span = shapes.reduce((sum, name) => sum + kit.size(name).x + GAP, 0);
+  const shelf: PropName = (["ShelfSmall", "ShelfMedium", "ShelfLarge"] as const).find((name) => kit.size(name).x >= span + 0.1) ?? "ShelfLarge";
+  const display = new THREE.Group();
+  display.scale.setScalar((ESTUDO.width * ESTUDO_SPAN) / kit.size(shelf).x);
+  put(content, display, ESTUDO.width / 2, ESTUDO_SHELF_Y);
+  put(display, kit.make(shelf), 0, 0);
+  ledUnder(content, kit, ESTUDO.width / 2, ESTUDO_SHELF_Y - SHELF_PLANK * display.scale.x, LED_UNDER.front * display.scale.x, ESTUDO.width * ESTUDO_SPAN);
+  const row = standBooks(
+    kit,
+    display,
+    -span / 2,
+    0,
+    subjects.map((s, i): Shelved => [shapes[i]!, SUBJECT_LOOKS[i % SUBJECT_LOOKS.length]!, s.name]),
+  );
+  // The book the person is on has a pompom hanging under it, off the shelf; each one done carries the library's round
+  // seal low on its spine, and its stamp across its cover once it is held up (run-stage).
+  row.books.forEach(({ object }, i) => {
+    const id = subjects[i]!.id;
+    object.userData.subject = id;
+    if (!done.has(id)) return;
+    object.userData.done = true;
+    object.add(kit.imprint(object, "spine"));
+  });
+  room.subjects = row.books.map((b) => b.object);
+  collect(room, kit);
+  // The pompom, tied on the shelf's front edge under that book: it marks the place, and stays when the book is held up.
+  // It hangs in the room, at the shelf's scale, as the Quarto's lamp: the pointer swings it (physics.ts), and the cats
+  // go after it (run-stage).
+  const mark = row.books.find((_, i) => subjects[i]!.id === current)?.object.position.x;
+  if (mark !== undefined) {
+    const k = display.scale.x;
+    const pompom = put(content, kit.make("BookPompom"), display.position.x + mark * k, display.position.y, (kit.size(shelf).z / 2) * k);
+    pompom.scale.setScalar(k);
+    const shapes: Shape[] = [{ kind: "ball", r: POMPOM.r * k, at: [0, -POMPOM.drop * k, 0], density: 150 }];
+    room.pendant = { object: pompom, shapes, top: pompom.position.y, lift: 0, on: true, bob: POMPOM.drop };
+  }
   return room;
 }

@@ -6,26 +6,20 @@ export const subjectNotFound = () =>
     message: 'No such subject',
   });
 
-export const noNovelosLeft = () =>
+export const notEnoughPeixinhos = () =>
   new ConflictException({
-    code: 'no_novelos_left',
-    message: 'No novelos left',
+    code: 'not_enough_peixinhos',
+    message: 'Not enough peixinhos',
   });
 
-export const novelosLeft = () =>
+export const notEnoughCurrency = () =>
   new ConflictException({
-    code: 'novelos_left',
-    message: 'Re-reading gives a novelo only at 0',
+    code: 'not_enough_currency',
+    message: 'Not enough currency',
   });
 
-export const rereadUsed = () =>
+export const notEnoughVidas = () =>
   new ConflictException({
-    code: 'reread_used',
-    message: 'This stop already gave its novelo',
-  });
-
-export const stopNotOpen = () =>
-  new ConflictException({
-    code: 'stop_not_open',
-    message: 'This stop is not open yet',
+    code: 'not_enough_vidas',
+    message: 'No extra lives',
   });

@@ -45,7 +45,6 @@ export class SupabaseIdentity {
       googleSub: data.sub,
       email: text(data.email),
       name: text(data.full_name) ?? text(data.name),
-      avatarUrl: text(data.avatar_url) ?? text(data.picture),
     };
   }
 }

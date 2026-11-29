@@ -2,15 +2,17 @@ import { type NextRequest, NextResponse } from "next/server";
 import { signInWithIdentity, supabaseServer } from "@/auth/sign-in";
 
 // Google's way back (O01's "Já tenho uma conta" and O21). Whatever happened, the person lands on /app, whose door
-// sends them on: into the room, or to the onboarding when the sign-in was cancelled or refused.
+// sends them on: into the room, or to the onboarding when the sign-in was cancelled or refused. A guest whose Google
+// already had an account lands told so (?conta=existente, room/home.tsx).
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code");
+  let existing = false;
   if (code) {
     const supabase = await supabaseServer();
     const { data } = await supabase.auth.exchangeCodeForSession(code);
     if (data.session) {
       try {
-        await signInWithIdentity(data.session.access_token);
+        existing = await signInWithIdentity(data.session.access_token);
       } catch {
         // The API refused (banned, an identity Supabase vouched for but the API did not take): no session changes.
       } finally {
@@ -19,5 +21,5 @@ export async function GET(request: NextRequest) {
       }
     }
   }
-  return NextResponse.redirect(new URL("/app", request.url));
+  return NextResponse.redirect(new URL(existing ? "/app?conta=existente" : "/app", request.url));
 }

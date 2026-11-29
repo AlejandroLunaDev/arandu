@@ -26,6 +26,17 @@
   opacity: 1;
 }
 
+/* The way into the app: in the room, the small neon is its button; this one is read, and shows when the keyboard
+   reaches it. Without 3D it is the way in, in the card. */
+:global(html:not(.no3d)) .getApp:not(:focus-within) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .tv[data-on-tv] {
   position: fixed;
   z-index: 6;
@@ -45,39 +56,11 @@
   cursor: auto;
 }
 
-/*
- * The logo's wordmark: arandu, one word, its u a cat on its back. Its face, size, tracking and
- * leading are measured from the logo, so they are not steps of the type scale.
- */
+/* The logo's wordmark (ui wordmark), at the size measured from the logo. */
 .brand {
-  display: flex;
-  align-items: baseline;
-  margin: 0;
-  color: var(--text);
-  font-family: var(--font-bricolage), var(--font-display);
   font-size: 92px;
-  font-weight: 700;
-  line-height: 0.76;
-  letter-spacing: -0.02em;
   /* The tight leading lets the ink hang below the box: room for it before the pitch. */
   padding-bottom: 0.16em;
-}
-
-/* The cat's u sits on the baseline; its head and paws rise above the x-height, like the d. */
-.u {
-  width: 0.8em;
-  height: 0.72em;
-  margin-left: 0.05em;
-  overflow: visible;
-  fill: currentColor;
-}
-
-.ear {
-  fill: var(--violet-400);
-}
-
-.eye {
-  fill: var(--amber-500);
 }
 
 /* The play button: round, in the screen's empty top right, beside the brand; it swells under the pointer. */

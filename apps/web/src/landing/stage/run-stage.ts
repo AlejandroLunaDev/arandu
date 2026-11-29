@@ -7,24 +7,30 @@ import {
   BOOK_EVENT,
   getBook,
   listBooks,
+  bookWidth,
   openHeight,
   pictures,
   preload,
   PRINT_EVENT,
   SHUT_EVENT,
+  SUBJECT_EVENT,
   TURN,
   TURN_EVENT,
   UNZOOM_EVENT,
   type OpenedBook,
   type PagePrint,
+  type TappedSubject,
 } from "../book/book-data";
-import { makeCat } from "./cat";
+import { makeCat, type CatPose } from "./cat";
+import { catUrl, leagueOf } from "./cat-url";
 import { CARRY, HELD_SCALE, makeLife, OPEN_HEIGHT, openTo, SHUT } from "./cat-life";
 import { tokenColor } from "./palette";
 import { loadRapier, roomPhysics, type RoomPhysics } from "./physics";
+import { GET_APP_EVENT } from "@/install/download-button";
+import { DREAM_EVENT, type Dream, LEAVE_EVENT, type Leave, WAKE_EVENT, walkedTo } from "@/app-shell/walk-off";
 import { GITHUB_URL } from "../links";
-import { FRAME_PHOTOS, makeKit, type Kit } from "./props";
-import { heroRoom, TILT, type Room } from "./rooms";
+import { FRAME_PHOTOS, makeKit, type Kit, type PropName } from "./props";
+import { estudoRoom, heroRoom, quartoRoom, TILT, type Room } from "./rooms";
 
 // The landing's 3D layer: one fixed canvas over the page that never takes clicks. Each scene with a
 // [data-room] anchor gets its room of shelves, and Arandu follows the scroll from room to room. While
@@ -37,10 +43,20 @@ import { heroRoom, TILT, type Room } from "./rooms";
 
 const BUILD: Record<string, (anchor: HTMLElement, kit: Kit) => Room> = {
   hero: heroRoom,
+  quarto: quartoRoom,
+  estudo: estudoRoom,
 };
 
 /** How bright the room's ambient lights are at night: the sky, the key light and the back light. */
 const NIGHT = { sky: 0.7, key: 0.9, back: 0.6 };
+/** How long (s) the cats go after the study's pompom once it swings, and Sophia's hops at it: how long each takes (s),
+ *  how high (m). */
+const EXCITED = 2.5;
+/**
+ * Sophia at the pompom: how far left of it she stops (m), how far past her place she goes at most (m), how fast she
+ * walks (m/s), how long a leap takes (s) and how high it goes (m).
+ */
+const SOPHIA_PLAY = { gap: 0.4, reach: 0.15, speed: 0.6, jump: 0.8, height: 0.22 };
 /** The night outside a window off the room's left: a cool spot from there, low, toward the floor and the sofa. */
 const WINDOW = { color: "violet-200", power: 2.2, from: [-1.4, 1.2, 1.6], to: [3.2, 0, 0.6], angle: 0.55 } as const;
 /** A warm light from above on the right, on the side table and Arandu's own books on it (rooms.ts). */
@@ -51,9 +67,21 @@ const TABLE_LIGHT = { color: "amber-200", power: 4, from: [8.2, 2.8, 2], to: [6.
  */
 const GLOWS: Record<string, { color: string; power: number; reach: number; out: number; at?: RegExp }> = {
   NeonSign: { color: "error", power: 1.4, reach: 1.8, out: 0.3 },
+  NeonApp: { color: "error", power: 0.6, reach: 1.1, out: 0.2 },
+  NeonDemo: { color: "error", power: 0.4, reach: 0.9, out: 0.2 },
   StringLights: { color: "amber-300", power: 0.9, reach: 1.5, out: 0.2, at: /^StringLightsLight\d$/ },
+  StringLightsShort: { color: "amber-300", power: 0.9, reach: 1.5, out: 0.2, at: /^StringLightsShortLight\d$/ },
   Tv: { color: "violet-400", power: 0.8, reach: 2.2, out: 0.4 },
+  // Well out in front of the books: from just over their tops it would graze their spines, and leave them dark low down.
+  PictureLight: { color: "amber-200", power: 1.8, reach: 2.6, out: 0.6, at: /^PictureLightLight\d$/ },
+  WallSconce: { color: "amber-300", power: 0.9, reach: 1.3, out: 0.05, at: /^WallSconceLight$/ },
+  GlobeSconce: { color: "amber-200", power: 0.8, reach: 1.2, out: 0.1, at: /^GlobeSconceLight$/ },
 };
+/**
+ * The Carimbo landing on a finished book held up: where it starts over the cover (in imprint widths, up the screen and
+ * out of it), how far it leans back there, and the seconds it takes to come down, press, stay and lift away.
+ */
+const STAMP = { from: 1.6, lift: 1, lean: 0.6, down: 0.35, press: 0.1, stay: 0.15, away: 0.35 };
 /** The neon sign: how much brighter and bigger it gets under the pointer, and how often it flickers for attention (s). */
 const NEON_HOT = { glow: 0.7, grow: 0.04 };
 const NEON_FLICKER = 7;
@@ -71,6 +99,11 @@ const PORTFOLIO_WIDTH = 1440;
 /** The TV's brand screen: a canvas at the screen's 16:9, the cat's head (px) in its middle. */
 const BRAND = { width: 640, height: 360, head: 120 };
 const ZOOM_LEAST = 1.2;
+/** How close the Quarto's camera may come (a pinch, the wheel), and how fast the wheel brings it. */
+const FREE_ZOOM = 3.5;
+const WHEEL = 0.0015;
+/** How close the Quarto's open book may come, the same way. */
+const BOOK_ZOOM = 3;
 /** The room's scale (px a metre) the steam's wisps are sized for (stage.module.css). */
 const STEAM_K = 190;
 /** The width (px) the hero's title card is laid out at (hero.module.css): the TV scales it to its screen. */
@@ -81,6 +114,27 @@ const GAZE = 4;
 const SHADE_GLOW = 0.8;
 /** What a tap goes to, not to the stage. */
 const CONTROLS = "a, button, input, textarea, select, label, iframe, dialog";
+/** Sophia's turn about Y: facing the camera (-π/2), a little towards Arandu on her right. */
+const SOPHIA_YAW = -Math.PI / 2 + 0.6;
+/** How bright a subject's book held up in the study glows in its own colours (run-stage holdSubject). */
+const HELD_GLOW = 0.55;
+/** What he says to Sophia on sitting down in the study, how long it stays up, and her slow blink back (s). */
+const GREET = "Oi, Sophia!";
+const GREET_FOR = 2.5;
+/** Seconds the Quarto's greeting (the page's data-hello, from the API) stays up once typed: it is a few lines to read. */
+const HELLO_FOR = 7;
+/** What he says as he goes to dream with the person (the sofa's "Chat" pillow). */
+const DREAM_SAY = "Vem, vamos conversar no meu sonho!";
+/** The sofa's "Chat" pillow: its button's side (m), the pillow's; how bright its edges glow when pointed at, pressed or
+ * chosen, how tight to the edges (a higher power, a thinner rim), and how fast (1/s) it lights up and dims. */
+const CHAT_PILLOW = { size: 0.4, glow: 1.6, power: 2.2, speed: 8 };
+/** Sophia's answer, which asks the person to pick, and how long it stays up (s). */
+const REPLY = "Oi, Arandu! Qual matéria vocês vão escolher?";
+const REPLY_FOR = 4;
+const SLOW_BLINK = 0.9;
+/** Where Sophia's head starts (m over her feet), and how long her startle clip runs (s; 37 frames, animate.py). */
+const SOPHIA_HEAD = 0.3;
+const STARTLE_TIME = 1.2;
 /** How tall (m) a prop must be for a tap to knock it at full strength; smaller ones get a gentler push. */
 const POKE_TALL = 0.32;
 /** What the pointer picks up and throws, and the cat fetches: his yarn and the crumpled sheets. */
@@ -160,16 +214,22 @@ export function runStage(host: HTMLElement): () => void {
     stops.forEach((stop) => stop());
     renderer.dispose();
     canvas.remove();
+    delete host.dataset.ready;
   };
 
   const draco = new DRACOLoader().setDecoderPath("/draco/");
   const loader = new GLTFLoader().setDRACOLoader(draco);
   // The books print their titles in the page's display font: wait for it too.
-  Promise.all([loader.loadAsync("/models/arandu.glb"), loader.loadAsync("/models/props.glb"), document.fonts.ready])
-    .then(([catGltf, propsGltf]) => {
+  const league = leagueOf(host);
+  // Sophia only where a room keeps her (the study).
+  const sophia = shownRooms().some((a) => a.dataset.room === "estudo") ? loader.loadAsync("/models/sophia.glb") : null;
+  Promise.all([loader.loadAsync(catUrl(league)), loader.loadAsync("/models/props.glb"), sophia, document.fonts.ready])
+    .then(([catGltf, propsGltf, sophiaGltf]) => {
       draco.dispose();
       if (cancelled) return;
-      stops.push(start(renderer, catGltf, propsGltf));
+      stops.push(start(host, renderer, catGltf, propsGltf, league, sophiaGltf));
+      // The page can stop showing its loading: the room draws from the next frame on.
+      host.dataset.ready = "";
     })
     .catch((error: unknown) => {
       draco.dispose();
@@ -183,7 +243,10 @@ export function runStage(host: HTMLElement): () => void {
 
 type Gltf = Awaited<ReturnType<GLTFLoader["loadAsync"]>>;
 
-function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): () => void {
+// The app keeps the screens it left in the page, hidden (Next's Activity): only the rooms on show are this stage's.
+const shownRooms = () => [...document.querySelectorAll<HTMLElement>("[data-room]")].filter((a) => a.getClientRects().length > 0);
+
+function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf, league: string | null, sophiaGltf: Gltf | null): () => void {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const scene = new THREE.Scene();
@@ -206,7 +269,7 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
   scene.add(back);
 
   const kit = makeKit(propsGltf);
-  const rooms = [...document.querySelectorAll<HTMLElement>("[data-room]")].map((anchor) => {
+  const rooms = shownRooms().map((anchor) => {
     const build = BUILD[anchor.dataset.room ?? ""];
     if (!build) throw new Error(`Unknown room: ${anchor.dataset.room}`);
     const room = build(anchor, kit);
@@ -254,8 +317,8 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
     }),
   );
 
-  // Only the room with a floor (the desktop hero) has a window off its left, and its side table a light on the right.
-  const windowRoom = rooms.find((r) => r.ground !== null);
+  // Only the desktop hero has a window off its left, and its side table a light on the right (the study has a floor too).
+  const windowRoom = rooms.find((r) => r.ground !== null && r.anchor.dataset.room === "hero");
   const beams = ([WINDOW, TABLE_LIGHT] as const).map((spec) => {
     const from = new THREE.Object3D();
     const light = new THREE.SpotLight(tokenColor(spec.color), spec.power, 0, spec.angle, 1, 0);
@@ -269,7 +332,19 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
   });
 
   const cat = makeCat(catGltf);
+  cat.wear(league);
   scene.add(cat.root);
+  // Sophia, the keeper of the subjects, sits where her room keeps her, turned a little towards him, and watches him.
+  const keeper = rooms.find((r) => r.guardian);
+  const sophia = sophiaGltf && keeper?.guardian ? makeCat(sophiaGltf) : null;
+  const sophiaPose: CatPose = { sit: 1, leap: 0, air: 0, stride: 0, tap: 0, lids: 0, ears: 0, hold: 0, lie: 0, look: null };
+  /** Where along the floor Sophia is, which way she faces, and how far into a leap (0: none). */
+  const sophiaGo = { x: keeper?.guardian?.x ?? 0, yaw: SOPHIA_YAW, leap: 0 };
+  if (sophia && keeper?.guardian) {
+    sophia.root.position.copy(keeper.guardian);
+    sophia.yaw.rotation.y = SOPHIA_YAW;
+    keeper.content.add(sophia.root);
+  }
   // The cat's soft shadow, 1 m by 1 m, lying flat under him.
   const shadowTex = shadowTexture();
   const shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -419,12 +494,104 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
   const pokeBox = new THREE.Box3();
   const pokeSize = new THREE.Vector3();
   // A press on the GitHub plaque opens the repo when it lifts: a touch only lets a page open a tab on pointerup.
+  // The app's neon opens the ways into the app the same way.
   let plaquePressed = false;
+  let appPressed = false;
+  // The Quarto closes in wherever the person wants: a pinch or the wheel, toward the fingers or the pointer, and a drag
+  // on the empty room pans it. The view never leaves the viewport's own frame.
+  const free = rooms.find((r) => r.anchor.dataset.room === "quarto") ?? null;
+  const fingers = new Map<number, { x: number; y: number }>();
+  let pinch: { d: number; zoom: number; wx: number; wy: number } | null = null;
+  let pan: { wx: number; wy: number } | null = null;
+  // Keeps the world point (wx, wy) under the screen point (sx, sy) at zoom z.
+  const view = (z: number, sx: number, sy: number, wx: number, wy: number) => {
+    camera.zoom = clamp(z, 1, FREE_ZOOM);
+    const sideX = (W / 2) * (1 - 1 / camera.zoom);
+    const sideY = (H / 2) * (1 - 1 / camera.zoom);
+    camera.position.x = clamp(wx - (sx - W / 2) / camera.zoom, -sideX, sideX);
+    camera.position.y = clamp(wy - (H / 2 - sy) / camera.zoom, -sideY, sideY);
+    camera.updateProjectionMatrix();
+  };
+  const twoFingers = () => {
+    const [a, b] = [...fingers.values()];
+    return a && b ? { d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : null;
+  };
+  // The Quarto's open book closes in on its own, the same ways: its scale and how far its middle is off the screen's
+  // (px). The 3D book (openBook's apply) and its pages (book-pages.module.css: --book-*) follow it together.
+  const near = { z: 1, x: 0, y: 0 };
+  let nearPinch: { d: number; z: number; px: number; py: number } | null = null;
+  let nearHeight = 0;
+  let applyBook: (() => void) | null = null;
+  const bookOpen = () => !!free && !!book && book.progress() === 1 && !book.reversed();
+  const showNear = () => {
+    const s = document.documentElement.style;
+    s.setProperty("--book-z", String(near.z));
+    s.setProperty("--book-x", `${near.x}px`);
+    s.setProperty("--book-y", `${near.y}px`);
+    applyBook?.();
+  };
+  // Keeps the book's point (px, py), off its middle at scale 1, under the screen point (sx, sy) at scale z; its edges
+  // never come inside the screen's middle.
+  const nearBook = (z: number, sx: number, sy: number, px: number, py: number) => {
+    near.z = clamp(z, 1, BOOK_ZOOM);
+    const w = (near.z - 1) * nearHeight * 0.7;
+    const h = (near.z - 1) * nearHeight * 0.5;
+    near.x = clamp(sx - W / 2 - near.z * px, -w, w);
+    near.y = clamp(sy - H / 2 - near.z * py, -h, h);
+    showNear();
+  };
+  const onBookTouch = (e: TouchEvent) => {
+    // Two fingers on the open book are its pinch, never the page's own scroll or zoom.
+    if (nearPinch) e.preventDefault();
+  };
+  addEventListener("touchmove", onBookTouch, { passive: false });
+  const onWheel = (e: WheelEvent) => {
+    if (bookOpen()) {
+      // Over the pages the wheel scrolls them; around the book it brings the book closer.
+      if (e.target instanceof Element && e.target.closest("[data-pages]")) return;
+      e.preventDefault();
+      const px = (e.clientX - W / 2 - near.x) / near.z;
+      const py = (e.clientY - H / 2 - near.y) / near.z;
+      return nearBook(near.z * Math.exp(-e.deltaY * WHEEL), e.clientX, e.clientY, px, py);
+    }
+    if (!free || zoomed || book || !(e.target instanceof Node && free.scene.contains(e.target))) return;
+    e.preventDefault();
+    view(camera.zoom * Math.exp(-e.deltaY * WHEEL), e.clientX, e.clientY, worldX(e.clientX), worldY(e.clientY));
+  };
+  addEventListener("wheel", onWheel, { passive: false });
+
   const onDown = (e: PointerEvent) => {
     lastInput = performance.now() / 1000;
     const target = e.target instanceof Element ? e.target : null;
+    if (free && e.pointerType === "touch" && target && free.scene.contains(target) && !zoomed && !book) {
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const two = fingers.size === 2 ? twoFingers() : null;
+      if (two) {
+        // A second finger: the first one's drag gives way to the pinch.
+        if (holding) onUp(e);
+        pan = null;
+        pinch = { d: two.d, zoom: camera.zoom, wx: worldX(two.x), wy: worldY(two.y) };
+        return;
+      }
+    }
+    // A finger on the open book, or a second one anywhere: the book's pinch, not a tap that shuts it.
+    if (e.pointerType === "touch" && bookOpen() && (fingers.size > 0 || target?.closest("[data-pages]"))) {
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const two = fingers.size === 2 ? twoFingers() : null;
+      if (two) nearPinch = { d: two.d, z: near.z, px: (two.x - W / 2 - near.x) / near.z, py: (two.y - H / 2 - near.y) / near.z };
+      return;
+    }
     if (book) {
       if (!target?.closest("[data-pages]")) shutBook();
+      return;
+    }
+    // A held subject: a tap on it picks it, a tap off it (not on the page's own buttons) puts it back.
+    if (held) {
+      if (target?.closest(CONTROLS)) return;
+      const { rect, prop } = held;
+      if (Math.abs(e.clientX - rect.x) < rect.w / 2 && Math.abs(e.clientY - rect.y) < rect.h / 2)
+        dispatchEvent(new CustomEvent<TappedSubject>(SUBJECT_EVENT, { detail: { id: prop.userData.subject as number, name: String(prop.userData.career), pick: true } }));
+      else putBack();
       return;
     }
     // The right button only backs out (onMenu): it grabs, zooms and opens nothing.
@@ -432,6 +599,16 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
     if (e.pointerType === "mouse") {
       lastMove = lastInput;
       Object.assign(pointer, { x: e.clientX, y: e.clientY, on: true });
+    }
+    // Sophia: a tap on her head and she slow-blinks, pleased; anywhere else on her she startles.
+    const onSophia = sophia && !target?.closest(CONTROLS) ? overSophia(e.clientX, e.clientY) : null;
+    if (onSophia && keeper) {
+      const now = performance.now() / 1000;
+      if (keeper.content.worldToLocal(onSophia.clone()).y > SOPHIA_HEAD) {
+        blinkFrom = now;
+        blinkUntil = now + SLOW_BLINK;
+      } else sophiaPoked = now;
+      return;
     }
     if (!target?.closest(CONTROLS) && overCat(e.clientX, e.clientY)) {
       // On his head the tap is a stroke: he purrs. Anywhere else it startles him.
@@ -476,8 +653,22 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
       plaquePressed = true;
       return;
     }
+    if (overApp(e.clientX, e.clientY)) {
+      appPressed = true;
+      return;
+    }
+    // A subject's book in the study does not open: it is held up, shut, to be read.
+    const subject = pickSubject(e.clientX, e.clientY);
+    if (subject) return holdSubject(subject);
     const hit = pick(e.clientX, e.clientY);
-    if (!hit) return;
+    if (!hit) {
+      if (free && camera.zoom > 1 && !zoomed && target && free.scene.contains(target)) {
+        pan = { wx: worldX(e.clientX), wy: worldY(e.clientY) };
+        // The finger is the room's: the nav's sideways swipe (bottom-nav.tsx) leaves it alone.
+        document.documentElement.dataset.grab = "";
+      }
+      return;
+    }
     const name = String(hit.prop.userData.prop ?? "");
     if (name.startsWith("Lamp")) {
       switchLamp(hit.prop);
@@ -487,6 +678,7 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
       // No text selection while it is held.
       e.preventDefault();
       holding = { i: hit.i, prop: hit.prop };
+      document.documentElement.dataset.grab = "";
       document.body.style.cursor = "grabbing";
       return;
     }
@@ -583,7 +775,7 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
     const from = new THREE.Vector3((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2);
     const s0 = (box.max.y - box.min.y) / OPEN_HEIGHT;
     // Open, it spreads 1.4 times as wide as it is tall; its pages (book-pages.tsx) take the same size.
-    const height = openHeight(W, H);
+    const height = openHeight(bookWidth(), H);
     const s1 = height / OPEN_HEIGHT / camera.zoom;
     // Its origin is the foot of the spine: shut, the cover reaches right of it; open, it is the middle.
     const mid = { x: camera.position.x, y: camera.position.y - height / 2 / camera.zoom };
@@ -600,8 +792,17 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
       open.scale.setScalar(s0 + (s1 - s0) * s.fly);
       // Tipped back, it would look shorter: stretched as much, its pages stay the size of their print.
       open.scale.y /= Math.cos(TIP * s.open);
+      // Its own zoom (near), about its middle: its origin, the foot, goes down as the book grows up from it.
+      open.scale.multiplyScalar(near.z);
+      open.position.x += near.x / camera.zoom;
+      open.position.y -= (near.y + ((near.z - 1) * height) / 2) / camera.zoom;
       openTo(open, SHUT + (LEAN - SHUT) * s.open);
     };
+    gsap.killTweensOf(near);
+    Object.assign(near, { z: 1, x: 0, y: 0 });
+    nearHeight = height;
+    applyBook = apply;
+    showNear();
     prop.visible = false;
     scene.add(open);
     shown = open;
@@ -641,6 +842,7 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
           prop.visible = true;
           worlds[i]!.restore(prop);
           book = null;
+          applyBook = null;
           unpaper();
           delete document.documentElement.dataset.book;
           if (tvOff) tvPower(true);
@@ -658,12 +860,133 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
         `-=${PRINT_EARLY * pace}`,
       );
   };
+  // A subject's book in the study (rooms.ts estudoRoom): a first tap brings it, shut, to the middle of the screen, its
+  // front cover turned out so its title reads; the page offers it then, and a second tap on it picks it (onDown).
+  // They stand out of the physics, on the study's big shelf (Room.subjects).
+  const subjectBooks = keeper?.subjects ?? [];
+  const pickSubject = (sx: number, sy: number) => {
+    if (subjectBooks.length === 0) return null;
+    ndc.set((sx / W) * 2 - 1, 1 - (sy / H) * 2);
+    raycaster.setFromCamera(ndc, camera);
+    let o: THREE.Object3D | null = raycaster.intersectObjects(subjectBooks, true)[0]?.object ?? null;
+    while (o && !subjectBooks.includes(o)) o = o.parent;
+    return o;
+  };
+  let held: { prop: THREE.Object3D; copy: THREE.Object3D; tween: gsap.core.Tween; rect: { x: number; y: number; w: number; h: number } } | null = null;
+  // Held out of the room's light, it would read dark: its own materials glow in their own colours, its print too. Each
+  // gets its own copy, freed when the book goes back.
+  const heldLight = (root: THREE.Object3D) =>
+    root.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const m = (o.material as THREE.MeshStandardMaterial).clone();
+      m.emissive.copy(m.color);
+      m.emissiveMap = m.map;
+      m.emissiveIntensity = HELD_GLOW;
+      o.material = m;
+    });
+  // A finished book held up gets the library's stamp: the Carimbo comes down on its front cover from above, its knob
+  // leaning back, presses (the camera is orthographic: nearer reads bigger), and lifts away, leaving "CONCLUÍDO".
+  let stamping: gsap.core.Timeline | null = null;
+  const stampOn = (copy: THREE.Object3D) => {
+    const ink = kit.imprint(copy, "cover");
+    ink.userData.ownGeometry = true;
+    heldLight(ink);
+    copy.add(ink);
+    const mark = ink.material as THREE.MeshStandardMaterial;
+    if (reduce) return;
+    mark.opacity = 0;
+    const width = ink.geometry.parameters.width;
+    const stamp = kit.make("Carimbo");
+    heldLight(stamp);
+    ink.add(stamp);
+    const k = width / kit.size("Carimbo").x;
+    const at = { up: STAMP.from, lift: STAMP.lift, lean: STAMP.lean };
+    // In the imprint's frame (+Z out of the cover): the rubber flat on it, the knob out, its length along the word.
+    const place = () => {
+      stamp.position.set(0, at.up * width, at.lift * width * 0.5);
+      stamp.rotation.set(Math.PI / 2 - at.lean, 0, 0);
+      stamp.scale.setScalar(k * (1 + 0.25 * at.lift));
+    };
+    place();
+    stamping = gsap
+      .timeline({
+        onUpdate: place,
+        // Off the copy, the copy's freeing (putBack) no longer reaches it: its own materials (heldLight) go here.
+        onComplete: () => {
+          stamp.removeFromParent();
+          stamp.traverse((o) => {
+            if (o instanceof THREE.Mesh) (o.material as THREE.Material).dispose();
+          });
+        },
+      })
+      .to(at, { up: 0, lift: 0.25, lean: 0.12, duration: STAMP.down, ease: "power2.in" })
+      .to(at, { lift: 0, lean: 0, duration: STAMP.press, ease: "power3.in" })
+      .set(mark, { opacity: 1 })
+      .to(at, { up: STAMP.from * 1.2, lift: STAMP.lift, lean: -0.4, duration: STAMP.away, ease: "power2.out" }, `+=${STAMP.stay}`);
+  };
+  const putBack = () => {
+    if (!held) return;
+    const { prop, copy, tween } = held;
+    held = null;
+    delete document.documentElement.dataset.held;
+    stamping?.kill();
+    stamping = null;
+    dispatchEvent(new CustomEvent<TappedSubject>(SUBJECT_EVENT, { detail: null }));
+    tween.eventCallback("onReverseComplete", () => {
+      scene.remove(copy);
+      copy.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        (o.material as THREE.Material).dispose();
+        if (o.userData.ownGeometry) o.geometry.dispose();
+      });
+      prop.visible = true;
+    });
+    tween.reverse();
+  };
+  const holdSubject = (prop: THREE.Object3D) => {
+    putBack();
+    const size = kit.size(prop.userData.prop as PropName);
+    const from = prop.getWorldPosition(new THREE.Vector3());
+    const fromQ = prop.getWorldQuaternion(new THREE.Quaternion());
+    const fromS = prop.getWorldScale(new THREE.Vector3()).x;
+    // Held, it stands 42% of the screen tall, its foot under the middle; a quarter turn brings its front cover round.
+    const tall = Math.min(H * 0.42, (W * 0.7 * size.y) / size.z);
+    const s1 = tall / size.y / camera.zoom;
+    const to = new THREE.Vector3(camera.position.x, camera.position.y - tall / 2 / camera.zoom, 600);
+    const toQ = new THREE.Quaternion().setFromAxisAngle(Y, -Math.PI / 2);
+    const copy = prop.clone();
+    heldLight(copy);
+    scene.add(copy);
+    prop.visible = false;
+    const s = { t: 0 };
+    const apply = () => {
+      copy.position.lerpVectors(from, to, s.t);
+      copy.position.y += 0.1 * tall * Math.sin(Math.PI * s.t) / camera.zoom;
+      copy.quaternion.slerpQuaternions(fromQ, toQ, s.t);
+      copy.scale.setScalar(fromS + (s1 - fromS) * s.t);
+    };
+    apply();
+    const tween = gsap.to(s, {
+      t: 1,
+      duration: 0.55 * (reduce ? 0.01 : 1),
+      ease: "power2.inOut",
+      onUpdate: apply,
+      onComplete: prop.userData.done === true ? () => stampOn(copy) : undefined,
+    });
+    // While it is held, what floats over the room steps back from it: his bubble, the nav's boards.
+    document.documentElement.dataset.held = "";
+    held = { prop, copy, tween, rect: { x: W / 2, y: H / 2, w: size.z * s1 * camera.zoom, h: tall } };
+    dispatchEvent(new CustomEvent<TappedSubject>(SUBJECT_EVENT, { detail: { id: prop.userData.subject as number, name: String(prop.userData.career), pick: false } }));
+  };
+
   const shutBook = () => {
     if (!book) return;
     dispatchEvent(new CustomEvent(BOOK_EVENT, { detail: null }));
     document.documentElement.dataset.book = "";
     leafTurn?.kill();
     restDress();
+    // A book brought close goes back to its size as it shuts.
+    gsap.to(near, { z: 1, x: 0, y: 0, duration: 0.3 * (reduce ? 0.01 : 1), ease: "power2.out", onUpdate: showNear });
     // Shut before it has moved, a reversed timeline never completes: put it back at once.
     if (book.progress() > 0) return void book.reverse();
     const shut = book.eventCallback("onReverseComplete");
@@ -749,12 +1072,32 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
   const onDrag = (e: PointerEvent) => {
     // Let go outside the window: no pointerup came, but no button is down any more.
     if (holding && e.pointerType === "mouse" && e.buttons === 0) return onUp(e);
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const two = (pinch || nearPinch) && twoFingers();
+    if (nearPinch && two) return nearBook((nearPinch.z * two.d) / nearPinch.d, two.x, two.y, nearPinch.px, nearPinch.py);
+    if (pinch && two) return view((pinch.zoom * two.d) / pinch.d, two.x, two.y, pinch.wx, pinch.wy);
+    if (pan) {
+      if (e.pointerType === "mouse" && e.buttons === 0) {
+        pan = null;
+        delete document.documentElement.dataset.grab;
+      }
+      else view(camera.zoom, e.clientX, e.clientY, pan.wx, pan.wy);
+      return;
+    }
     if (holding && toRoom(rooms[holding.i]!, e.clientX, e.clientY, at)) worlds[holding.i]!.drag(at);
   };
   const onUp = (e: PointerEvent) => {
+    fingers.delete(e.pointerId);
+    if (fingers.size < 2) pinch = nearPinch = null;
+    pan = null;
+    delete document.documentElement.dataset.grab;
     if (plaquePressed) {
       plaquePressed = false;
       if (e.type === "pointerup" && overPlaque(e.clientX, e.clientY)) window.open(GITHUB_URL, "_blank", "noopener,noreferrer");
+    }
+    if (appPressed) {
+      appPressed = false;
+      if (e.type === "pointerup" && overApp(e.clientX, e.clientY)) dispatchEvent(new Event(GET_APP_EVENT));
     }
     if (!holding) return;
     worlds[holding.i]!.release();
@@ -788,6 +1131,9 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
   const sweepFrom = new THREE.Vector3();
   const sweepTo = new THREE.Vector3();
   const sweepV = new THREE.Vector3();
+  // The study's pompom, where it swings to in its room's frame, and when the pointer last swung it: the cats go after it.
+  const bobAt = new THREE.Vector3();
+  let swungAt = -Infinity;
   // Where a point of the screen falls on a room's wall plane (z = 0 in its frame): the camera looks
   // straight down -Z, the room leans back.
   const ray = new THREE.Ray();
@@ -831,7 +1177,29 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
   let seen = { x: -1, y: -1 };
   let last = performance.now();
   let raf = 0;
-  const bubble = document.querySelector<HTMLElement>("[data-say]");
+  const bubble = host.querySelector<HTMLElement>("[data-say]");
+  // A quiet bubble (the Quarto's) holds only what he says leaving; `leaving` is that line.
+  const chatty = !bubble?.hasAttribute("data-quiet");
+  let leaving = "";
+  // In the study he says hello to Sophia once he sits, even in a quiet bubble; she answers with a slow blink.
+  let greet = keeper ? GREET : "";
+  // In the Quarto he greets the person with what the page lays on his bubble (data-hello), once per line.
+  let heard = "";
+  let greeting = false;
+  // Then she answers him, asking the person to pick: the bubble moves over her.
+  let replying = false;
+  let blinkFrom = 0;
+  let blinkUntil = 0;
+  const sophiaHead = new THREE.Vector3();
+  const sophiaLook = new THREE.Vector3();
+  let sophiaPoked = -10;
+  /** The world point of Sophia under a screen point, or null. */
+  const overSophia = (sx: number, sy: number) => {
+    if (!sophia) return null;
+    ndc.set((sx / W) * 2 - 1, 1 - (sy / H) * 2);
+    raycaster.setFromCamera(ndc, camera);
+    return raycaster.intersectObject(sophia.root, true)[0]?.point ?? null;
+  };
   let sayAt = last / 1000 + SAY_FIRST;
   let sayUntil = 0;
   let said = -1;
@@ -845,6 +1213,8 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
   const said2 = document.createElement("span");
   said2.dataset.untyped = "";
   bubble?.replaceChildren(said1, said2);
+  // The app keeps a page it left as it was: the line from his last way out may still be up.
+  if (bubble) delete bubble.dataset.on;
 
   // The neon sign invites a tap: under the pointer it glows brighter and grows a little, and now and
   // then it flickers like a tube warming up. A tap on it closes the camera in on the shelves.
@@ -881,7 +1251,7 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
   const overFrame = (sx: number, sy: number) => frames.find((f) => over([f], sx, sy));
   let frameHover = false;
   // The plaque under the TV: a tap opens Arandu's code on GitHub, and it glows under the pointer.
-  const plaques = rooms.flatMap((r) => r.content.children.filter((o) => o.userData.prop === "GithubPlaque"));
+  const plaques = rooms.flatMap((r) => r.content.children.filter((o) => o.userData.prop === "GithubPlaque" && !o.userData.text));
   const overPlaque = (sx: number, sy: number) => over(plaques, sx, sy);
   const plaqueGlow = (on: boolean) =>
     plaques.forEach((p) =>
@@ -891,6 +1261,21 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
       }),
     );
   let plaqueHover = false;
+  // The small neon under it, the way into the app: it shines steady, brighter and a little bigger under the
+  // pointer. Its tubes get their own materials, or the big neon's flicker would run in them too.
+  const apps = rooms.flatMap((r) => r.content.children.filter((o) => o.userData.prop === "NeonApp"));
+  const appTubes = new Map<THREE.MeshStandardMaterial, number>();
+  for (const a of apps)
+    a.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const m = (o.material as THREE.MeshStandardMaterial).clone();
+      o.material = m;
+      glows.push(m);
+      if (m.emissiveIntensity > 0) appTubes.set(m, m.emissiveIntensity);
+    });
+  const overApp = (sx: number, sy: number) => over(apps, sx, sy);
+  let appHover = false;
+  let appHot = 0;
   const tvs = rooms[0]!.content.children.filter((o) => o.userData.prop === "Tv");
   const overTv = (sx: number, sy: number) => over(tvs, sx, sy);
   const shine = (t: number, dt: number) => {
@@ -902,6 +1287,9 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
     const flicker = burst ? 0.15 : reduce || neonHover || zoomed ? 1 : f < 0.08 || (f > 0.16 && f < 0.22) ? 0.35 : 1;
     for (const [m, base] of neonTubes) m.emissiveIntensity = base * (1 + NEON_HOT.glow * neonHot) * flicker;
     for (const n of neons) n.scale.setScalar(1 + NEON_HOT.grow * neonHot);
+    appHot = lerp(appHot, appHover ? 1 : 0, 1 - 0.0001 ** dt);
+    for (const [m, base] of appTubes) m.emissiveIntensity = base * (1 + NEON_HOT.glow * appHot);
+    for (const a of apps) a.scale.setScalar(1 + NEON_HOT.grow * appHot);
     nbShot?.color.setScalar(nbHover ? 1.1 : 0.78);
   };
 
@@ -976,8 +1364,89 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
     site.style.setProperty("--nb-h", `${((screenY(nbBox.min.y) - y) / k).toFixed(1)}px`);
     site.style.setProperty("--nb-k", k.toFixed(4));
   };
+  // The page's button (data-chat) lies over the sofa's "Chat" pillow, following it on screen as the layout changes.
+  const chatRoom = rooms.find((r) => r.chat);
+  const chatAt = new THREE.Vector3();
+  const chatButton = document.querySelector<HTMLElement>("[data-chat]");
+  const chatSeen = { x: -1, y: -1, size: -1 };
+  // The pillow (the sofa's knit, "Blanket") lights up along its edges in amber, against the violet sofa, under the
+  // mouse, on keyboard focus, while pressed (a touch has no hover) and while he dozes off for the dream, so the person
+  // sees what they took. A rim: the more a face turns from the camera, the more it glows. Its own material, so nothing
+  // else made of the same knit lights up with it.
+  const rim = { value: 0 };
+  const rimColor = { value: tokenColor("amber-400") };
+  chatRoom?.chat?.parent?.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || o.material.name !== "Blanket") return;
+    const pillow = (o.material as THREE.MeshStandardMaterial).clone();
+    pillow.onBeforeCompile = (shader) => {
+      shader.uniforms.rim = rim;
+      shader.uniforms.rimColor = rimColor;
+      shader.fragmentShader = `uniform float rim;
+uniform vec3 rimColor;
+${shader.fragmentShader}`.replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+        vec3 rimView = isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(vViewPosition);
+        totalEmissiveRadiance += rimColor * rim * pow(1.0 - saturate(dot(normal, rimView)), ${CHAT_PILLOW.power.toFixed(1)});`,
+      );
+    };
+    o.material = pillow;
+  });
+  const chatHot = { hover: false, focus: false, press: false, dream: false };
+  const chatEvents = new AbortController();
+  const listen = (type: string, on: (e: PointerEvent | FocusEvent) => void) =>
+    chatButton?.addEventListener(type, on as EventListener, { signal: chatEvents.signal });
+  listen("pointerenter", (e) => (chatHot.hover = (e as PointerEvent).pointerType === "mouse"));
+  listen("pointerleave", () => (chatHot.hover = chatHot.press = false));
+  listen("pointerdown", () => (chatHot.press = true));
+  listen("pointerup", () => (chatHot.press = false));
+  listen("pointercancel", () => (chatHot.press = false));
+  listen("focus", () => (chatHot.focus = !!chatButton?.matches(":focus-visible")));
+  listen("blur", () => (chatHot.focus = false));
+  const onChat = (dt: number) => {
+    const to = chatHot.hover || chatHot.focus || chatHot.press || chatHot.dream ? CHAT_PILLOW.glow : 0;
+    rim.value += (to - rim.value) * Math.min(1, dt * CHAT_PILLOW.speed);
+    if (!chatRoom?.chat || !chatButton) return;
+    chatRoom.chat.getWorldPosition(chatAt);
+    const x = Math.round(screenX(chatAt.x));
+    const y = Math.round(screenY(chatAt.y));
+    const size = Math.round(CHAT_PILLOW.size * chatRoom.k);
+    if (x === chatSeen.x && y === chatSeen.y && size === chatSeen.size) return;
+    chatSeen.x = x;
+    chatSeen.y = y;
+    chatSeen.size = size;
+    chatButton.style.setProperty("--chat-x", `${x}px`);
+    chatButton.style.setProperty("--chat-y", `${y}px`);
+    chatButton.style.setProperty("--chat-size", `${size}px`);
+  };
   const unzoom = () => zoom(null);
   addEventListener(UNZOOM_EVENT, unzoom);
+  // The app is about to go to the next screen: he walks off first, and it goes once he is out of sight.
+  const onLeave = (e: Event) => {
+    e.preventDefault();
+    const { say, go, side } = (e as CustomEvent<Leave>).detail;
+    leaving = say;
+    life.exit(go, side);
+  };
+  addEventListener(LEAVE_EVENT, onLeave);
+  // The sofa's "Chat" pillow opens Arandu's dream: he dozes off on the sofa first, and the dream opens once his eyes shut.
+  const onDream = (e: Event) => {
+    e.preventDefault();
+    chatHot.dream = true;
+    // He says at once where he is going, as on a walk-off, so the tap is answered before he has reached his bed.
+    leaving = DREAM_SAY;
+    life.doze((e as CustomEvent<Dream>).detail.asleep);
+  };
+  const onWake = () => {
+    chatHot.dream = false;
+    leaving = "";
+    line = ""; // so the next way into the dream is said again
+    sayUntil = 0;
+    if (bubble) delete bubble.dataset.on;
+    life.wake();
+  };
+  addEventListener(DREAM_EVENT, onDream);
+  addEventListener(WAKE_EVENT, onWake);
   addEventListener("scroll", unzoom, { passive: true });
   // A right click backs out of a close-up, as Escape does, instead of the browser's menu; links, fields
   // and the open book's text keep theirs.
@@ -1091,6 +1560,7 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
     onTv();
     shine(t, dt);
     onNotebook();
+    onChat(dt);
     steamAt();
     kit.tick(t);
 
@@ -1112,6 +1582,9 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
         if (i !== settled) s.copy(rooms[i]!.seat.position);
       });
       life.enter(settled, spots[settled]!, yawNow);
+      // Back from a screen he walked off towards this one: he walks in, by the side across from the one he left by.
+      const from = walkedTo(location.pathname);
+      if (from) life.comeIn(from);
       lifeStride = life.pose.stride;
     }
 
@@ -1130,7 +1603,8 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
       k = r.k;
       lift = p.lift;
       // While he talks he turns to face you.
-      toUser += ((sayUntil > 0 ? 1 : 0) - toUser) * Math.min(1, dt * 3);
+      // Talking he turns to the person; on his way out he keeps walking side-on, the bubble going with him.
+      toUser += ((sayUntil > 0 && !leaving && !greeting && !replying ? 1 : 0) - toUser) * Math.min(1, dt * 3);
       yawNow = p.yaw + Math.atan2(Math.sin(-Math.PI / 2 - p.yaw), Math.cos(-Math.PI / 2 - p.yaw)) * toUser;
       stride += p.stride - lifeStride;
       lifeStride = p.stride;
@@ -1176,7 +1650,8 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
     let gaze: THREE.Vector3 | null = null;
     if (own && p.look) gaze = rooms[life.room]!.content.localToWorld(look.copy(p.look));
     else if (sayUntil > 0 && hinting && neons[0]) gaze = neons[0].getWorldPosition(neonAt).setZ(700);
-    else if (sayUntil > 0) gaze = look.set(catAt.x, catAt.y + 0.3 * k, 2000);
+    else if ((greeting || replying) && keeper?.guardian) gaze = keeper.content.localToWorld(sophiaHead.copy(keeper.guardian).setY(0.3));
+    else if (sayUntil > 0 && !leaving) gaze = look.set(catAt.x, catAt.y + 0.3 * k, 2000);
     else if (pointer.on && sitNow > 0.5 && t - lastMove < GAZE) gaze = look.set(worldX(pointer.x), worldY(pointer.y), 700);
     cat.update(
       {
@@ -1194,6 +1669,46 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
       dt,
       t,
     );
+    if (keeper?.pendant) {
+      keeper.pendant.object.updateMatrix();
+      bobAt.set(0, -keeper.pendant.bob, 0).applyMatrix4(keeper.pendant.object.matrix);
+    }
+    if (sophia) {
+      // Asking, she looks out at the person; else at the pompom a while after it swings, hopping at it; else at the
+      // pointer while it moves, as he does; else at him.
+      const excited = t - swungAt < EXCITED;
+      if (replying) sophia.root.getWorldPosition(sophiaLook).setZ(2000).y += 0.4 * (keeper?.k ?? 0);
+      else if (excited && keeper) keeper.content.localToWorld(sophiaLook.copy(bobAt));
+      else if (pointer.on && t - lastMove < GAZE) sophiaLook.set(worldX(pointer.x), worldY(pointer.y), 700);
+      sophiaPose.look = replying || excited || (pointer.on && t - lastMove < GAZE) ? sophiaLook : catAt;
+      // After the pompom she gets up, walks toward it on her side of it and leaps at it; once it is quiet she walks back
+      // to her place, turns as she sat and sits.
+      if (keeper?.guardian) {
+        const home = keeper.guardian;
+        const goal = excited ? clamp(bobAt.x - SOPHIA_PLAY.gap, home.x - SOPHIA_PLAY.reach, home.x + SOPHIA_PLAY.reach) : home.x;
+        const dx = goal - sophiaGo.x;
+        const walking = Math.abs(dx) > 0.02 && sophiaGo.leap === 0;
+        if (walking && sophiaPose.sit < 0.1) {
+          const step = Math.sign(dx) * Math.min(Math.abs(dx), SOPHIA_PLAY.speed * dt);
+          sophiaGo.x += step;
+          sophiaPose.stride += Math.abs(step) / 0.35;
+        } else if (excited && !walking && sophiaGo.leap === 0 && sophiaPose.sit < 0.1) sophiaGo.leap = 1e-4;
+        if (sophiaGo.leap > 0) sophiaGo.leap = sophiaGo.leap + dt / SOPHIA_PLAY.jump >= 1 ? 0 : sophiaGo.leap + dt / SOPHIA_PLAY.jump;
+        const l = sophiaGo.leap;
+        const u = smooth(0.38, 0.78, l);
+        sophiaPose.leap = l;
+        sophiaPose.air = l > 0 ? smooth(0, 0.1, l) * (1 - smooth(0.9, 1, l)) : 0;
+        const settled = !excited && !walking && l === 0;
+        const face = settled ? SOPHIA_YAW : walking ? (dx > 0 ? 0 : -Math.PI) : bobAt.x >= sophiaGo.x ? 0 : -Math.PI;
+        sophiaGo.yaw += clamp(face - sophiaGo.yaw, -4 * dt, 4 * dt);
+        sophiaPose.sit += ((settled && Math.abs(face - sophiaGo.yaw) < 0.05 ? 1 : 0) - sophiaPose.sit) * Math.min(1, dt * 6);
+        sophia.root.position.set(sophiaGo.x, home.y + (l > 0 ? SOPHIA_PLAY.height * 4 * u * (1 - u) : 0), home.z);
+        sophia.yaw.rotation.y = sophiaGo.yaw;
+      }
+      sophiaPose.startle = t - sophiaPoked < STARTLE_TIME ? (t - sophiaPoked) / STARTLE_TIME : 0;
+      sophiaPose.lids = t > blinkFrom && t < blinkUntil ? 0.85 : 0;
+      sophia.update(sophiaPose, dt, t);
+    }
     // What he carries sits in his mouth, where the pose just put it: its origin is at its bottom.
     if (own && life.carried) {
       cat.root.updateMatrixWorld(true);
@@ -1223,7 +1738,10 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
         rooms.forEach((r, i) => {
           if (!toRoom(r, seen.x, seen.y, sweepFrom) || !toRoom(r, pointer.x, pointer.y, sweepTo)) return;
           sweepV.set((pointer.x - seen.x) / dt / r.k, -(pointer.y - seen.y) / dt / (r.k * Math.cos(TILT)), 0);
-          worlds[i]?.sweep(sweepFrom, sweepTo, sweepV);
+          if (worlds[i]?.sweep(sweepFrom, sweepTo, sweepV) && r.guardian) {
+            swungAt = t;
+            life.play(i, bobAt);
+          }
         });
       }
       seen = { x: pointer.x, y: pointer.y };
@@ -1233,12 +1751,13 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
       frameHover = !holding && !over && !!overFrame(pointer.x, pointer.y);
       const onPlaque = !holding && !over && overPlaque(pointer.x, pointer.y);
       if (onPlaque !== plaqueHover) plaqueGlow((plaqueHover = onPlaque));
+      appHover = !holding && !over && overApp(pointer.x, pointer.y);
       tvHover = !holding && !over && overTv(pointer.x, pointer.y);
       document.body.style.cursor = holding
         ? "grabbing"
         : TOYS.has(String(over?.prop.userData.prop))
           ? "grab"
-          : over || neonHover || nbHover || tvHover || frameHover || plaqueHover || overCat(pointer.x, pointer.y)
+          : over || neonHover || nbHover || tvHover || frameHover || plaqueHover || appHover || overCat(pointer.x, pointer.y)
             ? "pointer"
             : "";
     }
@@ -1250,11 +1769,51 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
       const pace = reduce ? 0 : TYPE;
       // Once he has started a line he finishes it, even if he gets up meanwhile.
       const done = t - sayFrom >= line.length * pace;
-      if (sayUntil > 0 && (t > sayUntil || (!sitting && done))) {
+      // On his way out the line stays up until the screen goes.
+      const hello = bubble.dataset.hello;
+      if (hello && hello !== heard) {
+        heard = hello;
+        greet = hello;
+      }
+      if (sayUntil > 0 && !leaving && greeting && keeper && t > sayUntil) {
+        greeting = false;
+        replying = true;
+        line = REPLY;
+        said1.textContent = "";
+        said2.textContent = line;
+        typed = 0;
+        sayFrom = t;
+        sayUntil = t + line.length * pace + REPLY_FOR;
+      } else if (sayUntil > 0 && !leaving && (t > sayUntil || (!sitting && done && !replying))) {
+        greeting = false;
+        replying = false;
         delete bubble.dataset.on;
         sayUntil = 0;
         sayAt = t + SAY_EVERY[0] + Math.random() * (SAY_EVERY[1] - SAY_EVERY[0]);
-      } else if (sayUntil === 0 && sitting && t > sayAt) {
+      } else if (leaving && line !== leaving) {
+        // On his way out he says where to, until the screen goes.
+        line = leaving;
+        said1.textContent = "";
+        said2.textContent = line;
+        typed = 0;
+        sayFrom = t;
+        bubble.dataset.on = "";
+        sayUntil = Infinity;
+      } else if (greet && sayUntil === 0 && sitting && life.pose.sit > 0.9) {
+        // pose.sit, not sitNow: walking in he starts off screen still eased to sitting.
+        line = greet;
+        greet = "";
+        greeting = true;
+        said1.textContent = "";
+        said2.textContent = line;
+        typed = 0;
+        sayFrom = t;
+        bubble.dataset.on = "";
+        sayUntil = t + line.length * pace + (keeper ? GREET_FOR : HELLO_FOR);
+        // She blinks back as soon as he has said it.
+        blinkFrom = t + line.length * pace + 0.3;
+        blinkUntil = blinkFrom + SLOW_BLINK;
+      } else if (chatty && sayUntil === 0 && sitting && t > sayAt) {
         hinting = !hinted && life.room === 0 && neons.length > 0 && !zoomed && shelfView() !== null;
         if (hinting) {
           hinted = true;
@@ -1280,7 +1839,10 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
           said2.textContent = text.slice(n);
         }
         const half = bubble.offsetWidth / 2 + 8;
-        bubble.style.translate = `${clamp(screenX(catAt.x), half, W - half).toFixed(1)}px ${screenY(catAt.y + 0.5 * k).toFixed(1)}px`;
+        const above = replying && sophia ? sophia.root.getWorldPosition(sophiaHead).setY(sophiaHead.y + 0.5 * (keeper?.k ?? 0)) : null;
+        const sx = above ? screenX(above.x) : screenX(catAt.x);
+        const sy = above ? screenY(above.y) : screenY(catAt.y + 0.5 * k);
+        bubble.style.translate = `${clamp(sx, half, W - half).toFixed(1)}px ${sy.toFixed(1)}px`;
       }
     }
 
@@ -1303,13 +1865,22 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
     if (tvCard) delete tvCard.dataset.onTv;
     if (steam) delete steam.dataset.on;
     removeEventListener(UNZOOM_EVENT, unzoom);
+    removeEventListener(LEAVE_EVENT, onLeave);
+    removeEventListener(DREAM_EVENT, onDream);
+    removeEventListener(WAKE_EVENT, onWake);
+    chatEvents.abort();
     removeEventListener("scroll", unzoom);
     removeEventListener("contextmenu", onMenu);
     delete document.documentElement.dataset.zoom;
     delete document.documentElement.dataset.book;
+    delete document.documentElement.dataset.held;
+    delete document.documentElement.dataset.grab;
     if (site) delete site.dataset.on;
     document.body.style.cursor = "";
     removeEventListener("pointerdown", onDown);
+    removeEventListener("wheel", onWheel);
+    removeEventListener("touchmove", onBookTouch);
+    gsap.killTweensOf(near);
     book?.kill();
     clearTimeout(taps?.timer);
     clearInterval(rotation);
@@ -1332,6 +1903,7 @@ function start(renderer: THREE.WebGLRenderer, catGltf: Gltf, propsGltf: Gltf): (
     removeEventListener("pointermove", onPointer);
     watcher.disconnect();
     cat.dispose();
+    sophia?.dispose();
     kit.dispose();
     shadowTex.dispose();
     tvTween?.kill();

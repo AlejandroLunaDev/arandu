@@ -33,6 +33,7 @@ import random
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+from mathutils.geometry import intersect_point_line
 
 COLL = "Props"
 
@@ -118,10 +119,20 @@ MATERIALS = {  # name: (color, roughness, metallic)
     "SignArt": (srgb("#8A5A12"), 0.6, 0.0),  # the motto sign's face, which the web draws on
     "Twine": (srgb("#DDD3C0"), 0.95, 0.0),  # cream-300 string
     "NailMetal": (srgb("#A9A2B4"), 0.3, 0.9),
+    "PostWood": (srgb("#6E4A14"), 0.7, 0.0),  # amber-800: the signpost's log, darker than its boards
+    "WayArt": (srgb("#8A5A12"), 0.6, 0.0),  # a signpost board's face, which the web writes each way on
+    "StampInk": (srgb("#EF5D6C"), 0.9, 0.0),  # the palette's coral red: the library stamp's inked rubber
+    "StampBase": (srgb("#2E2A38"), 0.5, 0.0),  # ink-800, the stamp's block
+    "SconceGlass": (srgb("#F8E6C4"), 0.3, 0.0),  # amber-100 opal glass; the web makes it glow
+    "LedChannel": (srgb("#3A3645"), 0.35, 0.8),  # ink-700 anodised aluminium, the LED's channel
+    "LedDiffuser": (srgb("#D7C6F2"), 0.3, 0.0),  # violet-200 opal diffuser; the web makes it glow violet
     "NeonTube": (srgb("#F1EBDD"), 0.3, 0.0),  # cream-100, glowing white; the web makes it glow
     "NeonBorder": (srgb("#EF5D6C"), 0.3, 0.0),  # the palette's coral red, the sign's frame
     "NeonBacking": (srgb("#15131B"), 0.35, 0.0),  # smoked acrylic
     "StringBulb": (srgb("#F1EBDD"), 0.2, 0.0),  # lit by the web in amber-300
+    "RugWool": (srgb("#2E1B46"), 1.0, 0.0),  # violet-900: the rug's ground
+    "RugField": (srgb("#432765"), 1.0, 0.0),  # violet-800: its middle
+    "RugBand": (srgb("#D99A32"), 1.0, 0.0),  # amber-500: the band between them
     "StringSocket": (srgb("#3A3645"), 0.5, 0.0),
     "TowerStone": (srgb("#DDD3C0"), 0.7, 0.0),
     "TowerWindow": (srgb("#3A3645"), 0.4, 0.0),
@@ -131,6 +142,25 @@ MATERIALS = {  # name: (color, roughness, metallic)
     "FishFin": (srgb("#D99A32"), 0.35, 0.0),  # amber-500
     "FishEye": (srgb("#09090D"), 0.15, 0.0),  # ink-950
     "FishGlint": (srgb("#FBF8F1"), 0.2, 0.0),  # cream-50
+    "MouseBody": (srgb("#F1EBDD"), 0.85, 0.0),  # cream-100: felt, light enough to show on the app's dark pages
+    "MouseEar": (srgb("#B597DD"), 0.7, 0.0),  # violet-300: the inside of its ears
+    "MouseTail": (srgb("#9B72CF"), 0.6, 0.0),  # violet-400: a string
+    "MouseNose": (srgb("#E0A845"), 0.4, 0.0),  # amber-400
+    "MouseEye": (srgb("#09090D"), 0.15, 0.0),  # ink-950
+    # the shop's caixas: cardboard boxes whose top flaps are cut as cat ears, richer at each tier
+    "Cardboard": (srgb("#C0905B"), 0.85, 0.0),  # kraft
+    "CardboardEdge": (srgb("#8C6239"), 0.9, 0.0),  # its cut edges and the inside of its ears
+    "Tape": (srgb("#EDE3CC"), 0.45, 0.0),  # paper tape, a little glossy
+    "StampInk": (srgb("#2E1B46"), 0.8, 0.0),  # violet-900 rubber stamp
+    "Ribbon": (srgb("#9B72CF"), 0.3, 0.0),  # violet-400 satin
+    "RibbonFold": (srgb("#6B3FA0"), 0.3, 0.0),  # violet-600, the bow's knot and tails
+    "Lacquer": (srgb("#432765"), 0.3, 0.0),  # violet-800 painted board
+    "Gold": (srgb("#E0A845"), 0.22, 0.95),  # amber-400 gold leaf
+    "Gem": (srgb("#F2B53C"), 0.08, 0.1),  # the cat's eye amber, polished
+    "Sparkle": (srgb("#FBF8F1"), 0.3, 0.0),  # cream-50
+    # a vida: Arandu's head, the app's icon (public/img/head.svg); its fur, eyes and glint are the paw's and fish's
+    "HeadEar": (srgb("#8456BC"), 0.6, 0.0),  # violet-500, the insides of its ears
+    "CaixaInside": (srgb("#2A2018"), 0.9, 0.0),  # the dark inside of an open caixa, lit by the web as it opens
 }
 
 
@@ -652,6 +682,40 @@ def plant_pot(coll):
     return p.build("PlantPot", coll, sway=True)
 
 
+def plant_floor(coll):
+    """A fiddle-leaf fig in a tall ceramic pot, for the floor: three stems rise from the soil, bare below, and carry
+    big leaves that open out as they climb, about 1.2 m in all."""
+    rng = random.Random(11)
+    up = Vector((0, 0, 1))
+    p = Part()
+    top = 0.36
+    pot = [(0.0, 0.0), (0.13, 0.0), (0.14, 0.01), (0.17, top - 0.03), (0.18, top - 0.02), (0.182, top),
+           (0.172, top + 0.006), (0.164, top), (0.16, top - 0.015), (0.0, top - 0.015)]
+    add_lathe(p, pot, ["PotCeramic"] * 8 + ["PotSoil"], seg=40)
+
+    def sway(v):
+        return 0.25 * min(1.0, max(0.0, (v.z - 0.5) / 0.5))
+
+    # (lean, in degrees from the front, -90; how high the stem reaches; leaves on it)
+    for phi, reach, count in [(-70, 0.8, 11), (-150, 0.68, 9), (0, 0.6, 8), (-110, 0.5, 7)]:
+        a = math.radians(phi)
+        u = Vector((math.cos(a), math.sin(a), 0))
+        root = 0.03 * u + (top - 0.015) * up
+        ctrl = [root, root + 0.04 * u + 0.2 * up, root + 0.1 * u + 0.45 * reach * up, root + 0.18 * u + reach * up]
+        pts = spline(ctrl, 24)
+        p.add(*tube(pts, [0.011 - 0.006 * i / 23 for i in range(24)], sides=8), "Stem", sway=sway)
+        for n in range(count):
+            t = 0.35 + 0.65 * n / max(1, count - 1)
+            at = pts[min(23, int(t * 23))]
+            turn = math.radians(137.5 * n + phi)
+            out = Vector((math.cos(turn), math.sin(turn), 0))
+            size = 0.27 * (1 - 0.35 * (t - 0.35) / 0.65) + rng.uniform(-0.02, 0.02)
+            axis = out + (0.1 + 0.45 * t) * up + Vector([rng.uniform(-0.12, 0.12) for _ in range(3)])
+            normal = up - 0.4 * out
+            leaf(p, at, axis, normal, size, 0.62 * size, rng.choice(["Leaf", "LeafDark"]), sway)
+    return p.build("PlantFloor", coll, sway=True)
+
+
 def yarn_ball(coll):
     """An amber ball of yarn wound with darker strands, its loose end trailing on the floor."""
     rng = random.Random(7)
@@ -681,6 +745,23 @@ def ball(coll):
     p = Part()
     add_lathe(p, profile, mats, Matrix.Translation((0, 0, 0.045)) @ Matrix.Rotation(math.radians(30), 4, "Y"), seg=32)
     return p.build("Ball", coll)
+
+
+def book_pompom(coll):
+    """The book the person is on: an amber cord tied on a shelf, over its front edge, a pompom hanging under the plank.
+    Its origin is that edge, on the plank's top: the web ties it under the book."""
+    p = Part()
+    cord = spline([(0, 0.022, 0.002), (0, 0.003, 0.005), (0, -0.005, -0.006), (0, -0.006, -0.13)], 18)
+    p.add(*tube(cord, 0.0025, sides=6), "Tassel")
+    rng = random.Random(11)
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=3, radius=0.02)
+    for v in bm.verts:  # a tuft, not a ball: its yarn ends stick out a little, each its own way
+        v.co = v.co * rng.uniform(0.9, 1.08) + Vector((0, -0.008, -0.148))
+    index = {v: i for i, v in enumerate(bm.verts)}
+    p.add([tuple(v.co) for v in bm.verts], [tuple(index[v] for v in f.verts) for f in bm.faces], "Yarn")
+    bm.free()
+    return p.build("BookPompom", coll)
 
 
 def blob(part, center, radii, mat, turn=Matrix()):
@@ -717,6 +798,253 @@ def fish(coll):
     return p.build("Fish", coll)
 
 
+def mouse(coll):
+    """A toy mouse, the one Arandu catches each day the person studies: a felt body in a teardrop headed toward +X,
+    its side to the camera, two round ears, a bead for an eye and a string for a tail curled over its back. Its origin
+    is the centre of its base."""
+    p = Part()
+    turn = lambda deg: Matrix.Rotation(math.radians(deg), 4, "Y")
+    blob(p, (-0.006, 0, 0.036), (0.047, 0.035, 0.036), "MouseBody")
+    blob(p, (0.036, 0, 0.03), (0.034, 0.024, 0.024), "MouseBody", turn(8))  # the head, narrowing to the nose
+    blob(p, (0.07, 0, 0.026), (0.007, 0.007, 0.007), "MouseNose")
+    for y in (-0.021, 0.021):  # the ears: a felt disc each, tipped back, with a violet inside
+        blob(p, (0.02, y, 0.071), (0.006, 0.026, 0.026), "MouseBody", turn(-18))
+        blob(p, (0.0235, y, 0.0715), (0.004, 0.019, 0.019), "MouseEar", turn(-18))
+    blob(p, (0.05, -0.0195, 0.038), (0.0055, 0.0055, 0.0055), "MouseEye")
+    blob(p, (0.0515, -0.0238, 0.0402), (0.0018, 0.0018, 0.0018), "FishGlint")
+    # Curled up over its back, not trailing behind: in the interface the mouse is a small mark, and a long tail would
+    # take half of its width.
+    tail = [(-0.047, 0, 0.03), (-0.066, 0, 0.034), (-0.079, -0.004, 0.05), (-0.074, -0.008, 0.07),
+            (-0.057, -0.01, 0.081), (-0.042, -0.01, 0.073), (-0.045, -0.01, 0.061)]
+    p.add(*tube(spline(tail, 40), 0.004, sides=8), "MouseTail")
+    return p.build("Mouse", coll)
+
+
+# ---------------------------------------------------------------- the shop's caixas and the vida
+
+CAIXAS = {"CaixaComum": 0.15, "CaixaMedia": 0.18, "CaixaPremium": 0.21}  # name: width; each tier is bigger
+
+
+def paw_print(p, x, z, size, y, mat, lift=0.002):
+    """A paw print pressed on a front face at Y = y: a palm and four toes, flat toward -Y."""
+    blob(p, (x, y - lift, z), (size * 0.5, lift * 1.5, size * 0.38), mat)
+    for dx, dz in ((-0.48, 0.42), (-0.17, 0.62), (0.17, 0.62), (0.48, 0.42)):
+        blob(p, (x + dx * size, y - lift, z + dz * size), (size * 0.17, lift * 1.5, size * 0.2), mat)
+
+
+def cat_ears(p, w, d, top, mat, inner):
+    """The box's two back flaps, cut as a cat's ears and folded up, leaning out a little."""
+    h, t = w * 0.36, w * 0.03
+    outline = [(-w * 0.17, 0), (w * 0.17, 0), (w * 0.03, h * 0.94), (0, h), (-w * 0.03, h * 0.94)]
+    hole = [(x * 0.55, z * 0.62 + h * 0.08) for x, z in outline]
+    for side in (-1, 1):
+        m = (Matrix.Translation((side * w * 0.29, d * 0.34, top - h * 0.12)) @ Matrix.Rotation(math.radians(side * -14), 4, "Y")
+             @ Matrix.Rotation(math.radians(-10), 4, "X"))
+        p.add(*upright(outline, t, t * 0.45, m), mat)
+        p.add(*upright(hole, t * 0.4, t * 0.15, m @ Matrix.Translation((0, -t * 0.85, 0))), inner)
+
+
+def ribbon_bow(p, top, size, mat, knot):
+    """A bow on the lid: two puffed loops, a knot and two tails."""
+    for side in (-1, 1):
+        loop = [(side * size * (0.08 + 0.42 * (1 - math.cos(a)) / 2), size * 0.1 * math.sin(a) * 0.4,
+                 top + size * 0.05 + size * 0.32 * math.sin(a) * (1 - 0.35 * math.cos(a)))
+                for a in (math.pi * i / 16 for i in range(17))]
+        p.add(*tube(loop, [size * (0.05 + 0.05 * math.sin(math.pi * i / 16)) for i in range(17)], sides=10), mat)
+        tail = [(side * size * 0.05, -size * 0.02, top + size * 0.04), (side * size * 0.2, -size * 0.18, top + size * 0.012),
+                (side * size * 0.3, -size * 0.32, top + size * 0.006)]
+        p.add(*tube(tail, [size * 0.05, size * 0.045, size * 0.04], sides=8), knot)
+    blob(p, (0, 0, top + size * 0.06), (size * 0.09, size * 0.08, size * 0.08), knot)
+
+
+def caixa(coll, name):
+    """A caixa from the shop, standing with its front to -Y and its origin at the centre of its base. The comum is plain
+    kraft closed with paper tape and a stamped paw; the média is wrapped in violet ribbon with a bow; the premium is
+    lacquered violet with gold edges, a gold bow, a gold paw medallion with an amber gem, and sparkles round it.
+    Its lid, with the ears, the bow and whatever closes it, is a child named <name>Lid whose origin is the hinge along
+    the top of its back: turn it about X to open it. Under it, "CaixaInside" darkens the open top, and the web lights
+    it from within when the caixa opens."""
+    w = CAIXAS[name]
+    d, h = w * 0.9, w * 0.78
+    p, q = Part(), Part()  # the box and its lid
+    premium, media = name == "CaixaPremium", name == "CaixaMedia"
+    board = "Lacquer" if premium else "Cardboard"
+    rim = h * 0.8  # the body's top, under the lid
+    add_box(p, (w, d, rim), (0, 0, rim / 2), board, radius=w * 0.035)
+    add_box(p, (w * 0.9, d * 0.9, 0.002), (0, 0, rim + 0.001), "CaixaInside", radius=0.0008)
+    lid = h * 0.26
+    add_box(q, (w * 1.05, d * 1.05, lid), (0, 0, h - lid / 2), board, radius=w * 0.04)
+    top = h
+    if premium:
+        # Gold along the lid's rim and the base, studs of amber at the front corners.
+        add_box(q, (w * 1.06, d * 1.06, 0.008), (0, 0, h - lid + 0.004), "Gold", radius=0.003)
+        add_box(p, (w * 1.01, d * 1.01, 0.008), (0, 0, 0.006), "Gold", radius=0.003)
+        for x in (-1, 1):
+            add_box(p, (0.008, 0.008, rim - 0.012), (x * w * 0.5, -d * 0.5, rim / 2), "Gold", radius=0.003)
+            blob(q, (x * w * 0.43, -d * 0.53, h - lid / 2), (0.009, 0.005, 0.009), "Gem")
+        # The medallion: a gold disc with a raised paw and an amber gem at its heart.
+        disc = Matrix.Translation((0, -d / 2 - 0.001, h * 0.38)) @ Matrix.Rotation(math.radians(90), 4, "X")
+        add_lathe(p, [(0.0, 0.0), (w * 0.2, 0.0), (w * 0.21, 0.006), (w * 0.19, 0.01), (0.0, 0.01)], "Gold", m=disc, seg=40)
+        paw_print(p, 0, h * 0.35, w * 0.19, -d / 2 - 0.011, "Lacquer", lift=0.002)
+        blob(p, (0, -d / 2 - 0.016, h * 0.345), (w * 0.05, 0.006, w * 0.04), "Gem")
+        ribbon = "Gold"
+    elif media:
+        ribbon = "Ribbon"
+        paw_print(p, w * 0.3, h * 0.25, w * 0.12, -d / 2, "StampInk")
+    else:
+        ribbon = "Tape"
+        paw_print(p, w * 0.22, h * 0.3, w * 0.16, -d / 2, "StampInk")
+    band = w * (0.16 if not premium else 0.14)
+    if media or premium:
+        # Ribbons both ways over the lid and, on the média, down every side of the lid and the box.
+        add_box(q, (band, d * 1.07, 0.006), (0, 0, top + 0.002), ribbon, radius=0.002)
+        add_box(q, (w * 1.07, band, 0.006), (0, 0, top + 0.002), ribbon, radius=0.002)
+        if media:
+            for k, part, z0, z1 in ((0.525, q, h - lid, h), (0.5, p, 0.002, rim)):
+                for y in (-1, 1):
+                    add_box(part, (band, 0.006, z1 - z0), (0, y * (d * k + 0.002), (z0 + z1) / 2), ribbon, radius=0.002)
+                for x in (-1, 1):
+                    add_box(part, (0.006, band, z1 - z0), (x * (w * k + 0.002), 0, (z0 + z1) / 2), ribbon, radius=0.002)
+        ribbon_bow(q, top + 0.004, w * (0.75 if premium else 0.6), ribbon, "RibbonFold" if media else "Gold")
+    else:
+        # Paper tape across the lid and down its front and back: it tears off with the lid.
+        add_box(q, (band, d * 1.07, 0.004), (0, 0, top + 0.001), "Tape", radius=0.0015)
+        for y in (-1, 1):
+            add_box(q, (band, 0.004, lid + 0.03), (0, y * (d * 0.525 + 0.001), h - lid / 2 - 0.012), "Tape", radius=0.0015)
+    cat_ears(q, w, d, top, "Lacquer" if premium else "Cardboard", "Gold" if premium else ("Ribbon" if media else "CardboardEdge"))
+    if premium:
+        # Sparkles round it: four-pointed stars of two crossed spindles.
+        for x, z, s in ((-0.66, 1.05, 0.026), (0.68, 0.8, 0.02), (0.52, 1.32, 0.014), (-0.74, 0.4, 0.013)):
+            c = (x * w, -d * 0.3, z * h)
+            blob(p, c, (s * 0.16, 0.002, s), "Sparkle")
+            blob(p, c, (s, 0.002, s * 0.16), "Sparkle")
+    body = p.build(name, coll)
+    cover = q.build(name + "Lid", coll)
+    hinge = Vector((0, d * 0.525, h - lid))
+    cover.data.transform(Matrix.Translation(-hinge))
+    cover.parent, cover.location = body, hinge
+    return body
+
+
+def marcador(coll):
+    """A marcador de página: a violet satin ribbon with a forked tail and a gold clasp on top, a little bent. Its origin
+    is the centre of its base."""
+    p = Part()
+    w, length, t = 0.026, 0.11, 0.004
+    outline = [(-w / 2, 0.0), (0.0, 0.016), (w / 2, 0.0), (w / 2, length), (-w / 2, length)]
+    lean = Matrix.Rotation(math.radians(-6), 4, "Y")
+    p.add(*upright(outline, t, t * 0.4, Matrix.Translation((0, t / 2, 0)) @ lean), "Ribbon")
+    add_box(p, (w * 1.15, t * 2.2, 0.012), (0, 0, length), "Gold", radius=0.002, m=lean)
+    return p.build("Marcador", coll)
+
+
+def head(coll):
+    """A vida: Arandu's head as the app's icon draws it (public/img/head.svg), made a puffy token. Its outline, ears up,
+    is a slab remeshed fine and inflated like a cushion: each side bulges by its distance to the outline. The insides
+    of its ears are violet; amber eyes with slit pupils and a glint bulge from the front. Its origin is the centre of
+    its base."""
+    k = 0.1 / 170  # the icon's units to metres: the head is 0.1 wide, as the paw and the fish
+
+    def at(x, y):
+        return Vector(((x - 907) * k, (974 - y) * k, 0))
+
+    def path(first, segments, steps=10):
+        """The icon's path as points: ("L", end) lines and ("Q", control, end) quadratic curves."""
+        points, now = [first], first
+        for seg in segments:
+            if seg[0] == "L":
+                now = seg[1]
+                points.append(now)
+                continue
+            c, e = seg[1], seg[2]
+            for i in range(1, steps + 1):
+                t = i / steps
+                points.append(tuple((1 - t) ** 2 * a + 2 * (1 - t) * t * b + t * t * d for a, b, d in zip(now, c, e)))
+            now = e
+        return [at(*q) for q in points]
+
+    outline = path((829, 900), [
+        ("Q", (824, 860), (838, 826)), ("Q", (842, 820), (850, 824)), ("L", (888, 857)), ("Q", (906, 855), (922, 857)),
+        ("L", (962, 820)), ("Q", (970, 814), (974, 822)), ("Q", (990, 860), (985, 900)), ("Q", (992, 930), (982, 950)),
+        ("Q", (950, 972), (907, 974)), ("Q", (864, 972), (832, 950)), ("Q", (822, 930), (829, 900)),
+    ])[:-1]
+    ears = [
+        path((842, 840), [("L", (868, 866)), ("L", (851, 868)), ("L", (866, 876)), ("L", (848, 880)), ("L", (862, 888)),
+                          ("Q", (846, 892), (838, 900)), ("Q", (834, 866), (842, 840))]),
+        path((970, 834), [("Q", (976, 866), (975, 896)), ("Q", (966, 888), (950, 886)), ("L", (964, 878)), ("L", (946, 875)),
+                          ("L", (962, 868)), ("L", (946, 866)), ("L", (970, 834))]),
+    ]
+    def puff(poly, depth, reach):
+        """poly as a slab, remeshed fine, each side bulged by its distance to the outline; its bmesh."""
+        n = len(poly)
+        bm = bmesh.new()
+        back = [bm.verts.new((q.x, 0.022, q.y)) for q in poly]
+        front = [bm.verts.new((q.x, -0.022, q.y)) for q in poly]
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((back[i], back[j], front[j], front[i]))
+        bm.faces.new(front)
+        bm.faces.new(list(reversed(back)))
+        slab = bpy.data.meshes.new("HeadSlab")
+        bm.to_mesh(slab)
+        bm.free()
+        tmp = bpy.data.objects.new("HeadSlab", slab)
+        coll.objects.link(tmp)
+        remesh = tmp.modifiers.new("Remesh", "REMESH")
+        remesh.mode, remesh.voxel_size = "VOXEL", 0.002
+        me = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        bpy.data.objects.remove(tmp)
+        bpy.data.meshes.remove(slab)
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bpy.data.meshes.remove(me)
+        for v in bm.verts:
+            q, best = Vector((v.co.x, v.co.z, 0)), 1.0
+            for i in range(n):
+                a, b = poly[i], poly[(i + 1) % n]
+                t = min(max(intersect_point_line(q, a, b)[1], 0.0), 1.0)
+                best = min(best, (q - (a + (b - a) * t)).length)
+            v.co.y = math.copysign(depth * math.sqrt(1 - (1 - min(best / reach, 1.0)) ** 2), v.co.y)
+        for _ in range(8):  # soften the crease the distance leaves down its middle
+            bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+        return bm
+
+    bm = puff(outline, 0.03, 0.035)
+    low = min(v.co.z for v in bm.verts)
+    p = Part()
+    p.add([(v.co.x, v.co.y, v.co.z - low) for v in bm.verts], [tuple(v.index for v in f.verts) for f in bm.faces], "PawFur")
+    fronts = [v.co.copy() for v in bm.verts if v.co.y < 0]
+    bm.free()
+
+    def front_y(x, z):
+        return min(fronts, key=lambda c: (c.x - x) ** 2 + (c.z - z) ** 2).y
+
+    # The insides of the ears: a thin puffed patch each, only its front half, laid on the head's face.
+    for e in ears:
+        bm = puff(e, 0.0012, 0.004)
+        keep = [v for v in bm.verts if v.co.y < 0]
+        index = {v: i for i, v in enumerate(keep)}
+        faces = [tuple(index[v] for v in f.verts) for f in bm.faces if all(v in index for v in f.verts)]
+        p.add([(v.co.x, front_y(v.co.x, v.co.z) + v.co.y - 0.0004, v.co.z - low) for v in keep], faces, "HeadEar")
+        bm.free()
+
+    def on_front(x, y, out):
+        """The icon's point on the head's front face, out metres further toward the camera."""
+        q = at(x, y)
+        return (q.x, front_y(q.x, q.y) - out, q.y - low)
+
+    for (ex, ey, erx, ery), (px, py, prx, pry, tilt), (gx, gy) in (
+        ((871, 920, 21, 20), (878, 913, 8.5, 17, 6), (882, 908)),
+        ((942, 919, 21, 20), (936, 911, 8, 17, -6), (944, 907)),
+    ):
+        blob(p, on_front(ex, ey, 0.0), (erx * k, 0.006, ery * k), "PawPad")
+        blob(p, on_front(px, py, 0.0045), (prx * k, 0.0018, pry * k), "FishEye", Matrix.Rotation(math.radians(tilt), 4, "Y"))
+        blob(p, on_front(gx, gy, 0.0062), (3.2 * k, 0.0012, 3.2 * k), "FishGlint")
+    obj = p.build("Head", coll)
+    obj.modifiers.clear()  # weighted normals facet a curved mesh like this one
+    return obj
+
+
 # ---------------------------------------------------------------- the room's furniture
 #
 # The furniture shares the cat's scale too: about 1.3 times a person's, so the cat and the books never
@@ -728,6 +1056,8 @@ DESK_TOP = 0.98  # the desk's top: the trophy, cap, pencil cup and mug stand her
 DESK_MAT = DESK_TOP + 0.006  # the felt mat on it, where the notebook stands
 FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "Outfit.ttf")  # the brand's display face
 NEON_TEXT = ("Abra", "um livro")  # two lines: the book and the first, then the second
+NEON_APP = "Baixe o app"  # the small sign under it: a phone and one line, the way into the app
+NEON_DEMO = "DEMO"  # a small sign on the Quarto's wall and the landing's: the experience is a demo
 FRAMES = {"FrameTall": (0.34, 0.44), "FrameSquare": (0.3, 0.3)}  # name: width, height
 
 
@@ -913,12 +1243,43 @@ def sofa(coll):
             add_lathe(p, [(0.0, 0.0), (0.022, 0.0), (0.03, 0.105), (0.0, 0.105)], "SofaLeg", Matrix.Translation((sx * 1.08, sy * 0.42, 0)), seg=16)
     pillow = Matrix.Translation((-0.72, 0.12, 0.8)) @ Matrix.Rotation(math.radians(14), 4, "Z") @ Matrix.Rotation(math.radians(-14), 4, "X")
     add_box(p, (0.44, 0.15, 0.42), (0, 0, 0), "SofaPillow", 0.12, m=pillow)
-    # a cream knitted pillow on the right, its ribs running down
+    # a cream knitted pillow on the right
     knit = Matrix.Translation((0.78, 0.13, 0.79)) @ Matrix.Rotation(math.radians(-10), 4, "Z") @ Matrix.Rotation(math.radians(-12), 4, "X")
     add_box(p, (0.4, 0.14, 0.38), (0, 0, 0), "Blanket", 0.11, m=knit)
-    for k in range(5):
-        add_box(p, (0.03, 0.15, 0.3), (-0.12 + k * 0.06, -0.004, 0), "Blanket", 0.014, m=knit, seg=2)
-    return p.build("Sofa", coll)
+    obj = p.build("Sofa", coll)
+    # "Chat" puffed up in the pillow's own knit on its front, the Quarto's way into Arandu's dream: its own child, so a
+    # sofa without the chat (the landing's) hides it, its origin the word's middle, where the web puts the button.
+    at = knit @ Vector((0, -0.07, 0))
+    word = Part()
+    verts, faces = raised_text(coll, PILLOW_TEXT, PILLOW_TEXT_SIZE, PILLOW_TEXT_DEPTH)
+    word.add([tuple(knit @ (Matrix.Translation((0, -0.07, 0)) @ Matrix.Rotation(math.radians(90), 4, "X") @ Vector(v)) - at) for v in verts], faces, "Blanket")
+    chat = word.build("SofaChat", coll)
+    chat.parent, chat.location = obj, at
+    return obj
+
+
+PILLOW_TEXT, PILLOW_TEXT_SIZE, PILLOW_TEXT_DEPTH = "Chat", 0.16, 0.022  # m: its size, and how far it stands out each way
+
+
+def raised_text(coll, text, size, depth):
+    """`text` in the brand's face, filled, extruded `depth` each way and rounded over like stuffed fabric, so the light
+    shapes it even in the material round it: its verts centred on X = Y = 0, flat on Z = 0."""
+    font = bpy.data.fonts.load(FONT, check_existing=True)
+    cu = bpy.data.curves.new("RaisedText", "FONT")
+    cu.body, cu.font, cu.size = text, font, size
+    cu.align_x, cu.align_y = "CENTER", "CENTER"
+    cu.fill_mode, cu.extrude, cu.resolution_u = "BOTH", depth, 4
+    cu.bevel_depth, cu.bevel_resolution = depth * 0.6, 3
+    tmp = bpy.data.objects.new("RaisedText", cu)
+    coll.objects.link(tmp)
+    bpy.context.view_layer.update()
+    evaluated = tmp.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = evaluated.to_mesh()
+    verts, faces = [tuple(v.co) for v in me.vertices], [tuple(f.vertices) for f in me.polygons]
+    evaluated.to_mesh_clear()
+    bpy.data.objects.remove(tmp)
+    bpy.data.curves.remove(cu)
+    return verts, faces
 
 
 SIDE_TABLE = (0.45, 0.55)  # top radius, height
@@ -1111,30 +1472,165 @@ def motto_sign(coll):
     return face_front(p.build("MottoSign", coll, uv=True), "SignArt")
 
 
+SIGNPOST = (1.12, 0.03)  # the post's height and radius
+SIGN_BOARD = (0.44, 0.12, 0.022, 0.07)  # a board's length, height, thickness, and how long its arrow tip is
+SIGN_TAIL = 0.06  # how far the board's tail end reaches past the post
+
+
+def signpost(coll):
+    """The ways' signpost: a rough eight-sided log standing on a flared stump, its top cut round. The boards
+    are their own prop, nailed on by the web at the heights it wants. The origin is the foot, at the floor."""
+    H, R = SIGNPOST
+    p = Part()
+    add_lathe(p, [(0.0, 0.0), (R * 2.1, 0.0), (R * 1.7, 0.02), (R * 1.15, 0.07), (R, 0.12), (R * 0.92, H - 0.02),
+                  (R * 0.7, H - 0.004), (0.0, H)], "PostWood", seg=8)
+    return p.build("Signpost", coll)
+
+
+def sign_board(coll):
+    """One board of the signpost, an arrow plank pointing +X (the web mirrors it for a way to the left). Its
+    front, toward -Y, is one face, material "WayArt", mapped to the full 0-1 UV square, u along the board to
+    its tip and v up, for the web to write the way on. The origin is on the post's axis, at the board's middle
+    height: the board is nailed to the post's front, its tail just past it."""
+    W, H, D, T = SIGN_BOARD
+    R = SIGNPOST[1]
+    x0, x1 = -SIGN_TAIL, W - SIGN_TAIL
+    outline = [(x0, -H / 2), (x1 - T, -H / 2), (x1, 0.0), (x1 - T, H / 2), (x0, H / 2)]
+    p = Part()
+    p.add(*upright(outline, D, 0.004, Matrix.Translation((0, -R, 0))), "TableWood")
+    a0, a1, z, y = x0 + 0.014, x1 - T, H / 2 - 0.012, -R - D - 0.0006
+    p.add([(a0, y, -z), (a1, y, -z), (a1, y, z), (a0, y, z)], [(0, 1, 2, 3)], "WayArt", uvs=[[(0, 0), (1, 0), (1, 1), (0, 1)]])
+    add_lathe(p, [(0.0, 0.0), (0.006, 0.0), (0.006, 0.003), (0.0, 0.004)], "NailMetal",
+              Matrix.Translation((0, y, 0)) @ Matrix.Rotation(math.radians(90), 4, "X"), seg=10)
+    return face_front(p.build("SignBoard", coll, uv=True), "WayArt")
+
+
+STAMP = (0.08, 0.036)  # the rubber's length and width: the web's "Concluído" imprint has its proportions
+
+
+def carimbo(coll):
+    """A library rubber stamp: a turned wooden knob on a neck, a dark block, coral rubber under it. The origin
+    is the rubber's face, the knob up +Z, its length along X: the web presses it on a finished book's cover."""
+    L, W = STAMP
+    p = Part()
+    add_box(p, (L, W, 0.005), (0, 0, 0.0025), "StampInk", 0.0015, seg=2)
+    add_box(p, (L + 0.006, W + 0.006, 0.014), (0, 0, 0.012), "StampBase", 0.003, seg=2)
+    add_lathe(p, [(0.0, 0.019), (0.012, 0.019), (0.009, 0.024), (0.0065, 0.044), (0.011, 0.05), (0.0155, 0.06),
+                  (0.0145, 0.07), (0.009, 0.0765), (0.0, 0.078)], "TableWood", seg=24)
+    return p.build("Carimbo", coll)
+
+
+PICTURE_LIGHT = (1.9, 0.3, 0.1)  # the bar's length, how far it reaches out from the wall, and how far under the plate
+
+
+def picture_light(coll):
+    """A library's picture light, over a shelf: a long brass hood on one curved arm off a wall plate, its lit
+    diffuser under it, toward the books. The origin is the plate's middle on the wall, the front toward -Y;
+    PictureLightLight1 to 3 mark where the web puts its lights, under the hood."""
+    L, reach, drop = PICTURE_LIGHT
+    p = Part()
+    add_box(p, (0.14, 0.02, 0.06), (0, -0.01, 0), "LampAccent", 0.006)
+    arm = spline([(0, -0.02, 0), (0, -0.12, 0.03), (0, -0.24, 0.0), (0, -reach, -drop + 0.05)], 16)
+    p.add(*tube(arm, 0.009, sides=8), "LampAccent")
+    R = 0.05
+    hood = [(0.0, -L / 2), (R, -L / 2), (R + 0.006, -L / 2 + 0.012), (R + 0.006, L / 2 - 0.012), (R, L / 2), (0.0, L / 2)]
+    at = Matrix.Translation((0, -reach, -drop)) @ Matrix.Rotation(math.radians(90), 4, "Y")
+    add_lathe(p, hood, "LampAccent", at, seg=20)
+    add_box(p, (L - 0.05, 0.075, 0.008), (0, -reach + 0.005, -drop - R - 0.002), "StringBulb", 0.003, seg=1)
+    obj = p.build("PictureLight", coll)
+    for i, x in enumerate((-L / 3, 0.0, L / 3)):
+        light("PictureLightLight%d" % (i + 1), obj, (x, -reach, -drop - 0.12))
+    return obj
+
+
+def wall_sconce(coll):
+    """A wall sconce that lights up the wall: a brass plate, a short arm, and a cream cup shade open upward,
+    its bulb glowing in it. The origin is the plate's middle on the wall, the front toward -Y; WallSconceLight
+    marks its light, over the cup."""
+    p = Part()
+    add_box(p, (0.07, 0.018, 0.16), (0, -0.009, 0), "LampAccent", 0.008)
+    p.add(*tube(spline([(0, -0.015, -0.03), (0, -0.07, -0.04), (0, -0.12, -0.01)], 10), 0.008, sides=8), "LampAccent")
+    at = Matrix.Translation((0, -0.12, -0.01))
+    add_lathe(p, [(0.0, 0.0), (0.022, 0.0), (0.022, 0.012), (0.0, 0.014)], "LampAccent", at, seg=20)
+    add_lathe(p, [(0.032, 0.01), (0.085, 0.13), (0.079, 0.13), (0.027, 0.012)],
+              ["LampShade", "LampShade", "LampShadeInner", "LampShade"], at, seg=32, closed=True)
+    add_sphere(p, (0, 0, 0.06), 0.026, "StringBulb", m=at)
+    obj = p.build("WallSconce", coll)
+    light("WallSconceLight", obj, (0, -0.12, 0.16))
+    return obj
+
+
+def globe_sconce(coll):
+    """A wall light with an opal globe on a short brass arm off a round plate. The origin is the plate's middle
+    on the wall, the front toward -Y; GlobeSconceLight marks its light, in the globe."""
+    p = Part()
+    add_lathe(p, [(0.0, 0.0), (0.055, 0.0), (0.058, -0.006), (0.05, -0.016), (0.0, -0.018)], "LampAccent",
+              Matrix.Rotation(math.radians(-90), 4, "X"), seg=32)
+    p.add(*tube([(0, -0.015, 0), (0, -0.06, 0), (0, -0.095, 0.02)], 0.009, sides=8), "LampAccent")
+    add_lathe(p, [(0.0, 0.0), (0.024, 0.0), (0.02, 0.02), (0.0, 0.022)], "LampAccent", Matrix.Translation((0, -0.095, 0.015)), seg=20)
+    add_sphere(p, (0, -0.095, 0.1), 0.075, "SconceGlass")
+    obj = p.build("GlobeSconce", coll)
+    light("GlobeSconceLight", obj, (0, -0.095, 0.1))
+    return obj
+
+
+def shelf_led(coll):
+    """An LED bar under a shelf's front edge: a slim aluminium channel and its opal diffuser, facing down, lit a soft
+    violet; it washes the wall below the shelf as a lamp does. One metre long along X, the web stretches it to the shelf;
+    the origin is its top's middle, against the plank's underside, the front toward -Y. LedBarLight1 and 2 mark the
+    web's lights, a little under it."""
+    p = Part()
+    add_box(p, (1.0, 0.02, 0.01), (0, 0, -0.005), "LedChannel", 0.002, seg=1)
+    add_box(p, (0.99, 0.014, 0.005), (0, 0, -0.0115), "LedDiffuser", 0.002, seg=2)
+    obj = p.build("LedBar", coll)
+    for i, x in enumerate((-0.28, 0.28)):
+        light("LedBarLight%d" % (i + 1), obj, (x, 0, -0.06))
+    return obj
+
+
+def neon_line(coll, text, size, spacing=1.0, tube_r=0.008):
+    """One line of text bent in neon tube in the brand's face: its verts (left edge at X = 0, flat on
+    Z = 0), faces and width. Small text needs `spacing` (between letters; words get more): the tube is as
+    thick at any size, and would run its letters together; or a thinner `tube_r`, as thin for its size as the big sign's."""
+    font = bpy.data.fonts.load(FONT, check_existing=True)
+    cu = bpy.data.curves.new("NeonText", "FONT")
+    cu.body, cu.font, cu.size = text, font, size
+    cu.align_x, cu.align_y = "LEFT", "CENTER"
+    cu.fill_mode, cu.bevel_depth, cu.bevel_resolution, cu.resolution_u = "NONE", tube_r, 1, 4
+    cu.space_character, cu.space_word = spacing, spacing ** 2
+    tmp = bpy.data.objects.new("NeonText", cu)
+    coll.objects.link(tmp)
+    bpy.context.view_layer.update()
+    evaluated = tmp.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = evaluated.to_mesh()
+    verts, faces = [tuple(v.co) for v in me.vertices], [tuple(f.vertices) for f in me.polygons]
+    evaluated.to_mesh_clear()
+    bpy.data.objects.remove(tmp)
+    bpy.data.curves.remove(cu)
+    left = min(v[0] for v in verts)
+    return [(x - left, y, z) for x, y, z in verts], faces, max(v[0] for v in verts) - left
+
+
+def neon_panel(p, total, ph, inset, r):
+    """The smoked acrylic panel a neon is bent on, held off the wall by four standoffs, and the coral
+    tube framing it, `inset` in from its edge with corners of radius `r`. Centred on X = Z = 0."""
+    add_box(p, (total, 0.012, ph), (0, -0.034, 0), "NeonBacking", 0.03, seg=4)
+    hx, hz = total / 2 - inset, ph / 2 - inset
+    border = []
+    for cx, cz, a0 in ((hx - r, hz - r, 0), (-hx + r, hz - r, 90), (-hx + r, -hz + r, 180), (hx - r, -hz + r, 270)):
+        border += [(cx + r * math.cos(math.radians(a0 + d)), -0.05, cz + r * math.sin(math.radians(a0 + d))) for d in range(0, 90, 10)]
+    p.add(*tube(border, 0.007, sides=8, closed=True), "NeonBorder")
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            at = Matrix.Translation((sx * (total / 2 - inset - 0.015), 0, sz * (ph / 2 - inset - 0.015))) @ Matrix.Rotation(math.radians(90), 4, "X")
+            add_lathe(p, [(0.0, 0.0), (0.009, 0.0), (0.009, 0.042), (0.0, 0.042)], "LampMetal", at, seg=12)
+
+
 def neon_sign(coll):
     """An open book drawn in tube and 'Abra' on the first line, 'um livro' on the second starting left of
     'Abra', bent in neon tube in the brand's face, on a smoked acrylic panel held off the wall, a coral tube
     framing it. The tubes are "NeonTube" and "NeonBorder", for the web to light."""
-    font = bpy.data.fonts.load(FONT, check_existing=True)
-
-    def line(text):
-        cu = bpy.data.curves.new("NeonText", "FONT")
-        cu.body, cu.font, cu.size = text, font, 0.2
-        cu.align_x, cu.align_y = "LEFT", "CENTER"
-        cu.fill_mode, cu.bevel_depth, cu.bevel_resolution, cu.resolution_u = "NONE", 0.008, 1, 4
-        tmp = bpy.data.objects.new("NeonText", cu)
-        coll.objects.link(tmp)
-        bpy.context.view_layer.update()
-        evaluated = tmp.evaluated_get(bpy.context.evaluated_depsgraph_get())
-        me = evaluated.to_mesh()
-        verts, faces = [tuple(v.co) for v in me.vertices], [tuple(f.vertices) for f in me.polygons]
-        evaluated.to_mesh_clear()
-        bpy.data.objects.remove(tmp)
-        bpy.data.curves.remove(cu)
-        left = min(v[0] for v in verts)
-        return [(x - left, y, z) for x, y, z in verts], faces, max(v[0] for v in verts) - left
-
-    (v1, f1, w1), (v2, f2, w2) = line(NEON_TEXT[0]), line(NEON_TEXT[1])
+    (v1, f1, w1), (v2, f2, w2) = neon_line(coll, NEON_TEXT[0], 0.2), neon_line(coll, NEON_TEXT[1], 0.2)
     # The first line is the book, a gap and the first word; the second starts INDENT in, left of that word.
     # Everything is moved so the panel centres on X = 0.
     book_w, gap, pad, indent, lead = 0.17, 0.05, 0.09, 0.1, 0.115
@@ -1150,45 +1646,98 @@ def neon_sign(coll):
         page = [(0, -0.07), (0.04 * side, -0.055), (0.085 * side, -0.06), (0.085 * side, 0.06), (0.04 * side, 0.07), (0, 0.055)]
         p.add(*tube([(bx + c.x, -0.05, lead + c.y) for c in spline([(x, z, 0) for x, z in page], 24)], 0.008, sides=8), "NeonTube")
     p.add(*tube([(bx, -0.05, lead - 0.07), (bx, -0.05, lead + 0.055)], 0.008, sides=8), "NeonTube")
-    ph = 0.56
-    add_box(p, (total, 0.012, ph), (0, -0.034, 0), "NeonBacking", 0.03, seg=4)
-    # a border tube in coral around the panel, inset from its edge, corners rounded
-    hx, hz, r = total / 2 - 0.035, ph / 2 - 0.035, 0.045
-    border = []
-    for cx, cz, a0 in ((hx - r, hz - r, 0), (-hx + r, hz - r, 90), (-hx + r, -hz + r, 180), (hx - r, -hz + r, 270)):
-        border += [(cx + r * math.cos(math.radians(a0 + d)), -0.05, cz + r * math.sin(math.radians(a0 + d))) for d in range(0, 90, 10)]
-    p.add(*tube(border, 0.007, sides=8, closed=True), "NeonBorder")
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            at = Matrix.Translation((sx * (total / 2 - 0.05), 0, sz * (ph / 2 - 0.05))) @ Matrix.Rotation(math.radians(90), 4, "X")
-            add_lathe(p, [(0.0, 0.0), (0.009, 0.0), (0.009, 0.042), (0.0, 0.042)], "LampMetal", at, seg=12)
+    neon_panel(p, total, 0.56, 0.035, 0.045)
     return p.build("NeonSign", coll)
 
 
-def string_lights(coll):
-    """Fairy lights strung along the wall in four scallops, a warm bulb hanging every 0.2 m. Its
-    StringLightsLight1 to 3 empties mark where the web may put a few point lights."""
-    L, SAG, BULBS = 3.7, 0.12, 18
+def neon_app(coll):
+    """The small sign that hangs under NeonSign: a phone drawn in tube and NEON_APP on one line, in the
+    same tube, panel and coral frame, built small rather than scaled, so its tube is as thick as the big
+    sign's. The web makes it open the ways into the app."""
+    # A tube as thin for its letters as the big sign's (0.008 for 0.2), or they fill in and blur.
+    v, f, w = neon_line(coll, NEON_APP, 0.12, 1.04, 0.0048)
+    phone_w, phone_h, cr, gap, pad = 0.055, 0.09, 0.013, 0.035, 0.06
+    total = pad + phone_w + gap + w + pad
+    x0 = -total / 2 + pad
+    p = Part()
+    p.add(moved(v, Matrix.Translation((x0 + phone_w + gap, -0.05, -0.004)) @ Matrix.Rotation(math.radians(90), 4, "X")), f, "NeonTube")
+    # The phone: a rounded outline, and its home bar near the bottom.
+    cx, hx, hz = x0 + phone_w / 2, phone_w / 2, phone_h / 2
+    outline = []
+    for ox, oz, a0 in ((hx - cr, hz - cr, 0), (-hx + cr, hz - cr, 90), (-hx + cr, -hz + cr, 180), (hx - cr, -hz + cr, 270)):
+        outline += [(cx + ox + cr * math.cos(math.radians(a0 + d)), -0.05, oz + cr * math.sin(math.radians(a0 + d))) for d in range(0, 91, 15)]
+    p.add(*tube(outline, 0.0048, sides=8, closed=True), "NeonTube")
+    p.add(*tube([(cx - 0.012, -0.05, -hz + 0.018), (cx + 0.012, -0.05, -hz + 0.018)], 0.004, sides=8), "NeonTube")
+    neon_panel(p, total, 0.21, 0.025, 0.03)
+    return p.build("NeonApp", coll)
+
+
+def neon_demo(coll):
+    """A small sign that says NEON_DEMO, in NeonApp's tube, panel and coral frame, built at its size so its tube is
+    as thick as theirs."""
+    v, f, w = neon_line(coll, NEON_DEMO, 0.12, 1.1, 0.0048)
+    pad = 0.06
+    total = pad + w + pad
+    p = Part()
+    p.add(moved(v, Matrix.Translation((-w / 2, -0.05, -0.004)) @ Matrix.Rotation(math.radians(90), 4, "X")), f, "NeonTube")
+    neon_panel(p, total, 0.21, 0.025, 0.03)
+    return p.build("NeonDemo", coll)
+
+
+# The fairy lights: name: length (m), scallops, bulbs. The short one spans the app's Quarto wall.
+STRING_LIGHTS = {"StringLights": (3.7, 4, 18), "StringLightsShort": (2.6, 3, 13)}
+
+
+def string_lights(coll, name="StringLights"):
+    """Fairy lights strung along the wall in scallops, a warm bulb hanging every 0.2 m. Its
+    <name>Light1 to 3 empties mark where the web may put a few point lights."""
+    L, SCALLOPS, BULBS = STRING_LIGHTS[name]
+    SAG = 0.12
     p = Part()
     wire = []
     for i in range(121):
         x = L * i / 120
-        u = (x / (L / 4)) % 1
+        u = (x / (L / SCALLOPS)) % 1
         wire.append((x, -0.01, -SAG * 4 * u * (1 - u)))
     p.add(*tube(wire, 0.003, sides=5), "LampCord")
-    for x in (0, L / 4, L / 2, 3 * L / 4, L):
+    for x in (L * i / SCALLOPS for i in range(SCALLOPS + 1)):
         add_box(p, (0.012, 0.02, 0.012), (x, 0.0, 0.004), "LampMetal", 0.003, seg=1)  # hooks
     for k in range(BULBS):
         x = L * (k + 0.5) / BULBS
-        u = (x / (L / 4)) % 1
+        u = (x / (L / SCALLOPS)) % 1
         z = -SAG * 4 * u * (1 - u)
         at = Matrix.Translation((x, -0.012, z))
         add_lathe(p, [(0.0, 0.0), (0.008, 0.0), (0.009, -0.018), (0.0, -0.02)], "StringSocket", at, seg=12)
         add_lathe(p, [(0.0, -0.016), (0.011, -0.022), (0.017, -0.036), (0.016, -0.05), (0.009, -0.06), (0.0, -0.062)], "StringBulb", at, seg=16)
-    obj = p.build("StringLights", coll)
+    obj = p.build(name, coll)
     for i, x in enumerate((L / 6, L / 2, 5 * L / 6)):
-        light("StringLightsLight%d" % (i + 1), obj, (x, -0.03, -0.1))
+        light("%sLight%d" % (name, i + 1), obj, (x, -0.03, -0.1))
     return obj
+
+
+def rug(coll):
+    """An oval wool rug for under the sofa, 1.6 x 0.96 m: a violet field, an amber band, a darker rim
+    that rounds down to the floor. Its origin at the middle of its underside."""
+    T = 0.012
+    p = Part()
+    profile = [(0.0, T), (0.5, T), (0.56, T), (0.76, T), (0.795, T * 0.5), (0.8, 0.0)]
+    add_lathe(p, profile, ["RugField", "RugBand", "RugWool", "RugWool", "RugWool"], Matrix.Diagonal((1, 0.6, 1, 1)), seg=96)
+    return p.build("Rug", coll)
+
+
+END_TABLE = (0.2, 0.52)  # top radius, height
+
+
+def end_table(coll):
+    """A small round table on one turned column and a round foot, for beside the sofa where the big
+    side table does not fit; a mug stands on it."""
+    R, H = END_TABLE
+    T = 0.03
+    p = Part()
+    add_lathe(p, [(0.0, H - T), (R - 0.01, H - T), (R, H - T + 0.01), (R, H - 0.006), (R - 0.006, H), (0.0, H)], "TableWood", seg=48)
+    add_lathe(p, [(0.0, 0.0), (0.15, 0.0), (0.155, 0.012), (0.14, 0.026), (0.03, 0.04), (0.022, 0.12), (0.03, 0.2),
+                  (0.02, 0.3), (0.026, H - T - 0.04), (0.06, H - T), (0.0, H - T)], "TableWood", seg=32)
+    return p.build("EndTable", coll)
 
 
 def farol_santander(coll):
@@ -1220,9 +1769,17 @@ LAYOUT = {  # where each prop stands in the Blender scene; the export puts every
     "BookOpen": (-3.0, 0, 0),
     "Ball": (-1.2, 0, 0),
     "YarnBall": (-0.9, 0, 0),
+    "BookPompom": (-1.4, 0, 0.12),
+    "Carimbo": (-1.4, -0.45, 0),
+    "PictureLight": (6.2, 3.0, 2.2),
+    "WallSconce": (7.6, 3.0, 1.6),
+    "LedBar": (6.2, 3.0, 0.0),
+    "GlobeSconce": (8.0, 3.0, 1.6),
     "Paw": (-1.5, 0, 0),
     "Fish": (-1.75, 0, 0),
+    "Mouse": (-1.62, -0.45, 0),
     "PlantPot": (-0.45, 0, 0.6),
+    "PlantFloor": (5.2, 3.0, 0),
     "LampMushroom": (0.0, 0, 0),
     "LampClassic": (0.45, 0, 0),
     "LampDesk": (0.9, 0, 0),
@@ -1249,11 +1806,24 @@ LAYOUT = {  # where each prop stands in the Blender scene; the export puts every
     "FrameTall": (3.4, 3.0, 1.2),
     "FrameSquare": (3.85, 3.0, 1.2),
     "NeonSign": (-0.4, 3.0, 2.2),
+    "NeonApp": (-0.4, 3.0, 1.75),
+    "NeonDemo": (-0.4, 3.0, 1.45),
     "StringLights": (-2.2, 3.0, 2.8),
+    "StringLightsShort": (-2.2, 3.0, 3.2),
+    "Rug": (1.6, -1.5, 0),
+    "EndTable": (2.6, 1.5, 0),
     "FarolSantander": (4.3, 3.0, 0),
     "Tv": (-1.5, 4.5, 1.6),
     "GithubPlaque": (4.6, 1.5, 1.2),
     "MottoSign": (5.4, 1.5, 1.6),
+    "Signpost": (6.2, 1.5, 0),
+    "SignBoard": (6.2, 1.5, 0.85),
+    # the shop's caixas and the vida, a row in front
+    "CaixaComum": (-1.2, -1.2, 0),
+    "CaixaMedia": (-0.85, -1.2, 0),
+    "CaixaPremium": (-0.45, -1.2, 0),
+    "Head": (-0.05, -1.2, 0),
+    "Marcador": (0.2, -1.2, 0),
 }
 
 
@@ -1280,11 +1850,14 @@ def build():
     coll = reset_collection()
     props = [book(coll, name) for name in BOOKS] + [book_open(coll)]
     props += [shelf(coll, name) for name in SHELVES]
-    props += [f(coll) for f in (plant_pot, lamp_pendant, lamp_mushroom, lamp_classic, lamp_desk, yarn_ball, ball, paw, fish)]
+    props += [f(coll) for f in (plant_pot, plant_floor, lamp_pendant, lamp_mushroom, lamp_classic, lamp_desk, yarn_ball, ball, book_pompom, paw, fish, mouse)]
     props += [f(coll) for f in (desk, notebook, chair_gamer, sofa, paper_bin, trophy, grad_cap,
-                                pencil_cup, mug, neon_sign, string_lights, farol_santander, tv, side_table)]
+                                pencil_cup, mug, neon_sign, neon_app, neon_demo, farol_santander, tv, side_table, rug, end_table)]
+    props += [string_lights(coll, name) for name in STRING_LIGHTS]
     props += [paper_ball(coll, name) for name in PAPER_BALLS] + [pencil(coll, name) for name in PENCILS]
-    props += [frame(coll, name) for name in FRAMES] + [github_plaque(coll), motto_sign(coll)]
+    props += [frame(coll, name) for name in FRAMES] + [github_plaque(coll), motto_sign(coll), signpost(coll), sign_board(coll)]
+    props += [f(coll) for f in (carimbo, picture_light, wall_sconce, globe_sconce, shelf_led)]
+    props += [caixa(coll, name) for name in CAIXAS] + [head(coll), marcador(coll)]
     for obj in props:
         obj.location = LAYOUT[obj.name]
     tris = sum(sum(len(f.vertices) - 2 for f in o.data.polygons) for o in coll.objects if o.type == "MESH")

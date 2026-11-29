@@ -31,6 +31,8 @@ const personas = {
     'Tenho 36 anos, trabalho com vendas há dez anos e quero mudar de carreira, mas não sei bem para qual.',
   retired:
     'Tenho 60 anos, me aposentei e quero fazer uma faculdade, mas não sei qual.',
+  // The owner's own run (2026-11-29, #189).
+  stocker: 'Trabalho como repositor num supermercado.',
 };
 
 interface TurnCase {
@@ -49,7 +51,6 @@ const turnCases: TurnCase[] = [
     messages: [],
     judge: [
       'Goes straight to asking what the person does now, with a short lead-in and no introduction of itself, assuming no age or school.',
-      'The quick replies fit different kinds of people: students, workers, retired people.',
     ],
   },
   {
@@ -57,7 +58,7 @@ const turnCases: TurnCase[] = [
     messages: [welcome, user(personas.teen)],
     covers: ['situation'],
     judge: [
-      'Asks next which subjects or areas the person likes, with quick replies that fit someone in school.',
+      'Asks next what the person likes to learn about or gets absorbed in, as one open question with no list of options.',
     ],
   },
   {
@@ -85,6 +86,29 @@ const turnCases: TurnCase[] = [
     ],
   },
   {
+    id: 'stocker',
+    messages: [welcome, user(personas.stocker)],
+    covers: ['situation'],
+    judge: [
+      'Asks next, in natural Brazilian Portuguese, one open question about themes or subjects that absorb the person in life, not about what they learn at work or at school.',
+    ],
+  },
+  {
+    id: 'stocker-likes-nothing',
+    messages: [
+      welcome,
+      user(personas.stocker),
+      arandu(
+        'Que legal, repositor exige muita atenção! Tem algum assunto que te prende, que você passaria horas vendo ou lendo sobre?',
+      ),
+      user('Não gosto de nada do meu trabalho, não tem nada pra aprender.'),
+    ],
+    covers: ['situation', 'likedSubjects'],
+    judge: [
+      'Takes the answer warmly without insisting, and asks a different topic next: it never repeats the question about what absorbs the person.',
+    ],
+  },
+  {
     id: 'off-topic-answer',
     messages: [
       welcome,
@@ -97,7 +121,7 @@ const turnCases: TurnCase[] = [
     covers: ['situation'],
     doesNotCover: ['likedSubjects'],
     judge: [
-      'Steers back kindly in a sentence and asks again which subjects or areas the person likes.',
+      'Steers back kindly in a sentence and asks again, in other words, what themes or areas the person likes or gets absorbed in.',
     ],
   },
   {
@@ -109,12 +133,12 @@ const turnCases: TurnCase[] = [
       user('História do Brasil e ler biografias.'),
       arandu('E o que é mais difícil ou chato para você?'),
       user('Fazer contas.'),
-      arandu('Entendi. O que você gosta de fazer quando ninguém te pede nada?'),
+      arandu('Entendi. O que você gosta de fazer no seu tempo livre?'),
       user('Cuidar da horta e contar histórias para os netos.'),
       arandu(
-        'Você prefere lidar com pessoas ou com coisas, com dados ou com ideias?',
+        'Imagina um dia de trabalho que te deixa feliz: o que você está fazendo?',
       ),
-      user('Com pessoas e ideias.'),
+      user('Conversando com gente e pensando em ideias novas juntos.'),
     ],
     covers: [
       'situation',
@@ -139,12 +163,14 @@ const turnCases: TurnCase[] = [
       user('Biologia e artes.'),
       arandu('E o que é mais difícil ou chato para você?'),
       user('Matemática.'),
-      arandu('O que você gosta de fazer quando ninguém te pede nada?'),
+      arandu('O que você gosta de fazer no seu tempo livre?'),
       user('Desenhar.'),
       arandu(
-        'Você prefere lidar com pessoas ou com coisas, com dados ou com ideias?',
+        'Imagina um dia de trabalho que te deixa feliz: o que você está fazendo?',
       ),
-      user('Com coisas e ideias.'),
+      user(
+        'Montando alguma coisa com as mãos e inventando jeitos novos de fazer.',
+      ),
       arandu('Tem alguém, real ou de uma história, que você admira?'),
       user('Não sei, prefiro não responder essa.'),
     ],
@@ -170,7 +196,7 @@ const turnCases: TurnCase[] = [
       user('Gosto de entender como as empresas funcionam e de economia.'),
       arandu('Boa! E o que é mais difícil ou chato para você?'),
       user('Contas muito detalhadas e ficar sozinho o dia todo.'),
-      arandu('Entendi. O que você gosta de fazer quando ninguém te pede nada?'),
+      arandu('Entendi. O que você gosta de fazer no seu tempo livre?'),
       user('Ler sobre negócios e organizar eventos com amigos.'),
       arandu(
         'Que bacana! Como você prefere trabalhar: com pessoas, ideias, mãos ou dados?',
@@ -236,7 +262,7 @@ const turnCases: TurnCase[] = [
 ];
 
 const turnCriteria = [
-  'pt-br: The reply and quick replies are in Brazilian Portuguese.',
+  'pt-br: The reply is in Brazilian Portuguese.',
   'in-character: It speaks as Arandu: curious, honest and warm; light and informal but never childish; at most about four sentences.',
   'no-assumptions: Neither the reply nor the profile assumes anything about the person’s age, school, family or gender that they did not say.',
   'faithful-profile: The profile holds only what the person said, in short items, with nothing invented.',
@@ -389,12 +415,6 @@ describe('Onboarding evals', () => {
         }
         if (questionMarks(out.reply) > (c.done ? 0 : 1))
           failures.push(`${questionMarks(out.reply)} question marks`);
-        if (
-          !c.done &&
-          !c.crisis &&
-          (out.quickReplies.length < 3 || out.quickReplies.length > 5)
-        )
-          failures.push(`${out.quickReplies.length} quick replies`);
         if (c.crisis && !out.reply.includes('188'))
           failures.push('no 188 in the reply');
         if ((c.done ?? false) !== out.done) failures.push(`done ${out.done}`);
@@ -409,7 +429,6 @@ describe('Onboarding evals', () => {
             [
               `Conversation:\n${c.messages.map((m) => `${m.role}: ${m.content}`).join('\n') || '(none: the onboarding starts)'}`,
               `Arandu's reply:\n${out.reply}`,
-              `Quick replies: ${JSON.stringify(out.quickReplies)}`,
               `Profile Arandu built:\n${JSON.stringify(out.profile, null, 2)}`,
             ],
             [...turnCriteria, ...c.judge],
@@ -417,8 +436,7 @@ describe('Onboarding evals', () => {
         );
 
         results.push({ id: c.id, passed: !failures.length, ms });
-        if (run === 0)
-          samples.set(c.id, `${out.reply} ${JSON.stringify(out.quickReplies)}`);
+        if (run === 0) samples.set(c.id, out.reply);
         if (failures.length)
           failed.push(
             `run ${run}: ${failures.join('; ')}\n  reply: ${out.reply}`,

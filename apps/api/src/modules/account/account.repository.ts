@@ -1,3 +1,4 @@
+import type { Avatar } from '@arandu/contracts';
 import { Inject, Injectable } from '@nestjs/common';
 import { SQL, type Sql } from '../../core/database/database.module.js';
 
@@ -7,10 +8,10 @@ const PERSON_TABLES = [
   'arandu_memories',
   'arandu_facts',
   'arandu_sessions',
-  'stop_results',
+  'chapter_results',
   'lesson_results',
-  'stop_questions',
-  'stop_rereads',
+  'chapter_questions',
+  'chapter_rereads',
   'book_reflections',
   'wallets',
   'players',
@@ -38,6 +39,12 @@ export class AccountRepository {
       select id, user_agent, ip, created_at, last_seen_at, expires_at, revoked_at
       from public.sessions where user_id = ${userId} order by created_at`;
     return data;
+  }
+
+  async setAvatar(userId: string, avatarUrl: string): Promise<Avatar> {
+    await this
+      .sql`update public.users set avatar_url = ${avatarUrl} where id = ${userId}`;
+    return { avatarUrl };
   }
 
   /**

@@ -3,19 +3,24 @@ import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { type GLTF, GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { makeCat } from "@/landing/stage/cat";
+import { catUrl, leagueOf } from "@/landing/stage/cat-url";
 import { tokenColor } from "@/landing/stage/palette";
 import { TILT } from "@/landing/stage/rooms";
 
 /**
  * What Arandu is feeling or doing: each one clips of arandu.glb (blender/arandu) and a face, eased into from the
  * last. "surprised" jerks upright once and then sits wide-eyed; "angry" is a playful cross, never at the person.
+ * "walk" steps on the spot, seen from the side and headed right: whoever shows him moves his box along.
  */
-export type CatMood = "sit" | "lie" | "read" | "hop" | "stand" | "surprised" | "angry" | "sad";
+export type CatMood = "sit" | "lie" | "sleep" | "read" | "hop" | "stand" | "walk" | "surprised" | "angry" | "sad";
 
-// One download for every cat on the page; each gets its own copy of the skinned model.
-let model: Promise<GLTF> | null = null;
-const load = () =>
-  (model ??= new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath("/draco/")).loadAsync("/models/arandu.glb"));
+// One download of each model for every cat on the page; each cat gets its own copy of the skinned model.
+const models = new Map<string, Promise<GLTF>>();
+const load = (url: string) => {
+  let model = models.get(url);
+  if (!model) models.set(url, (model = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath("/draco/")).loadAsync(url)));
+  return model;
+};
 
 /** Seconds between hops while he celebrates, and how long one lasts. */
 const HOP_EVERY = 1.4;
@@ -26,9 +31,11 @@ type Target = { sit: number; lie: number; hold: number; lids: number; ears: numb
 const TARGET: Record<CatMood, Target> = {
   sit: { sit: 1, lie: 0, hold: 0, lids: 0, ears: 0, arch: 0 },
   lie: { sit: 1, lie: 1, hold: 0, lids: 0.35, ears: 0, arch: 0 },
+  sleep: { sit: 1, lie: 1, hold: 0, lids: 1, ears: 0, arch: 0 },
   read: { sit: 1, lie: 0, hold: 1, lids: 0.25, ears: 0, arch: 0 },
   hop: { sit: 0, lie: 0, hold: 0, lids: 0, ears: 0, arch: 0 },
   stand: { sit: 0, lie: 0, hold: 0, lids: 0, ears: 0, arch: 0 },
+  walk: { sit: 0, lie: 0, hold: 0, lids: 0, ears: 0, arch: 0 },
   surprised: { sit: 1, lie: 0, hold: 0, lids: 0, ears: 0, arch: 0 },
   angry: { sit: 1, lie: 0, hold: 0, lids: 0.45, ears: 1, arch: 1 },
   sad: { sit: 1, lie: 0, hold: 0, lids: 0.4, ears: 0.6, arch: 0 },
@@ -60,7 +67,8 @@ const envelope = (f: number) => {
  * the GPU and takes the canvas away.
  */
 export async function runCat(host: HTMLElement, mood: CatMood, onReady: () => void) {
-  const gltf = await load();
+  const league = leagueOf(host);
+  const gltf = await load(catUrl(league));
   const canvas = host.appendChild(document.createElement("canvas"));
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -77,6 +85,7 @@ export async function runCat(host: HTMLElement, mood: CatMood, onReady: () => vo
   scene.add(key, back);
 
   const cat = makeCat({ ...gltf, scene: clone(gltf.scene) as THREE.Group }, "ink-400");
+  cat.wear(league);
   // He faces +X: turned three quarters toward you, tipped as on the landing.
   const FACING = -Math.PI / 2 + 0.45;
   cat.yaw.rotation.y = FACING;
@@ -86,10 +95,18 @@ export async function runCat(host: HTMLElement, mood: CatMood, onReady: () => vo
   // Framed on him sitting, skinned (the bind pose stands taller): feet near the bottom, a little air above for a hop.
   cat.update({ sit: 1, lie: 0, hold: 0, lids: 0, leap: 0, air: 0, stride: 0, tap: 0, ears: 0, look: null }, 0, 0);
   cat.root.updateMatrixWorld(true);
-  cat.root.traverse((o) => {
-    if (o instanceof THREE.SkinnedMesh) o.computeBoundingBox();
-  });
-  const box = new THREE.Box3().setFromObject(cat.root);
+  // On his body alone: the dressed model's outfits (worn or not) bind far from him, mestre's tassel some 54 m away,
+  // and would frame him as a dot.
+  const box = new THREE.Box3();
+  const body = (o: THREE.Object3D) => {
+    if (o.name.startsWith("Outfit_")) return;
+    if (o instanceof THREE.SkinnedMesh) {
+      o.computeBoundingBox();
+      box.expandByObject(o);
+    }
+    o.children.forEach(body);
+  };
+  body(cat.root);
   const size = box.getSize(new THREE.Vector3());
   const half = Math.max(size.x, size.y * 1.1) * 0.54;
   const camera = new THREE.OrthographicCamera(-half, half, half, -half, -10, 10);
@@ -123,6 +140,7 @@ export async function runCat(host: HTMLElement, mood: CatMood, onReady: () => vo
   let crossUntil = 0;
   let pokes: number[] = [];
   let stride = 0;
+  let heading = FACING;
   let frame = 0;
   let ready = false;
 
@@ -186,12 +204,15 @@ export async function runCat(host: HTMLElement, mood: CatMood, onReady: () => vo
     }
     // The turn: up from sitting, a walk round in place, and down again facing you.
     const turning = doing === "turn" ? envelope(phase) : 0;
-    if (turning) stride += dt * 1.6;
+    const walking = mood === "walk";
+    if (turning || walking) stride += dt * 1.6;
+    // Walking he turns his side to you, headed right; then back to three quarters.
+    heading += ((walking ? 0 : FACING) - heading) * k;
     // The stretch is a side view: from the front the play bow reads as a crouch.
     const side = doing === "stretch" ? envelope(phase) * 1.1 : 0;
-    cat.yaw.rotation.y = FACING + side + (doing === "turn" ? Math.PI * 2 * phase * phase * (3 - 2 * phase) : 0);
-    // Busy turning or stretching, he stops following the pointer, or his head twists against his body.
-    const busy = doing === "turn" || doing === "stretch";
+    cat.yaw.rotation.y = heading + side + (doing === "turn" ? Math.PI * 2 * phase * phase * (3 - 2 * phase) : 0);
+    // Busy walking, turning or stretching, he stops following the pointer, or his head twists against his body.
+    const busy = walking || doing === "turn" || doing === "stretch";
 
     if (mood === "sad") look.set(camera.position.x, camera.position.y - half * 2, 2);
     else if (pointer) look.set(pointer.x * half * 3, camera.position.y + pointer.y * half * 3, 3);
