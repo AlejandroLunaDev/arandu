@@ -278,12 +278,14 @@ function wallAndFloor(parent: THREE.Object3D, width: number, height: number, flo
  */
 function ledUnder(content: THREE.Object3D, kit: Kit, x: number, y: number, z: number, length: number) {
   place(content, kit, "LedBar", x, y + LED_UNDER.tuck, z).scale.x = length * LED_UNDER.span;
+  // Its light is painted on the wall under it (Kit.wash), its top edge at the plank's underside.
+  put(content, kit.wash(), x, y - LED_UNDER.wash / 2, ON_WALL + 0.002).scale.set(length * LED_UNDER.span, LED_UNDER.wash, 1);
 }
 /**
  * How far out from a shelf's middle the bar runs, clear of the brackets (m), how much of the shelf's length it spans,
  * and how far up into the plank it goes: the bar's whole height (build.py, shelf_led).
  */
-const LED_UNDER = { front: 0.145, span: 0.9, tuck: 0.017 };
+const LED_UNDER = { front: 0.145, span: 0.9, tuck: 0.017, wash: 0.7 };
 
 /** A prop at x, y (m), z out from the shelves' middle, turned `turn` degrees about the vertical. */
 function place(content: THREE.Object3D, kit: Kit, name: PropName, x: number, y: number, z = 0, turn = 0) {

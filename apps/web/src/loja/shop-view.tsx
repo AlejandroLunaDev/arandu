@@ -4,6 +4,7 @@ import type { CaixaContents, Shop, ShopItem, ShopItemId, Wallet } from "@arandu/
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { openCaixa } from "@/caminho/actions";
 import { CAIXA_ART, CaixaOpening, type CaixaTier, isCaixaTier } from "@/ui/caixa";
 import { MainButton } from "@/ui/main-button";
@@ -30,12 +31,24 @@ const REFUSED: Record<BuyRefusal, string> = {
 };
 
 const range = ({ min, max }: { min: number; max: number }, one: string, many: string) =>
-  max === 0 ? null : min === max ? `${min} ${min === 1 ? one : many}` : min === 0 ? `até ${max} ${max === 1 ? one : many}` : `${min} a ${max} ${many}`;
-const chance = (percent: number, what: string) => (percent === 0 ? null : percent === 100 ? what : `${percent}% de chance de ${what}`);
+  max === 0
+    ? null
+    : min === max
+      ? `${min} ${min === 1 ? one : many}`
+      : min === 0
+        ? `até ${max} ${max === 1 ? one : many}`
+        : `${min} a ${max} ${many}`;
+const chance = (percent: number, what: string) =>
+  percent === 0 ? null : percent === 100 ? what : `${percent}% de chance de ${what}`;
 
 /** What an item gives, in a few words: a caixa's ranges are what it can hold. */
 function gives({ gives: g }: ShopItem): string {
-  return [range(g.peixinhos, "peixinho", "peixinhos"), range(g.vidas, "vida", "vidas"), chance(g.marcador, "um marcador"), chance(g.planta, "uma planta")]
+  return [
+    range(g.peixinhos, "peixinho", "peixinhos"),
+    range(g.vidas, "vida", "vidas"),
+    chance(g.marcador, "um marcador"),
+    chance(g.planta, "uma planta"),
+  ]
     .filter(Boolean)
     .join(" · ");
 }
@@ -43,7 +56,9 @@ function gives({ gives: g }: ShopItem): string {
 // A life is a cat's: Arandu's head, not a heart.
 const Vida = () => <Image className={s.vida} src="/img/head.svg" alt="" width={40} height={40} />;
 const Ribbon = () => <Image className={s.ribbon} src="/img/props/marcador.webp" alt="" width={23} height={64} />;
-const Fish = ({ size = 26 }: { size?: number }) => <Image src="/img/props/fish.webp" alt="" width={size} height={size} />;
+const Fish = ({ size = 26 }: { size?: number }) => (
+  <Image src="/img/props/fish.webp" alt="" width={size} height={size} />
+);
 
 function Art({ item }: { item: ShopItem }) {
   if (isCaixaTier(item.id)) {
@@ -72,7 +87,12 @@ export function ShopView({ shop, wallet: initial }: { shop: Shop; wallet: Wallet
   /** The item last tapped, and why the API refused it, if it did: said on that item. */
   const [tapped, setTapped] = useState<{ item: ShopItemId; refused: BuyRefusal | null } | null>(null);
   /** The caixa just bought: its tier, its id, then what it held, and whether its opening has shown it. */
-  const [caixa, setCaixa] = useState<{ tier: CaixaTier; id: number; contents: CaixaContents | null; shown: boolean } | null>(null);
+  const [caixa, setCaixa] = useState<{
+    tier: CaixaTier;
+    id: number;
+    contents: CaixaContents | null;
+    shown: boolean;
+  } | null>(null);
   const opening = useAttempt();
   const open = () =>
     caixa &&
@@ -91,7 +111,8 @@ export function ShopView({ shop, wallet: initial }: { shop: Shop; wallet: Wallet
       const bought = await buy(item.id);
       if ("refused" in bought) return setTapped({ item: item.id, refused: bought.refused });
       setWallet(bought.wallet);
-      if (bought.caixaId !== null && isCaixaTier(item.id)) setCaixa({ tier: item.id, id: bought.caixaId, contents: null, shown: false });
+      if (bought.caixaId !== null && isCaixaTier(item.id))
+        setCaixa({ tier: item.id, id: bought.caixaId, contents: null, shown: false });
       router.refresh();
     });
 
@@ -141,8 +162,7 @@ export function ShopView({ shop, wallet: initial }: { shop: Shop; wallet: Wallet
   const { promotion } = shop;
 
   return (
-    <main className={s.loja}>
-      <h1 className="sr-only">Loja</h1>
+    <div className={s.loja}>
       <header className={s.wallet}>
         <p aria-label={`${wallet.currency} ${patinhaWord(wallet.currency)}`}>
           <Patinha />
@@ -189,64 +209,67 @@ export function ShopView({ shop, wallet: initial }: { shop: Shop; wallet: Wallet
         <ul className={s.grid}>{shop.items.filter((i) => !i.caixa).map(card)}</ul>
       </section>
 
-      {caixa && (
-        // Once its prizes are out, a second tap anywhere takes them and closes it; the small button is its keyboard way.
-        <div
-          className={s.sheet}
-          role="dialog"
-          aria-modal="true"
-          aria-label={NAMES[caixa.tier]}
-          onClick={() => caixa.contents && caixa.shown && setCaixa(null)}
-        >
-          <CaixaOpening
-            tier={caixa.tier}
-            contents={caixa.contents}
-            onShown={() => setCaixa((now) => now && { ...now, shown: true })}
-            onTap={open}
-            label={caixa.contents ? `${NAMES[caixa.tier]}, aberta` : NAMES[caixa.tier]}
-            className={s.opening}
-          />
-          {caixa.contents && caixa.shown ? (
-            <>
-              <h2>{NAMES[caixa.tier]}</h2>
-              <ul className={s.won}>
-                {caixa.contents.peixinhos > 0 && (
-                  <li>
-                    <Fish size={28} />+{caixa.contents.peixinhos} peixinhos
-                  </li>
+      {caixa &&
+        // Over the whole screen, not the Loja's sheet: the sheet's panel would hold a fixed layer inside it. Once its
+        // prizes are out, a second tap anywhere takes them and closes it; the small button is its keyboard way.
+        createPortal(
+          <div
+            className={s.sheet}
+            role="dialog"
+            aria-modal="true"
+            aria-label={NAMES[caixa.tier]}
+            onClick={() => caixa.contents && caixa.shown && setCaixa(null)}
+          >
+            <CaixaOpening
+              tier={caixa.tier}
+              contents={caixa.contents}
+              onShown={() => setCaixa((now) => now && { ...now, shown: true })}
+              onTap={open}
+              label={caixa.contents ? `${NAMES[caixa.tier]}, aberta` : NAMES[caixa.tier]}
+              className={s.opening}
+            />
+            {caixa.contents && caixa.shown ? (
+              <>
+                <h2>{NAMES[caixa.tier]}</h2>
+                <ul className={s.won}>
+                  {caixa.contents.peixinhos > 0 && (
+                    <li>
+                      <Fish size={28} />+{caixa.contents.peixinhos} peixinhos
+                    </li>
+                  )}
+                  {caixa.contents.vidas > 0 && (
+                    <li>
+                      <Vida />+{caixa.contents.vidas} {caixa.contents.vidas === 1 ? "vida" : "vidas"}
+                    </li>
+                  )}
+                  {caixa.contents.marcador && (
+                    <li>
+                      <Ribbon />
+                      Um marcador de página
+                    </li>
+                  )}
+                  {caixa.contents.roomItem && <li>Para o seu quarto: {caixa.contents.roomItem}</li>}
+                </ul>
+                <button type="button" className={s.take} autoFocus onClick={() => setCaixa(null)}>
+                  Toca pra pegar
+                </button>
+              </>
+            ) : caixa.contents ? null : (
+              <>
+                <h2>{NAMES[caixa.tier]}</h2>
+                {opening.failed && (
+                  <p className={s.error} role="alert">
+                    Não consegui abrir a caixa agora. Tenta de novo?
+                  </p>
                 )}
-                {caixa.contents.vidas > 0 && (
-                  <li>
-                    <Vida />+{caixa.contents.vidas} {caixa.contents.vidas === 1 ? "vida" : "vidas"}
-                  </li>
-                )}
-                {caixa.contents.marcador && (
-                  <li>
-                    <Ribbon />
-                    Um marcador de página
-                  </li>
-                )}
-                {caixa.contents.roomItem && <li>Para o seu quarto: {caixa.contents.roomItem}</li>}
-              </ul>
-              <button type="button" className={s.take} autoFocus onClick={() => setCaixa(null)}>
-                Toca pra pegar
-              </button>
-            </>
-          ) : caixa.contents ? null : (
-            <>
-              <h2>{NAMES[caixa.tier]}</h2>
-              {opening.failed && (
-                <p className={s.error} role="alert">
-                  Não consegui abrir a caixa agora. Tenta de novo?
-                </p>
-              )}
-              <MainButton autoFocus disabled={opening.busy} onClick={open}>
-                {opening.busy ? "Abrindo…" : "Abrir a caixa"}
-              </MainButton>
-            </>
-          )}
-        </div>
-      )}
-    </main>
+                <MainButton autoFocus disabled={opening.busy} onClick={open}>
+                  {opening.busy ? "Abrindo…" : "Abrir a caixa"}
+                </MainButton>
+              </>
+            )}
+          </div>,
+          document.body,
+        )}
+    </div>
   );
 }

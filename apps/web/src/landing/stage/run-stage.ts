@@ -76,8 +76,6 @@ const GLOWS: Record<string, { color: string; power: number; reach: number; out: 
   PictureLight: { color: "amber-200", power: 1.8, reach: 2.6, out: 0.6, at: /^PictureLightLight\d$/ },
   WallSconce: { color: "amber-300", power: 0.9, reach: 1.3, out: 0.05, at: /^WallSconceLight$/ },
   GlobeSconce: { color: "amber-200", power: 0.8, reach: 1.2, out: 0.1, at: /^GlobeSconceLight$/ },
-  // Under a shelf, a soft violet wash down the wall and over what stands below it.
-  LedBar: { color: "violet-200", power: 0.7, reach: 1.5, out: 0, at: /^LedBarLight\d$/ },
 };
 /**
  * The Carimbo landing on a finished book held up: where it starts over the cover (in imprint widths, up the screen and
@@ -657,7 +655,11 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
     if (subject) return holdSubject(subject);
     const hit = pick(e.clientX, e.clientY);
     if (!hit) {
-      if (free && camera.zoom > 1 && !zoomed && target && free.scene.contains(target)) pan = { wx: worldX(e.clientX), wy: worldY(e.clientY) };
+      if (free && camera.zoom > 1 && !zoomed && target && free.scene.contains(target)) {
+        pan = { wx: worldX(e.clientX), wy: worldY(e.clientY) };
+        // The finger is the room's: the nav's sideways swipe (bottom-nav.tsx) leaves it alone.
+        document.documentElement.dataset.grab = "";
+      }
       return;
     }
     const name = String(hit.prop.userData.prop ?? "");
@@ -669,6 +671,7 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
       // No text selection while it is held.
       e.preventDefault();
       holding = { i: hit.i, prop: hit.prop };
+      document.documentElement.dataset.grab = "";
       document.body.style.cursor = "grabbing";
       return;
     }
@@ -1067,7 +1070,10 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
     if (nearPinch && two) return nearBook((nearPinch.z * two.d) / nearPinch.d, two.x, two.y, nearPinch.px, nearPinch.py);
     if (pinch && two) return view((pinch.zoom * two.d) / pinch.d, two.x, two.y, pinch.wx, pinch.wy);
     if (pan) {
-      if (e.pointerType === "mouse" && e.buttons === 0) pan = null;
+      if (e.pointerType === "mouse" && e.buttons === 0) {
+        pan = null;
+        delete document.documentElement.dataset.grab;
+      }
       else view(camera.zoom, e.clientX, e.clientY, pan.wx, pan.wy);
       return;
     }
@@ -1077,6 +1083,7 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
     fingers.delete(e.pointerId);
     if (fingers.size < 2) pinch = nearPinch = null;
     pan = null;
+    delete document.documentElement.dataset.grab;
     if (plaquePressed) {
       plaquePressed = false;
       if (e.type === "pointerup" && overPlaque(e.clientX, e.clientY)) window.open(GITHUB_URL, "_blank", "noopener,noreferrer");
@@ -1776,6 +1783,7 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
     delete document.documentElement.dataset.zoom;
     delete document.documentElement.dataset.book;
     delete document.documentElement.dataset.held;
+    delete document.documentElement.dataset.grab;
     if (site) delete site.dataset.on;
     document.body.style.cursor = "";
     removeEventListener("pointerdown", onDown);

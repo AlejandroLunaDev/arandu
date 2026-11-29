@@ -336,145 +336,30 @@
   }
 }
 
-/* The league's table, rising from the bottom over the room (league-sheet.tsx). */
-/* The league's table, kept behind the bottom nav: the sheet hangs off the nav's top edge (the nav is its containing
-   block: its width, up to the screen's top) and clips the panel, which slides up out of that edge and back down behind
-   it on close. The dimmed layer around it fades with it; a closed dialog stays displayed until it is hidden. */
-.sheet {
-  position: absolute;
-  inset: auto 0 100%;
-  width: auto;
-  max-width: none;
-  height: calc(100dvh - 100%);
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: color-mix(in srgb, var(--ink-950) 70%, transparent);
-  color: var(--text);
-  /* clip, not hidden: a hidden overflow still scrolls to the button the dialog focuses on opening, while the panel is
-     below, and that scroll pins the panel in place, so it seemed to come down instead of rising. */
-  overflow: clip;
-  transition:
-    display 0.32s allow-discrete,
-    background-color 0.32s ease-out;
-}
-
-.sheet:not([open]) {
-  background-color: transparent;
-}
-
-/* Its panel sits at its foot open and closing alike: while it closes, display stays on (allow-discrete) but [open] is
-   gone, so the alignment cannot hang on [open] or the panel stretches up the screen as it goes. */
-.sheet {
-  align-items: flex-end;
-  justify-content: center;
-}
-
-.sheet[open] {
-  display: flex;
-}
-
-.panel {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  max-height: calc(100% - 24px);
-  padding: 0 16px 16px;
-  border-radius: 20px 20px 0 0;
-  background: var(--ink-900);
-  overflow: hidden;
-  translate: 0 100%;
-  transition: translate 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-/* Open, it stands on the nav, or as far down as it is pulled (league-sheet.tsx sets --drag in pixels on the sheet while
-   the finger or mouse holds it). */
-.sheet[open] .panel {
-  translate: 0 calc(var(--drag, 0) * 1px);
-}
-
-.sheet[data-dragging] .panel {
-  transition: none;
-}
-
-/* The dialog fades in from its starting style; the panel inside it does not take one, so it rises by an animation. */
-@starting-style {
-  .sheet[open] {
-    background-color: transparent;
-  }
-}
-
-.sheet[open] .panel {
-  animation: rise 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-@keyframes rise {
-  from {
-    translate: 0 100%;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sheet,
-  .panel {
-    transition: none;
-  }
-
-  .sheet[open] .panel {
-    animation: none;
-  }
-}
-
-/* The part that pulls the sheet down: the handle, the header and the ladder. Touch never scrolls the page from it. */
-.grab {
-  flex: none;
-  padding-top: 8px;
-  touch-action: none;
-  user-select: none;
-}
-
-/* Only the handle shows the grab hand: the cats of the ladder are not things to pick up. Its padding is the mouse's hit area. */
-.handle {
-  display: block;
-  width: 36px;
-  height: 4px;
-  margin: -6px auto 4px;
-  padding: 6px 16px;
-  border-radius: 99px;
-  background: var(--border-strong);
-  background-clip: content-box;
-  cursor: grab;
-}
-
-.sheet[data-dragging] .handle {
-  cursor: grabbing;
-}
-
-.sheet header {
+.head {
   display: flex;
   align-items: center;
   gap: 10px;
   margin-bottom: 10px;
 }
 
-.sheet header img {
+.head img {
   flex: none;
   margin: -6px -4px -4px -6px;
 }
 
-.sheet h2 {
+.head h2 {
   margin: 0;
   font: 800 18px/22px var(--font-bricolage), var(--font-display);
 }
 
-.sheet header p {
+.head p {
   margin: 2px 0 0;
   color: var(--text-muted);
   font-size: 12px;
 }
 
-.sheet header .ends {
+.head .ends {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -491,7 +376,7 @@
   stroke-linejoin: round;
 }
 
-.sheet header .moved {
+.head .moved {
   color: var(--amber-300);
   font-weight: 600;
 }
@@ -619,23 +504,6 @@
 
 .table .cut[data-down] {
   color: var(--error);
-}
-
-.sheet form {
-  display: flex;
-  flex: none;
-  justify-content: center;
-  margin-top: 8px;
-}
-
-.close {
-  min-height: 44px;
-  padding: 0 16px;
-  border: 0;
-  background: none;
-  color: var(--text-muted);
-  font: 600 13px / 1 var(--font-display);
-  cursor: pointer;
 }
 
 /* After Google loaded the account the person already had (auth/callback): a line over the room, then it fades. */

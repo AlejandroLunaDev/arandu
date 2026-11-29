@@ -19,19 +19,25 @@
     0 -6px 16px color-mix(in srgb, var(--ink-950) 60%, transparent);
 }
 
+/* Each place is a button opening its sheet (nav-sheet.tsx). It stands over its open sheet, a later sibling in the bar, so
+   its risen thing shows over the panel's foot. */
 .place {
   position: relative;
+  z-index: 1;
   display: flex;
   flex: 1;
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
   height: 58px;
-  padding-bottom: 4px;
+  padding: 0 0 4px;
+  border: 0;
+  background: none;
   color: var(--amber-200);
+  font: inherit;
   font-size: 11px;
   font-weight: 700;
-  text-decoration: none;
+  cursor: pointer;
 }
 
 /* The dividers: a dark line with a light one beside it, as if cut into the bar. */
@@ -41,8 +47,8 @@
     inset 2px 0 0 color-mix(in srgb, var(--cream-50) 5%, transparent);
 }
 
-/* Each thing stands on a line, and grows up from it: the current one's name, under it, stays clear. It is a strip of
-   renders (blender/props swim.py and loops.py): its first cell still, played while it is the current place. */
+/* Each thing stands on a line, and grows up from it: the open one's name, under it, stays clear. It is a strip of
+   renders (blender/props swim.py and loops.py): its first cell still, played while its sheet is open. */
 .place [data-thing] {
   position: absolute;
   bottom: 11px;
@@ -61,8 +67,12 @@
     filter 0.2s;
 }
 
-/* Only the current place says its name; the others keep it for screen readers. */
-.place span:not([data-thing]) {
+.place:hover [data-thing] {
+  filter: drop-shadow(0 0 1px color-mix(in srgb, var(--cream-50) 60%, transparent)) saturate(0.8);
+}
+
+/* Only the open place says its name; the others keep it for screen readers. */
+.place:not([data-open]) b {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -71,8 +81,8 @@
   white-space: nowrap;
 }
 
-/* The current stretch stands a little proud of the bar: lit along its top edge and its sides. */
-.place[aria-current] {
+/* The open stretch stands a little proud of the bar: lit along its top edge and its sides. */
+.place[data-open] {
   box-shadow:
     inset 0 1.5px 0 color-mix(in srgb, var(--violet-100) 45%, transparent),
     inset 1px 0 0 color-mix(in srgb, var(--violet-200) 20%, transparent),
@@ -81,17 +91,10 @@
 }
 
 /* It stands up out of the bar, over its name: a third of it above the bar's top, its shadow on the bar under it. */
-.place[aria-current] [data-thing] {
+.place[data-open] [data-thing] {
   filter: drop-shadow(0 0 1px color-mix(in srgb, var(--cream-50) 60%, transparent)) drop-shadow(0 6px 4px color-mix(in srgb, var(--ink-950) 75%, transparent));
   scale: 1.7;
   translate: -50% -14px;
-}
-
-.place[aria-current] span:not([data-thing]) {
-  position: static;
-  width: auto;
-  height: auto;
-  clip-path: none;
 }
 
 .place:focus-visible {
@@ -99,7 +102,8 @@
   outline-offset: -3px;
 }
 
-/* The fish swims (its body and tail wave); the cap rests, then is thrown up as at a graduation, one turn in the air. */
+/* The fish swims (its body and tail wave); the cap rests, then is thrown up as at a graduation, one turn in the air;
+   a gold light runs up the laurel's leaves. */
 .place [data-thing="fish"] {
   --frames: 16;
   aspect-ratio: 238 / 164;
@@ -112,12 +116,23 @@
   background-image: url("/img/nav/toss.webp");
 }
 
-.place[aria-current] [data-thing="fish"] {
+.place [data-thing="laurel"] {
+  --frames: 20;
+  width: 34px;
+  aspect-ratio: 113 / 96;
+  background-image: url("/img/nav/shine.webp");
+}
+
+.place[data-open] [data-thing="fish"] {
   animation: strip-16 0.9s steps(16) infinite;
 }
 
-.place[aria-current] [data-thing="cap"] {
+.place[data-open] [data-thing="cap"] {
   animation: toss 2.6s infinite;
+}
+
+.place[data-open] [data-thing="laurel"] {
+  animation: strip-20 1.6s steps(20) infinite;
 }
 
 @keyframes strip-16 {
@@ -138,71 +153,20 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .place [data-thing] {
-    transition: none;
-  }
-
-  .place[aria-current] [data-thing],
-  .league[data-open] [data-thing] {
-    animation: none;
-  }
-}
-
-/* The league, in the middle, is a place like the others: its laurel stands on the line, and while its table is open
-   (room/league-sheet.tsx) its stretch is the current one, the laurel up out of the bar over its name, a gold light
-   running up its leaves. */
-.place.league {
-  /* Over its open table (a later sibling in the bar), so the risen laurel stands out over the panel's foot. */
-  z-index: 1;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.league [data-thing] {
-  --frames: 20;
-  width: 34px;
-  aspect-ratio: 113 / 96;
-  background-image: url("/img/nav/shine.webp");
-}
-
-.league:hover [data-thing] {
-  filter: drop-shadow(0 0 1px color-mix(in srgb, var(--cream-50) 60%, transparent)) saturate(0.8);
-}
-
-.league[data-open] {
-  box-shadow:
-    inset 0 1.5px 0 color-mix(in srgb, var(--violet-100) 45%, transparent),
-    inset 1px 0 0 color-mix(in srgb, var(--violet-200) 20%, transparent),
-    inset -1px 0 0 color-mix(in srgb, var(--violet-200) 20%, transparent);
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--violet-400) 45%, var(--ink-800)), color-mix(in srgb, var(--violet-500) 30%, var(--ink-900)));
-}
-
-.league[data-open] [data-thing] {
-  filter: drop-shadow(0 0 1px color-mix(in srgb, var(--cream-50) 60%, transparent)) drop-shadow(0 6px 4px color-mix(in srgb, var(--ink-950) 75%, transparent));
-  scale: 1.7;
-  translate: -50% -14px;
-  animation: strip-20 1.6s steps(20) infinite;
-}
-
 @keyframes strip-20 {
   to {
     background-position-x: calc(100% * 20 / 19);
   }
 }
 
-/* Its name shows only while open, as the current place's does. */
-.league:not([data-open]) b {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+@media (prefers-reduced-motion: reduce) {
+  .place [data-thing] {
+    transition: none;
+  }
+
+  .place[data-open] [data-thing] {
+    animation: none;
+  }
 }
 
 /* A promotion not seen yet: its name in amber and a short sway of the laurel on arrival, never a loop, never a dot. */
@@ -253,11 +217,6 @@
   align-items: flex-end;
 }
 
-.edge[data-side="center"] {
-  left: 50%;
-  translate: -50% 0;
-}
-
 /* A board: the render of blender/props SignBoard, its tip toward its edge. The word is the page's own text, so it reads
    sharp; under the pointer the board lifts toward its way and lights up. */
 .board {
@@ -274,6 +233,7 @@
   font: 700 11px / 1 var(--font-display);
   text-shadow: 0 1px 0 var(--amber-900);
   text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
   transition:
     translate 0.15s ease-out,
     filter 0.15s ease-out;
@@ -328,27 +288,20 @@
   left: 8px;
 }
 
-/* The middle board points nowhere: the plank without its tip, staked under its middle. */
-.edge[data-side="center"] .board::before {
-  background-position: left center;
-  background-size: 116% 100%;
-}
-
-.edge[data-side="center"] .board::after {
-  left: calc(50% - 3.5px);
-}
-
+/* Under the pointer, pressed, or the way Arandu is walking off to (bottom-nav.tsx): a phone has no hover. */
 .board:hover,
+.board:active,
+.board[data-going],
 .board:focus-visible {
   color: var(--cream-50);
   filter: brightness(1.25) drop-shadow(0 0 6px color-mix(in srgb, var(--amber-300) 70%, transparent));
 }
 
-.edge[data-side="left"] .board:hover {
+.edge[data-side="left"] .board:is(:hover, :active, [data-going]) {
   translate: -3px 0;
 }
 
-.edge[data-side="right"] .board:hover {
+.edge[data-side="right"] .board:is(:hover, :active, [data-going]) {
   translate: 3px 0;
 }
 
