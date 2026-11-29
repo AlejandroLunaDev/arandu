@@ -21,6 +21,12 @@ export function DownloadButton() {
   useEffect(() => {
     if (where === "installed") location.replace("/app");
   }, [where]);
+  // "Testar no navegador" leaves the landing hidden, not unmounted (cacheComponents keeps it in an Activity): a modal
+  // left open there would block every click on /app. Hiding or unmounting runs this cleanup, which shuts it.
+  useEffect(() => {
+    const shown = dialog.current;
+    return () => shown?.close();
+  }, []);
   useEffect(() => {
     addEventListener(GET_APP_EVENT, open);
     return () => removeEventListener(GET_APP_EVENT, open);
