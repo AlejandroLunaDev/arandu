@@ -470,7 +470,8 @@ export function heroRoom(anchor: HTMLElement, kit: Kit): Room {
     place(content, kit, "PaperBallLarge", 3.28, 0.006, TOY_DEPTH + 0.01);
     place(content, kit, "PaperBallSmall", 3.33, 0.14, TOY_DEPTH - 0.02, 40);
     place(content, kit, "PaperBall", 3.55, 0, TOY_DEPTH);
-    place(content, kit, "Sofa", 4.9, 0, 0.5);
+    // The landing has no chat: its sofa's pillow is plain (build.py, SofaChat).
+    place(content, kit, "Sofa", 4.9, 0, 0.5).getObjectByName("SofaChat")?.removeFromParent();
     // Its right seat cushion, in front of the knitted pillow: right under his shelf's end, a hop down.
     // The seat's cushions reach 1.02 m out (props.ts, Sofa).
     room.bed = { at: new THREE.Vector3(5.25, SOFA_SEAT, 0.62), from: 4.01, to: 5.81, edge: 1 };
