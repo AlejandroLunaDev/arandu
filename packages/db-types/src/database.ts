@@ -527,6 +527,40 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"league_members": {
+                  Row: {
+                    "league": number,"position": number | null,"room": number,"round": string,"sabedoria": number | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "league": number,"position"?: number | null,"room": number,"round": string,"sabedoria"?: number | null,"user_id": string
+                  }
+                  Update: {
+                    "league"?: number,"position"?: number | null,"room"?: number,"round"?: string,"sabedoria"?: number | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "league_members_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"league_rounds": {
+                  Row: {
+                    "round": string,"settled_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "round": string,"settled_at"?: string
+                  }
+                  Update: {
+                    "round"?: string,"settled_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"lesson_results": {
                   Row: {
                     "completed_at": string,"discipline_id": number,"lesson": number,"missed": NonNullable<Json>,"sabedoria": number,"topic": number,"user_id": string
@@ -549,6 +583,26 @@ isOneToOne: false
       foreignKeyName: "lesson_results_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"npcs": {
+                  Row: {
+                    "personality": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "personality": string,"user_id": string
+                  }
+                  Update: {
+                    "personality"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "npcs_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
       referencedRelation: "users"
       referencedColumns: ["id"]
     }
