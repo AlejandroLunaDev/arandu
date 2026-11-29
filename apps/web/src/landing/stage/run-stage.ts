@@ -1070,7 +1070,10 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
     if (nearPinch && two) return nearBook((nearPinch.z * two.d) / nearPinch.d, two.x, two.y, nearPinch.px, nearPinch.py);
     if (pinch && two) return view((pinch.zoom * two.d) / pinch.d, two.x, two.y, pinch.wx, pinch.wy);
     if (pan) {
-      if (e.pointerType === "mouse" && e.buttons === 0) pan = null;
+      if (e.pointerType === "mouse" && e.buttons === 0) {
+        pan = null;
+        delete document.documentElement.dataset.grab;
+      }
       else view(camera.zoom, e.clientX, e.clientY, pan.wx, pan.wy);
       return;
     }

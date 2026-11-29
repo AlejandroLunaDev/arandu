@@ -48,13 +48,18 @@ export function BottomNav({ league, loja, voce }: { league: League; loja: ReactN
   const ways = WAYS[pathname] ?? [];
   // Where Arandu is walking off to (walk-off.ts): its board stays lit and leaning its way until the screen changes, so
   // a tap shows at once on a phone too, which has no hover.
-  const [going, setGoing] = useState<{ href: string; from: string } | null>(null);
+  // Any change of screen forgets it, a way back without a walk-off (the browser's, a phone's back gesture) included.
+  const [goingTo, setGoingTo] = useState<string | null>(null);
+  const [shownAt, setShownAt] = useState(pathname);
+  if (shownAt !== pathname) {
+    setShownAt(pathname);
+    setGoingTo(null);
+  }
   useEffect(() => {
-    const onLeave = (e: Event) => setGoing({ href: (e as CustomEvent<Leave>).detail.href, from: location.pathname });
+    const onLeave = (e: Event) => setGoingTo((e as CustomEvent<Leave>).detail.href);
     addEventListener(LEAVE_EVENT, onLeave);
     return () => removeEventListener(LEAVE_EVENT, onLeave);
   }, []);
-  const goingTo = going?.from === pathname ? going.href : null;
 
   // A sideways swipe across the screen takes the way on that side, as on a phone's home screens: the finger going left
   // brings the screen on the right, by its board's link, so Arandu walks off as at a tap. Not while the finger is
