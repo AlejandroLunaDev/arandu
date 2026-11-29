@@ -7,15 +7,15 @@ import { catOf } from "./cats";
 import { ProfileEditor } from "./profile-editor";
 import styles from "./voce.module.css";
 
-/** The six achievements, in the order they tend to come, each with its 3D prop. */
-const ACHIEVEMENTS: { code: AchievementCode; name: string; art: string }[] = [
-  { code: "primeiro_capitulo", name: "Primeiro capítulo", art: "/img/props/paw.webp" },
-  { code: "nenhum_novelo_perdido", name: "Nenhum novelo perdido", art: "/img/props/yarn.webp" },
-  { code: "semana_de_patinhas", name: "Semana de patinhas", art: "/img/props/paw.webp" },
-  { code: "primeiro_livro", name: "Primeiro livro", art: "/img/props/book.webp" },
-  { code: "relampago", name: "Relâmpago", art: "/img/props/hourglass.webp" },
-  { code: "curiosidade_de_gato", name: "Curiosidade de gato", art: "/img/props/fish.webp" },
-];
+/** Each achievement's 3D prop; its name, how it is earned and the progress come from GET /me/summary. */
+const ART: Record<AchievementCode, string> = {
+  primeiro_capitulo: "/img/props/paw.webp",
+  nenhum_novelo_perdido: "/img/props/yarn.webp",
+  semana_de_patinhas: "/img/props/paw.webp",
+  primeiro_livro: "/img/props/book.webp",
+  relampago: "/img/props/hourglass.webp",
+  curiosidade_de_gato: "/img/props/fish.webp",
+};
 
 /**
  * Você, in its sheet over the bottom nav: the person's cat and nickname (editable), their numbers, the careers whose
@@ -26,7 +26,7 @@ export async function VoceView({ league, home }: { league: League; home: Home })
   const [summary, me] = await Promise.all([mine<Summary>("/me/summary"), mine<Me>("/auth/me")]);
   // The person's row is always among the league's rows: its nickname is the one the league shows.
   const nickname = league.rows.find((row) => row.you)?.nickname ?? "";
-  const earned = new Set(summary.achievements.filter((a) => a.earnedAt).map((a) => a.code));
+  const earned = summary.achievements.filter((a) => a.earnedAt).length;
 
   return (
     <div className={styles.voce}>
@@ -86,16 +86,22 @@ export async function VoceView({ league, home }: { league: League; home: Home })
 
       <section className={styles.sec}>
         <h3 className={styles.cap}>
-          Conquistas · {earned.size} de {ACHIEVEMENTS.length}
+          Conquistas · {earned} de {summary.achievements.length}
         </h3>
         <ul className={styles.ach}>
-          {ACHIEVEMENTS.map((a) => (
-            <li key={a.code} data-off={!earned.has(a.code) || undefined}>
+          {summary.achievements.map((a) => (
+            <li key={a.code} data-off={!a.earnedAt || undefined}>
               <span>
-                <Image src={a.art} alt="" width={38} height={38} />
+                <Image src={ART[a.code]} alt="" width={38} height={38} />
               </span>
-              {a.name}
-              {!earned.has(a.code) && <span className="sr-only">, ainda não</span>}
+              <b>{a.name}</b>
+              <small>{a.description}</small>
+              {!a.earnedAt && (
+                <em>
+                  {a.progress} de {a.goal}
+                  <span className="sr-only">, ainda não</span>
+                </em>
+              )}
             </li>
           ))}
         </ul>
