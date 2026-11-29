@@ -1,4 +1,4 @@
-import type { Home, League, Shop } from "@arandu/contracts";
+import type { Caixa, Home, League, Shop } from "@arandu/contracts";
 import { Suspense } from "react";
 import { mine } from "@/app-shell/api";
 import { BottomNav } from "@/app-shell/bottom-nav";
@@ -16,15 +16,16 @@ import { VoceView } from "@/voce/voce-view";
  * purchase (its actions update MINE), not on every screen.
  */
 async function Nav() {
-  const [league, shop, home] = await Promise.all([
+  const [league, shop, home, caixas] = await Promise.all([
     mine<League>("/me/league"),
     mine<Shop>("/me/shop"),
     mine<Home>("/me"),
+    mine<Caixa[]>("/me/caixas"),
   ]);
   return (
     <BottomNav
       league={league}
-      loja={<ShopView shop={shop} wallet={home.wallet} />}
+      loja={<ShopView shop={shop} wallet={home.wallet} unopened={caixas.filter((c) => !c.openedAt)} />}
       voce={
         <Suspense fallback={<Loading />}>
           <VoceView league={league} home={home} />

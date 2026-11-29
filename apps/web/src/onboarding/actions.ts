@@ -78,7 +78,12 @@ export async function askAboutChapter(disciplineId: number, topic: number, quest
   if (!isIndex(disciplineId) || !isIndex(topic)) throw new Error("Not a chapter");
   const asked = typeof question === "string" ? question.trim().slice(0, 1000) : "";
   if (!asked) throw new Error("No question");
-  return api<AskReply>(`/chapters/${disciplineId}/${topic}/ask`, { method: "POST", body: { question: asked } });
+  // A question can earn an achievement (Você reads it from the cached summary).
+  try {
+    return await api<AskReply>(`/chapters/${disciplineId}/${topic}/ask`, { method: "POST", body: { question: asked } });
+  } finally {
+    updateTag(MINE);
+  }
 }
 
 /** R12 "Explique para o Arandu": the API reads which of the exercise's ideas the person's own words got. */

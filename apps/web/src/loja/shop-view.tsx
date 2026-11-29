@@ -1,6 +1,6 @@
 "use client";
 
-import type { CaixaContents, Shop, ShopItem, ShopItemId, Wallet } from "@arandu/contracts";
+import type { Caixa, CaixaContents, Shop, ShopItem, ShopItemId, Wallet } from "@arandu/contracts";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -70,11 +70,18 @@ function Art({ item }: { item: ShopItem }) {
   return <Fish size={56} />;
 }
 
+/** A bought caixa shows its tier ("shop:<tier>:<uuid>"); any other (a lesson's, a season's) shows as the plainest. */
+const tierOf = ({ reason }: Caixa): CaixaTier => {
+  const tier = reason.startsWith("shop:") ? reason.split(":")[1] : undefined;
+  return tier && isCaixaTier(tier) ? tier : "caixa_comum";
+};
+
 /**
  * L2, as Clash Royale's shop: the wallet on top, the week's promotion as the big offer, then the caixas and the items,
- * each with its price on its button. A bought caixa opens at once, on its own sheet.
+ * each with its price on its button. A bought caixa opens at once, on its own sheet; one earned but never opened (its
+ * screen left before it was) waits on top of the caixas, opened on the same sheet.
  */
-export function ShopView({ shop, wallet: initial }: { shop: Shop; wallet: Wallet }) {
+export function ShopView({ shop, wallet: initial, unopened }: { shop: Shop; wallet: Wallet; unopened: Caixa[] }) {
   const router = useRouter();
   const { busy, failed, attempt } = useAttempt();
   const [wallet, setWallet] = useState(initial);
@@ -195,6 +202,39 @@ export function ShopView({ shop, wallet: initial }: { shop: Shop; wallet: Wallet
         {price(promotion, promotion.bought)}
       </section>
 
+      {unopened.length > 0 && (
+        <section aria-labelledby="para-abrir">
+          <h2 id="para-abrir" className={s.title}>
+            Para abrir
+          </h2>
+          <ul className={s.grid}>
+            {unopened.map((c) => {
+              const tier = tierOf(c);
+              const art = CAIXA_ART[tier];
+              return (
+                <li key={c.id} className={s.card}>
+                  <div className={s.art}>
+                    <Image className={s.caixa} src={art.src} alt="" width={art.width} height={240} />
+                  </div>
+                  <h3>{NAMES[tier]}</h3>
+                  <p />
+                  <div className={s.buy}>
+                    <button
+                      type="button"
+                      className={s.price}
+                      disabled={caixa !== null}
+                      onClick={() => setCaixa({ tier, id: c.id, contents: null, shown: false })}
+                    >
+                      Abrir
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       <section aria-labelledby="caixas">
         <h2 id="caixas" className={s.title}>
           Caixas
@@ -237,6 +277,12 @@ export function ShopView({ shop, wallet: initial }: { shop: Shop; wallet: Wallet
                       <Fish size={28} />+{caixa.contents.peixinhos} peixinhos
                     </li>
                   )}
+                  {caixa.contents.currency > 0 && (
+                    <li>
+                      <Patinha className={s.coin} />+{caixa.contents.currency} {patinhaWord(caixa.contents.currency)}
+                    </li>
+                  )}
+                  {caixa.contents.sabedoria > 0 && <li>+{caixa.contents.sabedoria} de sabedoria</li>}
                   {caixa.contents.vidas > 0 && (
                     <li>
                       <Vida />+{caixa.contents.vidas} {caixa.contents.vidas === 1 ? "vida" : "vidas"}
