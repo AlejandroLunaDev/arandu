@@ -421,6 +421,8 @@ const PENCIL_LEAN = (6 * Math.PI) / 180;
 /** The notebook lies on the desk's felt mat. */
 const DESK_MAT = DESK_TOP + 0.006;
 
+/** From the code's plaque to the "DEMO" one beside it (m): the plaque's width and a gap. */
+const PLAQUE_STEP = 0.42;
 /**
  * The hero: Arandu's room at night. On a wide screen, a gamer chair at a desk with a notebook, the TV
  * on the wall above it, the neon sign and fairy lights, three shelves of books where the cat waits,
@@ -448,8 +450,8 @@ export function heroRoom(anchor: HTMLElement, kit: Kit): Room {
     place(content, kit, "Tv", 1, 3.81, ON_WALL).scale.setScalar(1.75 / 2.2);
     // The link to Arandu's code hangs from a nail under the TV's right corner.
     place(content, kit, "GithubPlaque", 1.62, 3.12, ON_WALL);
-    // The experience is a demo: a small neon says so under the TV's left corner, across from the plaque.
-    place(content, kit, "NeonDemo", 0.36, 3.12, ON_WALL);
+    // The experience is a demo: a wooden plaque like the code's says so, hung beside it on its left.
+    put(content, kit.plaque("DEMO"), 1.62 - PLAQUE_STEP, 3.12, ON_WALL);
   } else {
     place(content, kit, "ChairGamer", 0.85, 0, 0.72, 60);
     place(content, kit, "Desk", 2.15, 0, 0.32);
@@ -482,8 +484,8 @@ export function heroRoom(anchor: HTMLElement, kit: Kit): Room {
     place(content, kit, "NeonSign", 4.05, 2.5, ON_WALL);
     // The way into the app, under the neon.
     place(content, kit, "NeonApp", 4.05, 2.05, ON_WALL);
-    // The experience is a demo: a small neon under the way in says so.
-    place(content, kit, "NeonDemo", 4.05, 1.72, ON_WALL);
+    // The experience is a demo: a wooden plaque like the code's says so, hung beside it on its left.
+    put(content, kit.plaque("DEMO"), 3.22 - PLAQUE_STEP, 1.4, ON_WALL);
     place(content, kit, "StringLights", 3.55, 3.22, ON_WALL);
     row = shelves(kit, content, [5.3, 1.45], [6.5, 2.2], [5.15, 2.85], false);
     sideTable(kit, content);
