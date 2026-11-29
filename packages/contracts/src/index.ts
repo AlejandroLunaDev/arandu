@@ -654,6 +654,8 @@ export interface League {
     min: number;
     max: number | null;
   };
+  /** The six leagues in order, each from the total sabedoria it starts at: the ladder the sheet shows. */
+  leagues: { id: LeagueId; name: string; min: number }[];
   /** The person's total sabedoria, the league score: it can go down, never below 0. */
   sabedoria: number;
   /** The next league and the sabedoria still missing to reach it; null in Sábio. */
