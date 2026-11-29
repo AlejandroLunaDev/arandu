@@ -233,6 +233,7 @@
   font: 700 11px / 1 var(--font-display);
   text-shadow: 0 1px 0 var(--amber-900);
   text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
   transition:
     translate 0.15s ease-out,
     filter 0.15s ease-out;
@@ -287,17 +288,20 @@
   left: 8px;
 }
 
+/* Under the pointer, pressed, or the way Arandu is walking off to (bottom-nav.tsx): a phone has no hover. */
 .board:hover,
+.board:active,
+.board[data-going],
 .board:focus-visible {
   color: var(--cream-50);
   filter: brightness(1.25) drop-shadow(0 0 6px color-mix(in srgb, var(--amber-300) 70%, transparent));
 }
 
-.edge[data-side="left"] .board:hover {
+.edge[data-side="left"] .board:is(:hover, :active, [data-going]) {
   translate: -3px 0;
 }
 
-.edge[data-side="right"] .board:hover {
+.edge[data-side="right"] .board:is(:hover, :active, [data-going]) {
   translate: 3px 0;
 }
 
