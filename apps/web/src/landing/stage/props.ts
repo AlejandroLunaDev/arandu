@@ -193,6 +193,11 @@ export type Kit = {
   imprint(book: THREE.Object3D, on: "cover" | "spine"): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
   /** The GitHub plaque with words burnt into its face instead of the mark: the Quarto's league. Not a link. */
   plaque(text: string): THREE.Object3D;
+  /**
+   * The wash an LED bar paints on the wall under its shelf: a unit square, scaled to the bar's length and the wash's
+   * height, brightest along its top edge. Painted, not lit: a real light per bar slowed phones down.
+   */
+  wash(): THREE.Mesh;
   /** The colliders of a prop. A shelf's is its plank alone. */
   shapes(name: PropName): Shape[];
   tick(time: number): void;
@@ -224,6 +229,9 @@ const SCREENS: Record<string, string> = { TvScreen: "violet-950" };
 const NOTEBOOK_SHOT = "/img/portfolio.webp";
 /** How much a finished book's stamp carries its own light (Kit.imprint). */
 const STAMP_GLOW = 0.9;
+/** The LED bars' wash on the wall (Kit.wash): its texture's side (px) and how strongly it adds its violet. */
+const WASH_TEXTURE = 64;
+const WASH_STRENGTH = 0.32;
 /** How much the photos carry their own light, so they read in the dark room. */
 const FRAME_GLOW = 0.35;
 /** The frames' pictures: Wikimedia Commons photos of universities, credited when the camera closes in on them (stage.tsx). */
@@ -281,7 +289,7 @@ export function makeKit(gltf: GLTF): Kit {
   const protos = new Map<string, THREE.Object3D>();
   for (const child of gltf.scene.children) protos.set(child.name, child);
 
-  const owned: Array<THREE.Material | THREE.Texture> = [];
+  const owned: Array<THREE.Material | THREE.Texture | THREE.BufferGeometry> = [];
   const time = { value: 0 };
 
   gltf.scene.traverse((o) => {
@@ -667,6 +675,44 @@ export function makeKit(gltf: GLTF): Kit {
     return o;
   };
 
+  // One texture, material and square for every wash: down from the bar it fades out, and toward the bar's ends too.
+  let washing: { geometry: THREE.PlaneGeometry; material: THREE.MeshBasicMaterial } | null = null;
+  const wash = () => {
+    if (!washing) {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = WASH_TEXTURE;
+      const g = canvas.getContext("2d");
+      if (!g) throw new Error("No 2D canvas for a shelf's wash");
+      const lit = tokenValue("cream-50");
+      const down = g.createLinearGradient(0, 0, 0, WASH_TEXTURE);
+      down.addColorStop(0, lit);
+      down.addColorStop(1, "transparent");
+      g.fillStyle = down;
+      g.fillRect(0, 0, WASH_TEXTURE, WASH_TEXTURE);
+      const across = g.createLinearGradient(0, 0, WASH_TEXTURE, 0);
+      across.addColorStop(0, "transparent");
+      across.addColorStop(0.2, lit);
+      across.addColorStop(0.8, lit);
+      across.addColorStop(1, "transparent");
+      g.globalCompositeOperation = "destination-in";
+      g.fillStyle = across;
+      g.fillRect(0, 0, WASH_TEXTURE, WASH_TEXTURE);
+      const map = new THREE.CanvasTexture(canvas);
+      const material = new THREE.MeshBasicMaterial({
+        color: tokenColor("violet-200"),
+        map,
+        transparent: true,
+        opacity: WASH_STRENGTH,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const geometry = new THREE.PlaneGeometry(1, 1);
+      owned.push(map, material, geometry);
+      washing = { geometry, material };
+    }
+    return new THREE.Mesh(washing.geometry, washing.material);
+  };
+
   const open = (dressed: THREE.Object3D) => {
     const o = make("BookOpen");
     wear(o, dressed);
@@ -682,6 +728,7 @@ export function makeKit(gltf: GLTF): Kit {
     size,
     imprint,
     plaque,
+    wash,
     shapes,
     tick(t) {
       time.value = t;

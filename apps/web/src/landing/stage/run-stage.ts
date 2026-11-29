@@ -76,8 +76,6 @@ const GLOWS: Record<string, { color: string; power: number; reach: number; out: 
   PictureLight: { color: "amber-200", power: 1.8, reach: 2.6, out: 0.6, at: /^PictureLightLight\d$/ },
   WallSconce: { color: "amber-300", power: 0.9, reach: 1.3, out: 0.05, at: /^WallSconceLight$/ },
   GlobeSconce: { color: "amber-200", power: 0.8, reach: 1.2, out: 0.1, at: /^GlobeSconceLight$/ },
-  // Under a shelf, a soft violet wash down the wall and over what stands below it.
-  LedBar: { color: "violet-200", power: 0.7, reach: 1.5, out: 0, at: /^LedBarLight\d$/ },
 };
 /**
  * The Carimbo landing on a finished book held up: where it starts over the cover (in imprint widths, up the screen and
