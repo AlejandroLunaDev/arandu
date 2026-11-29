@@ -246,7 +246,8 @@ function recent(messages: ChatMessage[]): ChatMessage[] {
   return last;
 }
 
-function sourcesOf(profession: ProfessionFirstTerm): Source[] {
+/** The distinct sources of a career's curricula. */
+export function sourcesOf(profession: ProfessionFirstTerm): Source[] {
   return [
     ...new Map(
       profession.courses.map((c) => [c.source.url, c.source]),

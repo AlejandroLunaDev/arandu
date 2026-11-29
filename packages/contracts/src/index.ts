@@ -264,7 +264,8 @@ export interface MemorySwitch {
 
 /**
  * POST /arandu/home: Arandu on the home. Without a message it opens a new session and greets the person with what they
- * did since they last came; with one it answers it, in the session sent (a new one without sessionId).
+ * did since they last came; with one it answers it, in the session sent (a new one without sessionId), grounded on the
+ * curricula of the person's career: it can be opened at any moment, the "talk to Arandu" of the app.
  */
 export interface HomeChatRequest {
   sessionId?: string;
@@ -274,6 +275,8 @@ export interface HomeChatRequest {
 export interface HomeChatReply {
   sessionId: string;
   reply: string;
+  /** The curricula sources of the person's career when the reply used them; empty otherwise and on the greeting. */
+  sources: Source[];
 }
 
 /** One onboarding question as the person answered it (O02-O08): the options they tapped and their own words. */

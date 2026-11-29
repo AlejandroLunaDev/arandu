@@ -8,6 +8,7 @@ import {
   USER_ID,
   withMemory,
 } from '../../../test/http-app.js';
+import { CareersRepository } from '../careers/careers.repository.js';
 import { RecallService } from '../memory/recall.service.js';
 import { ProgressRepository } from '../progress/progress.repository.js';
 import { HomeModule } from './home.module.js';
@@ -19,6 +20,7 @@ const turn = (over: Record<string, unknown> = {}) => ({
     variety: null,
     liking: null,
     quote: null,
+    usedCurricula: false,
     reply: 'Que bom te ouvir!',
     ...over,
   },
@@ -31,9 +33,35 @@ describe('POST /arandu/home', () => {
   let next: FakeAnswer;
   let memory: ReturnType<typeof fakeMemoryRepository>;
   let home: Record<
-    'firstName' | 'recent' | 'saveFeedback' | 'toldLiking',
+    'firstName' | 'recent' | 'saveFeedback' | 'toldLiking' | 'career',
     ReturnType<typeof vi.fn>
   >;
+  let firstTerm: ReturnType<typeof vi.fn>;
+  const source = {
+    label: 'USP Júpiter',
+    url: 'https://uspdigital.usp.br/jupiterweb/x',
+    retrievedAt: '2026-11-20T00:00:00.000Z',
+  };
+  const psicologia = {
+    name: 'Psicologia',
+    courses: [
+      {
+        institution: 'USP',
+        course: 'Psicologia',
+        city: 'São Paulo',
+        shift: null,
+        wholeYear: false,
+        subjects: [
+          {
+            name: 'Psicologia do Desenvolvimento',
+            hours: 60,
+            isElective: false,
+          },
+        ],
+        source,
+      },
+    ],
+  };
   let recall: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
@@ -54,12 +82,18 @@ describe('POST /arandu/home', () => {
       ]),
       saveFeedback: vi.fn().mockResolvedValue(undefined),
       toldLiking: vi.fn().mockResolvedValue(false),
+      career: vi.fn().mockResolvedValue({
+        slug: 'psicologia',
+        chosen: 'Psicologia, USP, São Paulo',
+      }),
     };
+    firstTerm = vi.fn().mockResolvedValue(psicologia);
     recall = vi.fn().mockResolvedValue([]);
     app = await createHttpApp([HomeModule], model, [
       withMemory(memory),
       [RecallService, { recall, remember: vi.fn() }],
       [HomeRepository, home],
+      [CareersRepository, { firstTerm }],
       [
         ProgressRepository,
         {
@@ -83,7 +117,9 @@ describe('POST /arandu/home', () => {
     expect(res.body).toEqual({
       sessionId: SESSION_ID,
       reply: 'Oi, Ana! Como foi Derivadas?',
+      sources: [],
     });
+    expect(firstTerm).not.toHaveBeenCalled();
     expect(memory.createSession).toHaveBeenCalledWith(USER_ID, 'home', null);
     expect(model.lastCall?.instructions).toContain('by their first name, Ana');
     expect(model.lastCall?.instructions).toContain('missed: regra da cadeia');
@@ -135,6 +171,47 @@ describe('POST /arandu/home', () => {
       quote: 'achei puxado',
     });
   });
+
+  it('grounds a talk on the curricula of the journey career, and sends its sources when the reply used them', async () => {
+    next = turn({ usedCurricula: true });
+    const res = await post({ message: 'Que matérias eu tenho?' }).expect(200);
+
+    expect(firstTerm).toHaveBeenCalledWith('psicologia');
+    expect(model.lastCall?.instructions).toContain(
+      'Psicologia do Desenvolvimento (60 h)',
+    );
+    expect(model.lastCall?.instructions).toContain(
+      'The course they chose: Psicologia, USP, São Paulo.',
+    );
+    expect(model.lastCall?.instructions).toContain('say you do not have it');
+    expect(res.body.sources).toEqual([source]);
+  });
+
+  it('sends no sources when the reply did not use the curricula', async () => {
+    next = turn({ usedCurricula: false });
+    const res = await post({ message: 'Hoje foi puxado' }).expect(200);
+    expect(res.body.sources).toEqual([]);
+  });
+
+  it.each([
+    ['no journey career', () => home.career.mockResolvedValue(null)],
+    [
+      'a career with no curricula',
+      () => firstTerm.mockResolvedValue({ name: 'Psicologia', courses: [] }),
+    ],
+  ])(
+    'with %s, says it has no curricula and sends no sources',
+    async (_name, arrange) => {
+      arrange();
+      next = turn({ usedCurricula: true });
+      const res = await post({ message: 'Que matérias eu tenho?' }).expect(200);
+
+      expect(model.lastCall?.instructions).toContain(
+        'You have no curricula for this person',
+      );
+      expect(res.body.sources).toEqual([]);
+    },
+  );
 
   it('an abusive message gets the safe reply and records nothing', async () => {
     const res = await post({

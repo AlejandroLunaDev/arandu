@@ -31,6 +31,23 @@ export interface Feedback {
 export class HomeRepository {
   constructor(@Inject(SQL) private readonly sql: Sql) {}
 
+  /** The career of the person's journey, and the course they chose there as "course, institution, city"; null with none. */
+  async career(
+    userId: string,
+  ): Promise<{ slug: string; chosen: string | null } | null> {
+    const [row] = await this.sql<
+      { slug: string | null; chosen: string | null }[]
+    >`
+      select j.profession_slug as slug,
+        case when c.id is not null
+          then concat_ws(', ', c.name, coalesce(i.short_name, i.name), coalesce(c.city, 'distance learning')) end as chosen
+      from public.journeys j
+      left join public.courses c on c.id = j.course_id
+      left join public.institutions i on i.id = c.institution_id
+      where j.user_id = ${userId}`;
+    return row?.slug ? { slug: row.slug, chosen: row.chosen } : null;
+  }
+
   /** Their first name from the account, null for a guest or an account without one. */
   async firstName(userId: string): Promise<string | null> {
     const [row] = await this.sql<{ first: string | null }[]>`

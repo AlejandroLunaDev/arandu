@@ -114,7 +114,8 @@ function choosingRules(choices: CourseChoice[]): string {
 ${choices.map((c) => `  - ${c.courseId}: ${c.course}`).join('\n')}`;
 }
 
-function grounding(what: string): string {
+/** What Arandu may say about a career's curricula, and what it never invents. */
+export function grounding(what: string): string {
   return `What you know, and its limits:
 - Asked about subjects, name up to 3 right away, all from one institution, and offer to tell about the others.
 - The real first-term subjects of ${what} at São Paulo institutions are listed below, with their sources. When
