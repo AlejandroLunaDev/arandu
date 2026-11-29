@@ -359,21 +359,15 @@
   font-size: 12px;
 }
 
-.head .ends {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+.head p b {
+  color: var(--amber-300);
   font-variant-numeric: tabular-nums;
 }
 
-.ends svg {
-  width: 13px;
-  height: 13px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+/* A move just made: Arandu takes the new league's clothes as the sheet opens, once the thread has run. */
+.head[data-moved] img,
+.ladder li[data-arrived] img {
+  animation: arrive 0.5s 1.15s cubic-bezier(0.3, 1.5, 0.6, 1) both;
 }
 
 .head .moved {
@@ -381,14 +375,20 @@
   font-weight: 600;
 }
 
-/* The six leagues, Arandu dressed for each; those not reached yet are his silhouette. */
+/* The six leagues, Arandu dressed for each; those not reached yet are his silhouette. A thread under them fills up to
+   the person's total. */
 .ladder {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
   margin: 0 0 10px;
-  padding: 6px 2px;
+  padding: 6px 2px 10px;
   border-radius: 14px;
   background: var(--ink-850);
+}
+
+.ladder ol {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
   list-style: none;
 }
 
@@ -410,6 +410,113 @@
 .ladder li[aria-current] span {
   color: var(--amber-300);
   font-weight: 700;
+}
+
+.ladder small {
+  min-height: 11px;
+  color: var(--border-strong);
+  font-size: 10px;
+  line-height: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* From the first cat's middle to the last one's: a dot under each, lit up to the person's league. */
+.thread {
+  position: relative;
+  height: 12px;
+  margin: 6px calc(100% / 12) 0;
+}
+
+.thread::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 0;
+  left: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ink-800);
+}
+
+.thread i {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: var(--ink-800);
+}
+
+.thread i:nth-of-type(2) {
+  left: 20%;
+}
+
+.thread i:nth-of-type(3) {
+  left: 40%;
+}
+
+.thread i:nth-of-type(4) {
+  left: 60%;
+}
+
+.thread i:nth-of-type(5) {
+  left: 80%;
+}
+
+.thread i:nth-of-type(6) {
+  left: 100%;
+}
+
+.thread i[data-on] {
+  background: var(--amber-400);
+}
+
+/* --from and --to (0 to 1) come from league-sheet.tsx; it runs each time the sheet opens, as the dialog is shown. */
+.thread span {
+  position: absolute;
+  top: 5px;
+  left: 0;
+  width: calc(var(--to) * 100%);
+  height: 2px;
+  border-radius: 2px;
+  background: var(--amber-400);
+  animation: thread 0.9s 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.thread span::after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--amber-400);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--amber-400) 22%, transparent);
+}
+
+@keyframes thread {
+  from {
+    width: calc(var(--from) * 100%);
+  }
+}
+
+@keyframes arrive {
+  from {
+    filter: brightness(0) invert(0.2);
+    opacity: 0.7;
+    scale: 0.82;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thread span,
+  .head[data-moved] img,
+  .ladder li[data-arrived] img {
+    animation: none;
+  }
 }
 
 .table {
@@ -451,12 +558,13 @@
   font-size: 12px;
 }
 
-.table li[data-up] b {
-  color: var(--success);
-}
-
-.table li[data-down] b {
-  color: var(--error);
+/* The best 20 end here; the person comes after, at their real position. */
+.table .gap {
+  display: flex;
+  justify-content: center;
+  min-height: 24px;
+  color: var(--border-strong);
+  letter-spacing: 0.2em;
 }
 
 .table li[data-you] {
@@ -476,34 +584,6 @@
   font-size: 13px;
   font-weight: 700;
   object-fit: cover;
-}
-
-/* Where the moves start: a word and an arrow, in the status colors. */
-.table .cut {
-  display: flex;
-  justify-content: center;
-  gap: 6px;
-  min-height: 24px;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.table .cut svg {
-  width: 12px;
-  height: 12px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.table .cut[data-up] {
-  color: var(--success);
-}
-
-.table .cut[data-down] {
-  color: var(--error);
 }
 
 /* After Google loaded the account the person already had (auth/callback): a line over the room, then it fades. */
