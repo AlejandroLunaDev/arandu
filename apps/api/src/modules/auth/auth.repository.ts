@@ -2,12 +2,11 @@ import { Inject, Injectable } from '@nestjs/common';
 import { SQL, type Sql } from '../../core/database/database.module.js';
 import { one } from '../../core/database/one.js';
 
-/** What Google says about the person, through Supabase. */
+/** What Google says about the person, through Supabase. Never their photo: their avatar is a cat (#183). */
 export interface GoogleIdentity {
   googleSub: string;
   email: string | null;
   name: string | null;
-  avatarUrl: string | null;
 }
 
 export interface UserRow {
@@ -70,19 +69,19 @@ export class AuthRepository {
   async promote(userId: string, identity: GoogleIdentity): Promise<boolean> {
     const rows = await this.sql`
       update public.users set google_sub = ${identity.googleSub}, email = ${identity.email},
-        name = ${identity.name}, avatar_url = ${identity.avatarUrl}
+        name = ${identity.name}
       where id = ${userId} and google_sub is null returning id`;
     return rows.length > 0;
   }
 
-  /** The user of this Google identity, created on its first sign-in; its profile follows Google's. */
+  /** The user of this Google identity, created on its first sign-in (with a random cat); its name follows Google's. */
   async saveGoogleUser(identity: GoogleIdentity): Promise<string> {
     const row = one(
       await this.sql<{ id: string }[]>`
-      insert into public.users (google_sub, email, name, avatar_url)
-      values (${identity.googleSub}, ${identity.email}, ${identity.name}, ${identity.avatarUrl})
+      insert into public.users (google_sub, email, name)
+      values (${identity.googleSub}, ${identity.email}, ${identity.name})
       on conflict (google_sub) do update
-        set email = excluded.email, name = excluded.name, avatar_url = excluded.avatar_url
+        set email = excluded.email, name = excluded.name
       returning id`,
     );
     return row.id;

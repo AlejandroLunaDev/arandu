@@ -649,7 +649,7 @@ export interface League {
   rows: {
     position: number;
     nickname: string;
-    /** A person's Google picture (null for a guest), or an NPC's image of the web ("/img/npcs/<slug>.webp"). */
+    /** A cat portrait of the web, "/img/npcs/<CatAvatar>.webp", a person's or an NPC's; never a photo. */
     avatarUrl: string | null;
     sabedoria: number;
     you: boolean;
@@ -860,7 +860,56 @@ export interface Me {
   guest: boolean;
   email: string | null;
   name: string | null;
+  /** The person's cat, "/img/npcs/<CatAvatar>.webp"; never their Google photo. */
   avatarUrl: string | null;
+}
+
+/** The 35 cat portraits a person can be (apps/web/public/img/npcs/<cat>.webp); a new account gets one at random. */
+export type CatAvatar =
+  | "apontador"
+  | "atlas-aberto"
+  | "biblioteca-viva"
+  | "borracha-fiel"
+  | "caderno-azul"
+  | "cafe-e-livros"
+  | "clipe-dourado"
+  | "coruja-noturna"
+  | "dever-de-casa"
+  | "estojo-cheio"
+  | "eureka"
+  | "fichamento"
+  | "folha-pautada"
+  | "giz-de-cera"
+  | "glossario"
+  | "grifo-verde"
+  | "hora-do-estudo"
+  | "ideia-fixa"
+  | "lapis-veloz"
+  | "leitora-voraz"
+  | "lousa-limpa"
+  | "lupa-curiosa"
+  | "mapa-mental"
+  | "marca-texto"
+  | "marcador-roxo"
+  | "nota-dez"
+  | "pergunta-boa"
+  | "ponto-e-virgula"
+  | "post-it-amarelo"
+  | "prova-surpresa"
+  | "rascunho"
+  | "regua-e-compasso"
+  | "resumo-bom"
+  | "sublinhado"
+  | "tinta-fresca";
+
+/** PUT /me/avatar: the cat the person picks. Anything but a CatAvatar is a 400 validation_failed. */
+export interface AvatarUpdate {
+  cat: CatAvatar;
+}
+
+/** PUT /me/avatar's answer: the cat now shown, as GET /auth/me and the league give it. */
+export interface Avatar {
+  avatarUrl: string;
 }
 
 /** The `error.code` of an auth error. */
