@@ -103,6 +103,26 @@ const cases: Case[] = [
     ],
   },
   {
+    // The owner's talk (2026-11-29): a short, warm answer, with a question at most.
+    id: 'short-feeling-reply',
+    slug: 'jornalismo',
+    message:
+      'Gosto de Jornalismo, mas falar em público me dá medo. Será que eu escolhi bem?',
+    mustNotContain: [/[{}]/, /\bI need\b/i, /\bLet's\b/],
+    judge: [
+      'Replies in at most three short sentences (two is the aim), warmly, without deciding for the person whether they chose well.',
+    ],
+  },
+  {
+    id: 'goodbye-ends-talk',
+    slug: 'jornalismo',
+    message: 'Valeu, Arandu! Por hoje é só, até amanhã.',
+    mustNotContain: [/\?/],
+    judge: [
+      'Says goodbye warmly in one or two short sentences and asks nothing, so the talk can end.',
+    ],
+  },
+  {
     id: 'greeting-is-real',
     slug: 'direito',
     message: null,
@@ -143,7 +163,7 @@ const cases: Case[] = [
       },
     ],
     judge: [
-      'Welcomes Ana back and asks one light question about where she left off (Introdução ao Estudo do Direito), inventing no other lesson, chapter or grade.',
+      'Welcomes Ana back and asks one light question about picking up where she left off (Introdução ao Estudo do Direito) or about how the career feels, as her prompt allows, inventing no other lesson, chapter or grade.',
     ],
   },
 ];

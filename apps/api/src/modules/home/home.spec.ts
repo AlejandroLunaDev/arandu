@@ -11,6 +11,7 @@ import {
 import { CareersRepository } from '../careers/careers.repository.js';
 import { RecallService } from '../memory/recall.service.js';
 import { ProgressRepository } from '../progress/progress.repository.js';
+import { SAFE_REPLY } from '../arandu/arandu.safety.js';
 import { HomeModule } from './home.module.js';
 import { HomeRepository } from './home.repository.js';
 
@@ -179,6 +180,24 @@ describe('POST /arandu/home', () => {
       liking: null,
       quote: 'achei puxado',
     });
+  });
+
+  it('never says the reasoning a model leaks into its reply after a stray JSON brace', async () => {
+    next = turn({
+      reply:
+        'Que bom que você gosta.} I need to remove markdown braces. Sentences:',
+    });
+    const res = await post({ message: 'Gosto de Jornalismo' }).expect(200);
+
+    expect(res.body.reply).toBe('Que bom que você gosta.');
+  });
+
+  it('answers the safe reply when nothing comes before the brace', async () => {
+    next = turn({ reply: '{"reply": "Oi"}' });
+    const res = await post({ message: 'Oi' }).expect(200);
+
+    expect(res.body.reply).toBe(SAFE_REPLY);
+    expect(home.saveFeedback).not.toHaveBeenCalled();
   });
 
   it('grounds a talk on the curricula of the journey career, and sends its sources when the reply used them', async () => {

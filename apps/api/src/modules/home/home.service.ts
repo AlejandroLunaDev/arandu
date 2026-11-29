@@ -88,8 +88,10 @@ export class HomeService {
       messages,
       maxOutputTokens: 500,
     });
-    const { reply: text, quote, usedCurricula, ...rest } = object;
-    const safe = !isAbusive(text);
+    const { reply, quote, usedCurricula, ...rest } = object;
+    // A model can leak its own reasoning into the reply after a stray JSON brace: only what comes before it is said.
+    const text = (reply.split(/[{}]/)[0] ?? '').trim();
+    const safe = text !== '' && !isAbusive(text);
     // The model only says it used the curricula; the sources are the server's own.
     const sources: Source[] =
       safe && usedCurricula && context.career
