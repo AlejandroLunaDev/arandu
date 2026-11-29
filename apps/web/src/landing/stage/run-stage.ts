@@ -899,7 +899,16 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
     };
     place();
     stamping = gsap
-      .timeline({ onUpdate: place, onComplete: () => void stamp.removeFromParent() })
+      .timeline({
+        onUpdate: place,
+        // Off the copy, the copy's freeing (putBack) no longer reaches it: its own materials (heldLight) go here.
+        onComplete: () => {
+          stamp.removeFromParent();
+          stamp.traverse((o) => {
+            if (o instanceof THREE.Mesh) (o.material as THREE.Material).dispose();
+          });
+        },
+      })
       .to(at, { up: 0, lift: 0.25, lean: 0.12, duration: STAMP.down, ease: "power2.in" })
       .to(at, { lift: 0, lean: 0, duration: STAMP.press, ease: "power3.in" })
       .set(mark, { opacity: 1 })

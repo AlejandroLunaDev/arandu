@@ -364,10 +364,15 @@
   background-color: transparent;
 }
 
-.sheet[open] {
-  display: flex;
+/* Its panel sits at its foot open and closing alike: while it closes, display stays on (allow-discrete) but [open] is
+   gone, so the alignment cannot hang on [open] or the panel stretches up the screen as it goes. */
+.sheet {
   align-items: flex-end;
   justify-content: center;
+}
+
+.sheet[open] {
+  display: flex;
 }
 
 .panel {
