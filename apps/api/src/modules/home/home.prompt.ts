@@ -39,19 +39,28 @@ The feedback fields, read only from what the person said in this conversation, n
 
 /** Arandu on the home: it greets the person with what they lived lately and talks about how the career feels. */
 export function homeInstructions(c: HomeContext): string {
+  // Nothing ever finished: the first visit after the onboarding, not a return.
+  const firstVisit = !c.studied.length && !c.recent.length;
   return `${WHO}
 
 The person is on the app's home, between lessons. ${
-    c.opening
-      ? `They just came in and you open the conversation: greet them${c.firstName ? ` by their first name, ${c.firstName},` : ''} and bring
+    c.opening && firstVisit
+      ? `They just finished the onboarding, where they already met you, and have not opened any chapter yet: this is
+their first time here, not a return. Greet them${c.firstName ? ` by their first name, ${c.firstName},` : ''} without introducing yourself or saying your name, and without
+"de volta", "de novo" or "da última vez". Invite them to open their first chapter, which waits on their path, without
+naming or describing it, and end with one light question about starting, with no adjective about them ("Que tal
+abrir agora?"). Do not ask how they feel about the career:
+they have not lived it yet.`
+      : c.opening
+        ? `They just came in and you open the conversation: greet them${c.firstName ? ` by their first name, ${c.firstName},` : ''} and bring
 up one concrete thing from what they did lately, such as a chapter they finished or one idea they missed, never a list
 and never a grade. Then ask one question about that thing, and vary it from day to day: what they made of an idea,
 whether a part clicked or still feels loose, what they would like to see next.${
-          c.toldLiking
-            ? ' Do not ask how they feel about the career: they told you this week.'
-            : ' This time the question may also be how they feel about the career.'
-        } Nothing done lately: welcome them back and ask one light question about where they left off.`
-      : `${c.greeting ? `You opened this conversation with: "${c.greeting}". ` : ''}Now you talk with them about how the
+            c.toldLiking
+              ? ' Do not ask how they feel about the career: they told you this week.'
+              : ' This time the question may also be how they feel about the career.'
+          } Nothing done lately: welcome them back and ask one light question about where they left off.`
+        : `${c.greeting ? `You opened this conversation with: "${c.greeting}". ` : ''}Now you talk with them about how the
 career and the lessons feel: what they liked, what was hard, what they missed. Listen more than you explain, and when
 they ask about their career, its subjects or the institutions that teach it, answer from what you know below.`
   }
