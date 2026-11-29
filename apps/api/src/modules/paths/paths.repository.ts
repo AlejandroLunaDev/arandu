@@ -5,11 +5,22 @@ import type {
   ChapterResult,
 } from '@arandu/contracts';
 import { Inject, Injectable } from '@nestjs/common';
+import type { TransactionSql } from 'postgres';
 import { PersonGoneError } from '../memory/memory.repository.js';
 import { SQL, type Sql } from '../../core/database/database.module.js';
 
-/** Sabedoria a chapter finished in one pass gives (demo value); in lessons it comes LESSON_SABEDORIA at a time. */
-export const CHAPTER_SABEDORIA = 15;
+/** A loss never takes more than the person holds, so a total never goes below 0 (#178). */
+async function capped(tx: Sql | TransactionSql, userId: string, sabedoria: number) {
+  if (sabedoria >= 0) return sabedoria;
+  const { total } = one(
+    await tx<{ total: number }[]>`
+    select coalesce(sum(sabedoria), 0)::int as total from ${sabedoriaRows(tx)} s where user_id = ${userId}`,
+  );
+  return Math.max(sabedoria, -total);
+}
+
+/** Sabedoria a chapter finished in one pass gives (#178: its three lessons' worth); in lessons it comes one at a time. */
+export const CHAPTER_SABEDORIA = 75;
 
 /** Peixinhos a finished chapter gives (demo value). */
 export const CHAPTER_PEIXINHOS = 10;
@@ -22,10 +33,11 @@ import {
   studyRows,
   openWallet,
   TIME_ZONE,
+  sabedoriaRows,
 } from '../progress/progress.repository.js';
 import { one } from '../../core/database/one.js';
 import type { ChapterPieces, PieceRef } from './composer.js';
-import { LESSON_SABEDORIA, LESSONS, lessonOpen } from './lessons.logic.js';
+import { lessonSabedoria, LESSONS, lessonOpen } from './lessons.logic.js';
 import type { Piece, StoredChapter } from './pieces.js';
 import { lessonLocked } from './paths.errors.js';
 
@@ -245,8 +257,8 @@ export class PathsRepository {
 
   /**
    * Records a finished lesson: 409 `lesson_locked` before it opens (lessonOpen; never once the chapter was finished in
-   * one pass). The first finish gives LESSON_SABEDORIA (none once the chapter is finished) and a caixa (#145); lesson 3
-   * also finishes the chapter. The patinha is the day's first lesson or chapter. Achievements are added by the caller.
+   * one pass). The first finish gives lessonSabedoria and a caixa (#145); a replay, or a lesson of a chapter already
+   * finished, only takes LIFE_COST per life lost, kept in lesson_replays (#178). Lesson 3 also finishes the chapter. The patinha is the day's first lesson or chapter. Achievements are added by the caller.
    */
   async finishLesson(
     userId: string,
@@ -272,19 +284,34 @@ export class PathsRepository {
         if (!finished && !lessonOpen(lesson, new Set(done)))
           throw lessonLocked();
         // A chapter already finished (in one pass or in lessons) gave its sabedoria: its lessons are practice.
-        const sabedoria = finished ? 0 : LESSON_SABEDORIA;
+        const sabedoria = await capped(
+          tx,
+          userId,
+          lessonSabedoria(missed.length, !finished),
+        );
         const inserted = await tx`
           insert into public.lesson_results (user_id, discipline_id, topic, lesson, missed, sabedoria)
           values (${userId}, ${disciplineId}, ${topic}, ${lesson}, ${tx.json(missed as never)}, ${sabedoria})
           on conflict do nothing returning 1`;
-        if (!inserted.length)
+        if (!inserted.length) {
+          // A replay gives nothing, and each life lost in it costs like in a first finish.
+          const lost = await capped(
+            tx,
+            userId,
+            lessonSabedoria(missed.length, false),
+          );
+          if (lost < 0)
+            await tx`
+              insert into public.lesson_replays (user_id, discipline_id, topic, lesson, sabedoria)
+              values (${userId}, ${disciplineId}, ${topic}, ${lesson}, ${lost})`;
           return {
-            sabedoria: 0,
+            sabedoria: lost,
             patinha: false,
             caixaId: null,
             chapterDone: lesson === LESSONS,
             experienceDone: false,
           };
+        }
 
         const [caixa] = await tx<{ id: number }[]>`
           insert into public.caixas (user_id, reason) values (${userId}, ${`lesson:${disciplineId}:${topic}:${lesson}`})
@@ -332,7 +359,7 @@ export class PathsRepository {
           select coalesce(sum(sabedoria), 0)::int as earned from public.lesson_results
           where user_id = ${userId} and discipline_id = ${disciplineId} and topic = ${topic}`,
         );
-        const sabedoria = Math.max(0, CHAPTER_SABEDORIA - earned);
+        const sabedoria = Math.max(0, CHAPTER_SABEDORIA - Math.max(0, earned));
         const inserted = await tx`
           insert into public.chapter_results (user_id, discipline_id, topic, mistakes, relampago_mistakes, sabedoria)
           values (${userId}, ${disciplineId}, ${topic}, ${mistakes}, ${relampagoMistakes}, ${sabedoria})

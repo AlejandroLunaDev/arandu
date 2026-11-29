@@ -12,7 +12,6 @@ import type {
 import { Inject, Injectable } from '@nestjs/common';
 import type { TransactionSql } from 'postgres';
 import { SQL, type Sql } from '../../core/database/database.module.js';
-import { addDays } from '../progress/progress.logic.js';
 import {
   asPerson,
   madeChapters,
@@ -27,6 +26,7 @@ import {
   FREE_TRACK,
   LEAGUES,
   leagueAt,
+  leagueOf,
   LEVELS,
   levelOf,
   MAX_MARCADORES,
@@ -41,19 +41,7 @@ import {
   SHOP_ITEMS,
   shopTier,
 } from './game.logic.js';
-import {
-  DEMOTE_BOTTOM,
-  join,
-  type Member,
-  PACE_ROUNDS,
-  PROMOTE_TOP,
-  type Score,
-  CATCH_UP_ROUNDS,
-  FREEZE,
-  npcSteps,
-  settle,
-  standings,
-} from './league.balance.js';
+import { npcLessons, npcTarget, type Player, table } from './league.balance.js';
 import {
   caixaNotFound,
   caixaOpen,
@@ -103,39 +91,21 @@ export class GameRepository {
     private readonly progress: ProgressRepository,
   ) {}
 
-  /** São Paulo's today and the league round of game_settings: its first day, length in days, end and share gone by. */
+  /** São Paulo's today. */
   private async calendar(tx: Tx) {
-    const row = one(
-      await tx<
-        {
-          today: string;
-          start: string;
-          days: number;
-          ends_at: Date;
-          elapsed: number;
-        }[]
-      >`
-      select to_char(r.local, 'YYYY-MM-DD') as today, to_char(r.start, 'YYYY-MM-DD') as start, r.days,
-        (r.start + r.days * interval '1 day') at time zone ${TIME_ZONE} as ends_at,
-        (extract(epoch from r.local - r.start) / (r.days * 86400))::float8 as elapsed
-      from (
-        select now() at time zone ${TIME_ZONE} as local, s.league_period_days::int as days,
-          (s.league_anchor_on + s.league_period_days * floor(
-            ((now() at time zone ${TIME_ZONE})::date - s.league_anchor_on)::numeric / s.league_period_days)::int
-          )::timestamp as start
-        from public.game_settings s
-      ) r`,
+    return one(
+      await tx<{ today: string }[]>`
+      select to_char(now() at time zone ${TIME_ZONE}, 'YYYY-MM-DD') as today`,
     );
-    return row;
   }
 
   /** The person's player row, created in Calouro on first use and locked for the rest of the transaction. */
   private async lockPlayer(
     tx: Tx,
     userId: string,
-    start: string,
+    today: string,
   ): Promise<PlayerRow> {
-    await tx`insert into public.players (user_id, league_week) values (${userId}, ${start}) on conflict do nothing`;
+    await tx`insert into public.players (user_id, league_week) values (${userId}, ${today}) on conflict do nothing`;
     const row = one(
       await tx<PlayerRow[]>`
       select nickname, league, promoted_from, wearing
@@ -144,230 +114,72 @@ export class GameRepository {
     return row;
   }
 
-  /** A round's seats, with each player's nickname and avatar; `personality` marks an NPC. */
-  private seats(tx: Tx, round: string) {
+  /**
+   * Every player's total sabedoria, with what a league table shows of them; `home` is an NPC's home league.
+   * shortcut: sums every player's rows on each league read and job run; fine at demo traffic, keep a running total past it.
+   */
+  private totals(tx: Tx) {
     return tx<
-      (Member & { nickname: string | null; avatar_url: string | null })[]
+      (Player & {
+        home: number | null;
+        nickname: string | null;
+        avatar_url: string | null;
+      })[]
     >`
-      select m.user_id as id, m.league::int as league, m.room::int as room, n.personality, p.nickname, u.avatar_url
-      from public.league_members m
-      join public.players p using (user_id)
-      join public.users u on u.id = m.user_id
+      select p.user_id as id, coalesce(s.sabedoria, 0)::int as sabedoria, n.user_id is not null as npc,
+        n.home::int as home, p.nickname, u.avatar_url
+      from public.players p
+      join public.users u on u.id = p.user_id
       left join public.npcs n using (user_id)
-      where m.round = ${round}`;
+      left join (select user_id, sum(sabedoria) as sabedoria from ${sabedoriaRows(tx)} s group by user_id) s using (user_id)`;
   }
 
-  /** The NPCs in no room of a round, in their league now. */
-  private free(tx: Tx, round: string) {
-    return tx<Member[]>`
-      select n.user_id as id, p.league::int as league, 0 as room, n.personality
-      from public.npcs n join public.players p using (user_id)
-      where not exists (select 1 from public.league_members m where m.round = ${round} and m.user_id = n.user_id)`;
-  }
-
-  /**
-   * Players' sabedoria in a round (only what was earned before the `until` share of it, when given), and their average
-   * over the PACE_ROUNDS rounds before it. An NPC's comes from its steps.
-   */
-  private async scores(
-    tx: Tx,
-    ids: string[],
-    round: string,
-    days: number,
-    until: number | null = null,
-  ): Promise<Map<string, Score>> {
-    if (!ids.length) return new Map();
-    const rows = await tx<{ id: string; sabedoria: number; before: number }[]>`
-      select r.user_id as id,
-        coalesce(sum(r.sabedoria) filter (where r.day >= ${round}::date and (${until}::float8 is null
-          or r.completed_at < (${round}::date + ${until}::float8 * ${days}::int * interval '1 day') at time zone ${TIME_ZONE})), 0)::int as sabedoria,
-        coalesce(sum(r.sabedoria) filter (where r.day < ${round}::date), 0)::int as before
-      from (
-        select s.user_id, s.sabedoria, s.completed_at, (s.completed_at at time zone ${TIME_ZONE})::date as day
-        from ${sabedoriaRows(tx)} s
-      ) r
-      where r.user_id = any(${ids}::uuid[])
-        and r.day >= ${round}::date - ${PACE_ROUNDS * days}::int and r.day < ${round}::date + ${days}::int
-      group by r.user_id`;
-    return new Map(
-      rows.map((r) => [
-        r.id,
-        { sabedoria: r.sabedoria, pace: r.before / PACE_ROUNDS },
-      ]),
+  /** Writes the lessons each NPC plays to close the gap to its target now (#178); a run right after another writes nothing. */
+  private async playNpcLessons(tx: Tx) {
+    const day = Date.now() / 86_400_000;
+    const lessons = (await this.totals(tx)).flatMap((p) =>
+      p.home
+        ? npcLessons(npcTarget(p.id, p.home, day) - p.sabedoria).map(
+            (sabedoria) => ({ id: p.id, sabedoria }),
+          )
+        : [],
     );
-  }
-
-  /**
-   * Settles every finished round not settled yet, oldest first and once each (league_rounds marks it).
-   * shortcut: after a long time with no league read only the last CATCH_UP_ROUNDS are played; older ones are skipped.
-   */
-  private async settleRounds(tx: Tx, current: string, days: number) {
-    const { last } = one(
-      await tx<{ last: string | null }[]>`
-      select to_char(max(round), 'YYYY-MM-DD') as last from public.league_rounds`,
-    );
-    const rounds: string[] = [];
-    for (
-      let round = last ? addDays(last, days) : addDays(current, -days);
-      round < current;
-      round = addDays(round, days)
-    )
-      rounds.push(round);
-    for (const round of rounds.slice(-CATCH_UP_ROUNDS))
-      await this.settleRound(tx, round, days);
-  }
-
-  /**
-   * Writes the NPC steps of a round due after `elapsed` of it, from what its people earned before FREEZE. A step written
-   * before only grows: shown points never go down, and a repeated or late run writes nothing twice.
-   */
-  private async writeNpcSteps(
-    tx: Tx,
-    round: string,
-    days: number,
-    elapsed: number,
-  ) {
-    const members = await this.seats(tx, round);
-    const people = members.filter((m) => !m.personality).map((m) => m.id);
-    const steps = npcSteps(
-      round,
-      members,
-      await this.free(tx, round),
-      await this.scores(tx, people, round, days, Math.min(elapsed, FREEZE)),
-      elapsed,
-    );
-    if (!steps.length) return;
-    await tx`
-      insert into public.npc_lessons (user_id, round, step, sabedoria, completed_at)
-      select m.id, ${round}::date, m.step, m.sabedoria,
-        (${round}::date + m.at * ${days}::int * interval '1 day') at time zone ${TIME_ZONE}
-      from jsonb_to_recordset(${tx.json(steps)}::jsonb) as m(id uuid, step int, sabedoria int, at float8)
-      on conflict (user_id, round, step) do update set sabedoria = excluded.sabedoria
-        where excluded.sabedoria > npc_lessons.sabedoria`;
-  }
-
-  /** Freezes a round's points and positions, moves players up and down, and gives a promoted person its outfit and caixa (L7). */
-  private async settleRound(tx: Tx, round: string, days: number) {
-    await this.writeNpcSteps(tx, round, days, 1);
-    const members = await this.seats(tx, round);
-    const free = await this.free(tx, round);
-    const { rows, moves } = settle(
-      round,
-      members,
-      free,
-      await this.scores(
-        tx,
-        [...members, ...free].map((m) => m.id),
-        round,
-        days,
-      ),
-    );
-    if (rows.length)
+    if (lessons.length)
       await tx`
-        insert into public.league_members ${tx(
-          rows.map((r) => ({
-            round,
-            user_id: r.id,
-            league: r.league,
-            room: r.room,
-            sabedoria: r.sabedoria,
-            position: r.position,
-          })),
-        )}
-        on conflict (round, user_id) do update set sabedoria = excluded.sabedoria, position = excluded.position`;
-    if (moves.length)
-      // A person keeps the league of their first unseen move, so they see where they came from.
-      await tx`
-        update public.players p set league = m.league,
-          promoted_from = case when m.npc then p.promoted_from else coalesce(p.promoted_from, p.league) end,
-          updated_at = now()
-        from jsonb_to_recordset(${tx.json(moves.map((m) => ({ id: m.id, npc: m.npc, league: m.to })))}::jsonb)
-          as m(id uuid, npc boolean, league int)
-        where p.user_id = m.id`;
-    // A demotion takes nothing away: outfits and caixas stay owned.
-    for (const m of moves.filter((m) => !m.npc && m.to > m.from)) {
-      const to = leagueAt(m.to).id;
-      await tx`insert into public.owned_items (user_id, item) values (${m.id}, ${`outfit:${to}`}) on conflict do nothing`;
-      await tx`insert into public.caixas (user_id, reason) values (${m.id}, ${`promotion:${to}`}) on conflict do nothing`;
-    }
-    await tx`insert into public.league_rounds (round) values (${round})`;
-  }
-
-  /** The person's league and room this round, joined in their league on their first read of it. */
-  private async seat(
-    tx: Tx,
-    userId: string,
-    rank: number,
-    round: string,
-  ): Promise<{ league: number; room: number }> {
-    const members = await this.seats(tx, round);
-    const mine = members.find((m) => m.id === userId);
-    if (mine) return mine;
-    const free = await this.free(tx, round);
-    const { room, add, drop } = join(round, rank, members, free);
-    if (drop)
-      await tx`delete from public.league_members where round = ${round} and user_id = ${drop}`;
-    await tx`insert into public.league_members ${tx(
-      [{ id: userId }, ...add].map((m) => ({
-        round,
-        user_id: m.id,
-        league: rank,
-        room,
-      })),
-    )}`;
-    const moved = add
-      .filter((m) => free.find((f) => f.id === m.id)?.league !== rank)
-      .map((m) => m.id);
-    if (moved.length)
-      await tx`update public.players set league = ${rank}, updated_at = now() where user_id = any(${moved}::uuid[])`;
-    return { league: rank, room };
-  }
-
-  /** A room's table now, best first, from everyone's stored sabedoria. */
-  private async table(
-    tx: Tx,
-    userId: string,
-    cal: { start: string; days: number },
-    rank: number,
-    room: number,
-  ): Promise<League['rows']> {
-    const seats = (await this.seats(tx, cal.start)).filter(
-      (m) => m.league === rank && m.room === room,
-    );
-    const scores = await this.scores(
-      tx,
-      seats.map((m) => m.id),
-      cal.start,
-      cal.days,
-    );
-    return standings(seats, scores).map((r) => {
-      const seat = seats.find((m) => m.id === r.id)!;
-      return {
-        position: r.position,
-        nickname: seat.nickname ?? defaultNickname(r.id),
-        avatarUrl: seat.avatar_url,
-        sabedoria: r.sabedoria,
-        you: r.id === userId,
-        demo: r.npc,
-      };
-    });
+        insert into public.npc_lessons (user_id, sabedoria)
+        select m.id, m.sabedoria from jsonb_to_recordset(${tx.json(lessons)}::jsonb) as m(id uuid, sabedoria int)`;
   }
 
   league(userId: string): Promise<League> {
     return asPerson(
       this.sql.begin(async (tx) => {
-        // shortcut: one lock serialises every league read, so settling and seating never race; fine at demo traffic.
+        // shortcut: one lock serialises every league read and job run; fine at demo traffic.
         await tx`select pg_advisory_xact_lock(hashtext('league'))`;
-        const cal = await this.calendar(tx);
-        await this.settleRounds(tx, cal.start, cal.days);
-        const player = await this.lockPlayer(tx, userId, cal.start);
-        const seat = await this.seat(tx, userId, player.league, cal.start);
-        // A room just opened shows its NPCs' due steps now, not at the job's next run.
-        await this.writeNpcSteps(tx, cal.start, cal.days, cal.elapsed);
-        const league = leagueAt(player.league);
-        const from = player.promoted_from;
+        const { today } = await this.calendar(tx);
+        const player = await this.lockPlayer(tx, userId, today);
+        await this.playNpcLessons(tx);
+        const players = await this.totals(tx);
+        const sabedoria = players.find((p) => p.id === userId)!.sabedoria;
+        const rank = leagueOf(sabedoria);
+        // A person keeps the league of their first unseen move, so they see where they came from.
+        const from =
+          player.promoted_from ??
+          (rank !== player.league ? player.league : null);
+        if (rank !== player.league) {
+          await tx`
+            update public.players set league = ${rank}, promoted_from = ${from}, updated_at = now()
+            where user_id = ${userId}`;
+          // Every league passed on the way up gives its outfit and caixa (L7), once each; a demotion takes nothing away.
+          for (let r = player.league + 1; r <= rank; r++) {
+            const { id } = leagueAt(r);
+            await tx`insert into public.owned_items (user_id, item) values (${userId}, ${`outfit:${id}`}) on conflict do nothing`;
+            await tx`insert into public.caixas (user_id, reason) values (${userId}, ${`promotion:${id}`}) on conflict do nothing`;
+          }
+        }
+        const league = leagueAt(rank);
+        const next = LEAGUES[rank];
         let promotion: League['promotion'] = null;
-        if (from && from < player.league) {
+        if (from && from < rank) {
           const caixa = one(
             await tx<{ id: number }[]>`
             select id::int from public.caixas where user_id = ${userId} and reason = ${`promotion:${league.id}`}`,
@@ -379,18 +191,34 @@ export class GameRepository {
           };
         }
         return {
-          league: { ...league, rank: player.league },
-          round: {
-            startsOn: cal.start,
-            days: cal.days,
-            endsAt: cal.ends_at.toISOString(),
+          league: {
+            id: league.id,
+            name: league.name,
+            rank,
+            min: league.min,
+            max: next ? next.min - 1 : null,
           },
-          promoteTop: PROMOTE_TOP,
-          demoteBottom: DEMOTE_BOTTOM,
-          rows: await this.table(tx, userId, cal, seat.league, seat.room),
+          sabedoria,
+          next: next
+            ? { id: next.id, name: next.name, missing: next.min - sabedoria }
+            : null,
+          rows: table(
+            players.filter((p) => leagueOf(p.sabedoria) === rank),
+            userId,
+          ).map((r) => {
+            const p = players.find((p) => p.id === r.id)!;
+            return {
+              position: r.position,
+              nickname: p.nickname ?? defaultNickname(r.id),
+              avatarUrl: p.avatar_url,
+              sabedoria: r.sabedoria,
+              you: r.id === userId,
+              demo: r.npc,
+            };
+          }),
           promotion,
           demotion:
-            from && from > player.league
+            from && from > rank
               ? { from: leagueAt(from).id, to: league.id }
               : null,
         };
@@ -398,13 +226,11 @@ export class GameRepository {
     );
   }
 
-  /** The league job's turn: settles the finished rounds and writes the NPC steps due now (#176). */
+  /** The league job's turn: the NPCs play the lessons due now (#178). */
   async playNpcs(): Promise<void> {
     await this.sql.begin(async (tx) => {
       await tx`select pg_advisory_xact_lock(hashtext('league'))`;
-      const cal = await this.calendar(tx);
-      await this.settleRounds(tx, cal.start, cal.days);
-      await this.writeNpcSteps(tx, cal.start, cal.days, cal.elapsed);
+      await this.playNpcLessons(tx);
     });
   }
 
@@ -646,11 +472,11 @@ export class GameRepository {
   wardrobe(userId: string): Promise<Wardrobe> {
     return asPerson(
       this.sql.begin(async (tx) => {
-        const { start } = await this.calendar(tx);
+        const { today } = await this.calendar(tx);
         return this.wardrobeOf(
           tx,
           userId,
-          await this.lockPlayer(tx, userId, start),
+          await this.lockPlayer(tx, userId, today),
         );
       }),
     );
@@ -660,8 +486,8 @@ export class GameRepository {
   updateWardrobe(userId: string, update: WardrobeUpdate): Promise<Wardrobe> {
     return asPerson(
       this.sql.begin(async (tx) => {
-        const { start } = await this.calendar(tx);
-        let player = await this.lockPlayer(tx, userId, start);
+        const { today } = await this.calendar(tx);
+        let player = await this.lockPlayer(tx, userId, today);
         if (update.wearing) {
           const { outfits } = await this.wardrobeOf(tx, userId, player);
           if (!outfits.find((o) => o.id === update.wearing)?.owned)

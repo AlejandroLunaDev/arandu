@@ -9,14 +9,22 @@ import { addDays } from '../progress/progress.logic.js';
 
 // Demo values (issue #65): every reward comes from studying, never from paying.
 
-export const LEAGUES: { id: LeagueId; name: string }[] = [
-  { id: 'calouro', name: 'Calouro' },
-  { id: 'veterano', name: 'Veterano' },
-  { id: 'monitor', name: 'Monitor' },
-  { id: 'mestre', name: 'Mestre' },
-  { id: 'filosofo', name: 'Filósofo' },
-  { id: 'sabio', name: 'Sábio' },
+/**
+ * The six leagues by the total sabedoria they start at (#178). They fit the first semester of the smallest demo career:
+ * 8 subjects x 2 chapters x 3 lessons x 25 = 1200, so Sábio is reachable with some lives lost.
+ */
+export const LEAGUES: { id: LeagueId; name: string; min: number }[] = [
+  { id: 'calouro', name: 'Calouro', min: 0 },
+  { id: 'veterano', name: 'Veterano', min: 100 },
+  { id: 'monitor', name: 'Monitor', min: 250 },
+  { id: 'mestre', name: 'Mestre', min: 450 },
+  { id: 'filosofo', name: 'Filósofo', min: 700 },
+  { id: 'sabio', name: 'Sábio', min: 1000 },
 ];
+
+/** The rank (1-6) of the league a total sabedoria is in. */
+export const leagueOf = (sabedoria: number) =>
+  LEAGUES.filter((l) => sabedoria >= l.min).length || 1;
 
 /** A stable 32-bit number from its parts. */
 export function seeded(...parts: (string | number)[]): number {
@@ -30,7 +38,7 @@ export const defaultNickname = (userId: string) =>
 /** Seasons are 4 weeks, counted from this Monday. */
 const SEASON_EPOCH = Date.UTC(2026, 10, 2);
 const SEASON_DAYS = 28;
-export const PER_LEVEL = 50;
+export const PER_LEVEL = 125;
 export const LEVELS = 8;
 
 export function seasonOf(today: string): {
@@ -50,10 +58,14 @@ export function seasonOf(today: string): {
 }
 
 export const levelOf = (sabedoria: number) =>
-  Math.min(LEVELS, Math.floor(sabedoria / PER_LEVEL));
+  Math.max(0, Math.min(LEVELS, Math.floor(sabedoria / PER_LEVEL)));
 
 /** The league of a rank (1 = calouro); the database keeps ranks in range. */
-export function leagueAt(rank: number): { id: LeagueId; name: string } {
+export function leagueAt(rank: number): {
+  id: LeagueId;
+  name: string;
+  min: number;
+} {
   const league = LEAGUES[rank - 1];
   if (!league) throw new Error(`No league ${rank}`);
   return league;
@@ -86,7 +98,8 @@ export const PLUS_TRACK = [
 ];
 
 /**
- * What a caixa holds (#145): 10-20 peixinhos, 1-3 of the currency, 1-5 sabedoria, a page marker 35%, the room plant 12%.
+ * What a caixa holds (#145): 10-20 peixinhos, 1-3 of the currency, 5-25 sabedoria (#178), a page marker 35%, the room
+ * plant 12%.
  * Every finished lesson gives one, and its peixinhos average a lesson's price: winning pays the next lesson, losing
  * spends the energy.
  */
@@ -96,7 +109,7 @@ export function rollCaixa(
   return {
     peixinhos: 10 + roll(11),
     currency: 1 + roll(3),
-    sabedoria: 1 + roll(5),
+    sabedoria: 5 * (1 + roll(5)),
     marcador: roll(100) < 35,
     roomItem: roll(100) < 12 ? 'planta' : null,
     vidas: 0,
