@@ -133,7 +133,11 @@ export function due(final: number, id: string, round: string, elapsed: number) {
   return steps;
 }
 
-/** The NPC steps due now in every room of the round, and for the NPCs in no room, played by league. */
+/**
+ * The NPC steps due now in every room of the round. The NPCs in no room, played by league, earn theirs only once the
+ * round is over (elapsed 1): no table shows them before, and one a person's room takes mid-round starts at 0, under that
+ * room's targets, so its cap and its relaxed NPC hold.
+ */
 export function npcSteps(
   round: string,
   members: Member[],
@@ -142,7 +146,7 @@ export function npcSteps(
   elapsed: number,
 ) {
   const rooms = new Map<string, Member[]>();
-  for (const m of [...members, ...free]) {
+  for (const m of elapsed < 1 ? members : [...members, ...free]) {
     const key = `${m.league}:${m.room}`;
     rooms.set(key, [...(rooms.get(key) ?? []), m]);
   }

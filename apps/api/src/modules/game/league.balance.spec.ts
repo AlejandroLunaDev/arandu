@@ -205,9 +205,52 @@ describe('NPC targets and steps', () => {
     expect(steps.every((s) => s.at <= FREEZE)).toBe(true);
   });
 
-  it('plays the NPCs in no room by league', () => {
+  it('plays the NPCs in no room by league, only once the round is over', () => {
+    expect(npcSteps(round, [], NPCS, new Map(), 0.5)).toEqual([]);
     const steps = npcSteps(round, [], NPCS, new Map(), 1);
     expect(new Set(steps.map((s) => s.id)).size).toBeGreaterThan(20);
+  });
+
+  it('keeps the top 2 within reach and a relaxed NPC at 0 for a person who opens the league late', () => {
+    for (let day = 0; day < 60; day++)
+      for (let rank = 1; rank <= 6; rank++)
+        for (const pace of [0, 3.5, 8])
+          for (const late of [0.3, 0.9]) {
+            const r = addDays(round, day);
+            // Steps as the DB keeps them: one per NPC and index, only ever raised.
+            const written = new Map<
+              string,
+              { id: string; sabedoria: number }
+            >();
+            const write = (steps: ReturnType<typeof npcSteps>) => {
+              for (const s of steps) {
+                const key = `${s.id}#${s.step}`;
+                const before = written.get(key)?.sabedoria ?? 0;
+                written.set(key, {
+                  id: s.id,
+                  sabedoria: Math.max(before, s.sabedoria),
+                });
+              }
+            };
+            write(npcSteps(r, [], NPCS, new Map(), late));
+            const { room, add } = join(r, rank, [], NPCS);
+            const seats: Member[] = [
+              { id: 'you', league: rank, room, personality: null },
+              ...add,
+            ];
+            const you = { sabedoria: Math.ceil(pace) + LESSON_SABEDORIA, pace };
+            const free = NPCS.filter((n) => !add.some((a) => a.id === n.id));
+            write(npcSteps(r, seats, free, new Map([['you', you]]), 1));
+            const totals = new Map<string, Score>([['you', you]]);
+            for (const { id, sabedoria } of written.values())
+              totals.set(id, {
+                sabedoria: (totals.get(id)?.sabedoria ?? 0) + sabedoria,
+                pace: 0,
+              });
+            const table = standings(seats, totals);
+            expect(table.find((t) => t.id === 'you')!.position).toBeLessThan(3);
+            expect(table.some((t) => t.npc && t.sabedoria === 0)).toBe(true);
+          }
   });
 });
 
