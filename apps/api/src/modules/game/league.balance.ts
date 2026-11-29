@@ -2,8 +2,8 @@ import { LESSON_SABEDORIA } from '../paths/lessons.logic.js';
 import { LEAGUES, seasonOf, seeded } from './game.logic.js';
 
 /**
- * The league's balance (#172), with no DB: how NPCs (players made by the team, `public.npcs`) score, how a person joins
- * a room, and who moves up or down when a round is settled. Same inputs, same table.
+ * The league's balance (#172, #176), with no DB: how many points NPCs (players made by the team, `public.npcs`) earn and
+ * when, how a person joins a room, and who moves up or down when a round is settled. Same inputs, same table.
  */
 
 /** Players in a room. */
@@ -72,57 +72,98 @@ export interface Standing {
 const bySeed = (round: string) => (a: Member, b: Member) =>
   seeded(round, a.id) - seeded(round, b.id) || a.id.localeCompare(b.id);
 
-/** What an NPC has after `elapsed` of the round: its points arrive lesson by lesson at seeded moments. */
-function steps(final: number, id: string, round: string, elapsed: number) {
-  let shown = 0;
-  for (let j = 0; j * LESSON_SABEDORIA < final; j++)
-    if (0.05 + 0.9 * unit(id, round, 'step', j) <= elapsed)
-      shown += Math.min(LESSON_SABEDORIA, final - j * LESSON_SABEDORIA);
-  return shown;
-}
+/** NPC steps land between these shares of the round; what people earn after FREEZE no longer moves the NPCs. */
+export const FIRST_STEP = 0.05;
+export const FREEZE = 0.9;
 
 /**
- * A room's table after `elapsed` (0-1) of the round, best first; at 1 it is the table the round settles with.
- * NPCs read the pace of the room's people over the rounds before, never this round's: the best person's average, or
- * the league's base in a room with no person. On a tie a person stays ahead of an NPC.
+ * Each NPC's points for the round (#176). The standout ends 1 to STANDOUT_MARGIN above the room's past pace, so a person
+ * who beats their own pace beats it; the relaxed one ends at 0, so rest is never last. The others follow the higher of
+ * that pace and the best person's sabedoria today, never above the pace plus one lesson: a person at their pace plus one
+ * lesson always finishes in the top 2. `scores` holds the people's sabedoria earned before FREEZE; a room with no person
+ * plays the league's base pace.
  */
-export function standings(
+export function targets(
   round: string,
   rank: number,
   room: Member[],
   scores: Map<string, Score>,
-  elapsed: number,
-): Standing[] {
+): Map<string, number> {
   const people = room.filter((m) => !m.personality);
   const npcs = room.filter((m) => m.personality).sort(bySeed(round));
-  const pace = people.length
-    ? Math.max(...people.map((p) => scores.get(p.id)?.pace ?? 0))
-    : basePace(rank);
+  const best = (f: (s: Score) => number) =>
+    Math.max(
+      ...people.map((p) => f(scores.get(p.id) ?? { sabedoria: 0, pace: 0 })),
+    );
+  const pace = people.length ? best((s) => s.pace) : basePace(rank);
+  const today = people.length ? best((s) => s.sabedoria) : 0;
   const standout =
     Math.floor(pace) + 1 + (seeded(round, rank, 'standout') % STANDOUT_MARGIN);
-  const target = RUBBER_BAND * pace + (1 - RUBBER_BAND) * basePace(rank);
+  const line = Math.min(standout - 1, Math.floor(pace) + LESSON_SABEDORIA);
+  const target =
+    RUBBER_BAND * Math.max(pace, today) + (1 - RUBBER_BAND) * basePace(rank);
   const day =
     (Date.parse(round) - Date.parse(seasonOf(round).start)) / 86_400_000;
-  const final = (m: Member, i: number) => {
-    if (i === 0) return standout;
-    if (i === npcs.length - 1) return 0;
-    const p = m.personality!;
-    const hot = seeded(m.id, 'streak', Math.floor(day / 3)) % 2 === 0;
-    const points = Math.round(target * FACTOR[p](unit(m.id, round), day, hot));
-    return Math.max(0, Math.min(standout - 1, points));
-  };
-  return [
-    ...people.map((p) => ({
-      id: p.id,
-      sabedoria: scores.get(p.id)?.sabedoria ?? 0,
-      npc: false,
-    })),
-    ...npcs.map((m, i) => ({
+  return new Map(
+    npcs.map((m, i) => {
+      if (i === 0) return [m.id, standout];
+      if (i === npcs.length - 1) return [m.id, 0];
+      const hot = seeded(m.id, 'streak', Math.floor(day / 3)) % 2 === 0;
+      const points = Math.round(
+        target * FACTOR[m.personality!](unit(m.id, round), day, hot),
+      );
+      return [m.id, Math.max(0, Math.min(line, points))];
+    }),
+  );
+}
+
+/** The lesson-sized steps of an NPC's points due after `elapsed` (0-1) of the round, each at its seeded share `at`. */
+export function due(final: number, id: string, round: string, elapsed: number) {
+  const steps: { step: number; sabedoria: number; at: number }[] = [];
+  for (let step = 0; step * LESSON_SABEDORIA < final; step++) {
+    const at =
+      FIRST_STEP + (FREEZE - FIRST_STEP) * unit(id, round, 'step', step);
+    if (at <= elapsed)
+      steps.push({
+        step,
+        sabedoria: Math.min(LESSON_SABEDORIA, final - step * LESSON_SABEDORIA),
+        at,
+      });
+  }
+  return steps;
+}
+
+/** The NPC steps due now in every room of the round, and for the NPCs in no room, played by league. */
+export function npcSteps(
+  round: string,
+  members: Member[],
+  free: Member[],
+  scores: Map<string, Score>,
+  elapsed: number,
+) {
+  const rooms = new Map<string, Member[]>();
+  for (const m of [...members, ...free]) {
+    const key = `${m.league}:${m.room}`;
+    rooms.set(key, [...(rooms.get(key) ?? []), m]);
+  }
+  return [...rooms.values()].flatMap((room) =>
+    [...targets(round, room[0]!.league, room, scores)].flatMap(([id, final]) =>
+      due(final, id, round, elapsed).map((s) => ({ id, ...s })),
+    ),
+  );
+}
+
+/** A room's table from everyone's stored sabedoria, best first; on a tie a person stays ahead of an NPC. */
+export function standings(
+  room: Member[],
+  scores: Map<string, Score>,
+): Standing[] {
+  return room
+    .map((m) => ({
       id: m.id,
-      sabedoria: steps(final(m, i), m.id, round, elapsed),
-      npc: true,
-    })),
-  ]
+      sabedoria: scores.get(m.id)?.sabedoria ?? 0,
+      npc: m.personality !== null,
+    }))
     .sort(
       (a, b) =>
         b.sabedoria - a.sabedoria ||
@@ -136,7 +177,8 @@ export function standings(
  * The room a person joins in their league: the first one with fewer than LEAGUE_SIZE people, giving up an NPC that is
  * neither its standout nor its relaxed one when full; otherwise a new room, filled with free NPCs of that league first,
  * then of the nearest leagues, who move there.
- * shortcut: a person joining mid-round changes the room's pace and so its NPCs' points; fine while rooms are rarely shared.
+ * shortcut: a person joining mid-round can change a room's standout or relaxed NPC after it earned points; fine while
+ * rooms are rarely shared.
  */
 export function join(
   round: string,
@@ -182,8 +224,9 @@ export function moves(table: Standing[], rank: number) {
 }
 
 /**
- * Settles a round: every room as it stood, plus NPC-only rooms for the NPCs no person met (spread evenly, LEAGUE_SIZE at
- * most), so the NPC world moves every round. Returns each seat's final points and position, and who moves.
+ * Settles a round from everyone's stored sabedoria (NPCs' steps included): every room as it stood, plus NPC-only rooms for
+ * the NPCs no person met (spread evenly, LEAGUE_SIZE at most), so the NPC world moves every round. Returns each seat's
+ * final points and position, and who moves.
  */
 export function settle(
   round: string,
@@ -211,7 +254,7 @@ export function settle(
   const moved: ReturnType<typeof moves> = [];
   for (const room of rooms.values()) {
     const { league } = room[0]!;
-    const table = standings(round, league, room, scores, 1);
+    const table = standings(room, scores);
     for (const r of table)
       rows.push({ ...room.find((m) => m.id === r.id)!, ...r });
     moved.push(...moves(table, league));

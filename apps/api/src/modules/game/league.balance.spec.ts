@@ -1,16 +1,22 @@
 import { LESSON_SABEDORIA } from '../paths/lessons.logic.js';
 import { addDays } from '../progress/progress.logic.js';
 import {
+  due,
+  FIRST_STEP,
+  FREEZE,
   join,
   LEAGUE_SIZE,
   type Member,
   moves,
+  npcSteps,
   PACE_ROUNDS,
   PERSONALITIES,
+  type Score,
   settle,
   STANDOUT_MARGIN,
   standings,
   type Standing,
+  targets,
 } from './league.balance.js';
 
 /** The 35 NPCs as the migration seeds them: 6 per league, 5 in Sábio. */
@@ -55,12 +61,15 @@ function simulate(lessons: (day: number) => number | null) {
     const sabedoria = (played ?? 0) * LESSON_SABEDORIA;
     const pace =
       history.slice(-PACE_ROUNDS).reduce((a, b) => a + b, 0) / PACE_ROUNDS;
-    const result = settle(
-      round,
-      members,
-      world().filter((n) => !seated.has(n.id)),
-      new Map([['you', { sabedoria, pace }]]),
-    );
+    const free = world().filter((n) => !seated.has(n.id));
+    // The person studies before FREEZE; the NPCs' steps are written by the end of the round, as the job does.
+    const scores = new Map<string, Score>([['you', { sabedoria, pace }]]);
+    for (const step of npcSteps(round, members, free, scores, 1))
+      scores.set(step.id, {
+        sabedoria: (scores.get(step.id)?.sabedoria ?? 0) + step.sabedoria,
+        pace: 0,
+      });
+    const result = settle(round, members, free, scores);
     const me = result.rows.find((r) => r.id === 'you');
     days.push({
       played,
@@ -121,43 +130,84 @@ describe.each(Object.entries(PROFILES))(
   },
 );
 
-describe('standings', () => {
+describe('NPC targets and steps', () => {
   const round = '2026-12-01';
   const room: Member[] = [
     { id: 'you', league: 2, room: 1, personality: null },
     ...NPCS.slice(6, 11).map((n) => ({ ...n, room: 1 })),
   ];
-  const scores = new Map([['you', { sabedoria: 8, pace: 6 }]]);
+  const at = (sabedoria: number, pace = 6) =>
+    targets(round, 2, room, new Map([['you', { sabedoria, pace }]]));
+  /** A room's table once every NPC reached its target. */
+  const tableOf = (
+    seats: Member[],
+    rank: number,
+    you: Score,
+    r = round,
+  ): Standing[] => {
+    const scores = new Map<string, Score>([['you', you]]);
+    for (const [id, final] of targets(r, rank, seats, scores))
+      scores.set(id, { sabedoria: final, pace: 0 });
+    return standings(seats, scores);
+  };
 
-  it('starts NPCs at 0 and grows them to the settled table', () => {
-    const at = (elapsed: number) =>
-      new Map(
-        standings(round, 2, room, scores, elapsed).map((r) => [
-          r.id,
-          r.sabedoria,
-        ]),
-      );
-    const start = at(0);
-    const half = at(0.5);
-    const end = at(1);
-    for (const n of room.slice(1)) {
-      expect(start.get(n.id)).toBe(0);
-      expect(half.get(n.id)!).toBeLessThanOrEqual(end.get(n.id)!);
-    }
-    const settled = settle(round, room, [], scores).rows;
-    for (const r of settled) expect(r.sabedoria).toBe(end.get(r.id));
+  it('raises the NPCs when the room studies today, never past the pace plus one lesson', () => {
+    const quiet = at(0);
+    const busy = at(40);
+    const sum = (t: Map<string, number>) =>
+      [...t.values()].reduce((a, b) => a + b, 0);
+    expect(sum(busy)).toBeGreaterThan(sum(quiet));
+    for (const [id, points] of quiet)
+      expect(busy.get(id)!).toBeGreaterThanOrEqual(points);
+    const standout = Math.max(...busy.values());
+    for (const points of busy.values())
+      if (points !== standout)
+        expect(points).toBeLessThanOrEqual(6 + LESSON_SABEDORIA);
   });
 
-  it('has one relaxed NPC that rests and keeps a resting person ahead of it', () => {
-    const table = standings(
-      round,
-      2,
-      room,
-      new Map([['you', { sabedoria: 0, pace: 6 }]]),
-      1,
-    );
-    expect(table.filter((r) => r.npc && r.sabedoria === 0)).toHaveLength(1);
-    expect(table.at(-1)).toMatchObject({ npc: true, sabedoria: 0 });
+  it('keeps a person at their pace plus one lesson in the top 2, in every league and round', () => {
+    for (let day = 0; day < 60; day++)
+      for (let rank = 1; rank <= 6; rank++)
+        for (const pace of [0, 3.5, 8, 20]) {
+          const seats: Member[] = [
+            { id: 'you', league: rank, room: 1, personality: null },
+            ...NPCS.slice(0, 5).map((n) => ({ ...n, league: rank, room: 1 })),
+          ];
+          const you = {
+            sabedoria: Math.ceil(pace) + LESSON_SABEDORIA,
+            pace,
+          };
+          const table = tableOf(seats, rank, you, addDays(round, day));
+          expect(table.find((r) => r.id === 'you')!.position).toBeLessThan(3);
+        }
+  });
+
+  it('has one relaxed NPC at 0, behind a resting person', () => {
+    expect([...at(0).values()].filter((p) => p === 0)).toHaveLength(1);
+    expect(tableOf(room, 2, { sabedoria: 0, pace: 6 }).at(-1)).toMatchObject({
+      npc: true,
+      sabedoria: 0,
+    });
+  });
+
+  it('lands steps between FIRST_STEP and FREEZE, growing with the round', () => {
+    const total = (elapsed: number) =>
+      due(13, 'npc-7', round, elapsed).reduce((a, s) => a + s.sabedoria, 0);
+    expect(total(FIRST_STEP - 0.01)).toBe(0);
+    let shown = 0;
+    for (let elapsed = 0; elapsed <= 1; elapsed += 0.05) {
+      expect(total(elapsed)).toBeGreaterThanOrEqual(shown);
+      shown = total(elapsed);
+    }
+    expect(total(FREEZE)).toBe(13);
+    const steps = due(13, 'npc-7', round, 1);
+    expect(steps.map((s) => s.sabedoria)).toEqual([4, 4, 4, 1]);
+    expect(steps.every((s) => s.at <= FREEZE)).toBe(true);
+  });
+
+  it('plays the NPCs in no room by league', () => {
+    const steps = npcSteps(round, [], NPCS, new Map(), 1);
+    expect(new Set(steps.map((s) => s.id)).size).toBeGreaterThan(20);
   });
 });
 
@@ -233,17 +283,14 @@ describe('join', () => {
     ];
     const { room, add, drop } = join(round, 1, members, []);
     expect({ room, add }).toEqual({ room: 1, add: [] });
-    const table = standings(
+    const points = targets(
       round,
       1,
       members,
       new Map([['p1', { sabedoria: 4, pace: 8 }]]),
-      1,
-    ).filter((r) => r.npc);
-    const dropped = table.find((r) => r.id === drop)!;
-    expect(dropped).toBeDefined();
-    expect(dropped.sabedoria).toBeGreaterThan(0);
-    expect(dropped.sabedoria).toBeLessThan(table[0]!.sabedoria);
+    );
+    expect(points.get(drop!)).toBeGreaterThan(0);
+    expect(points.get(drop!)).toBeLessThan(Math.max(...points.values()));
   });
 
   it('opens a new room once a room holds LEAGUE_SIZE people', () => {

@@ -49,6 +49,8 @@ import {
   PROMOTE_TOP,
   type Score,
   CATCH_UP_ROUNDS,
+  FREEZE,
+  npcSteps,
   settle,
   standings,
 } from './league.balance.js';
@@ -163,20 +165,26 @@ export class GameRepository {
       where not exists (select 1 from public.league_members m where m.round = ${round} and m.user_id = n.user_id)`;
   }
 
-  /** People's sabedoria in a round, and their average over the PACE_ROUNDS rounds before it. */
+  /**
+   * Players' sabedoria in a round (only what was earned before the `until` share of it, when given), and their average
+   * over the PACE_ROUNDS rounds before it. An NPC's comes from its steps.
+   */
   private async scores(
     tx: Tx,
     ids: string[],
     round: string,
     days: number,
+    until: number | null = null,
   ): Promise<Map<string, Score>> {
     if (!ids.length) return new Map();
     const rows = await tx<{ id: string; sabedoria: number; before: number }[]>`
       select r.user_id as id,
-        coalesce(sum(r.sabedoria) filter (where r.day >= ${round}::date), 0)::int as sabedoria,
+        coalesce(sum(r.sabedoria) filter (where r.day >= ${round}::date and (${until}::float8 is null
+          or r.completed_at < (${round}::date + ${until}::float8 * ${days}::int * interval '1 day') at time zone ${TIME_ZONE})), 0)::int as sabedoria,
         coalesce(sum(r.sabedoria) filter (where r.day < ${round}::date), 0)::int as before
       from (
-        select s.user_id, s.sabedoria, (s.completed_at at time zone ${TIME_ZONE})::date as day from ${sabedoriaRows(tx)} s
+        select s.user_id, s.sabedoria, s.completed_at, (s.completed_at at time zone ${TIME_ZONE})::date as day
+        from ${sabedoriaRows(tx)} s
       ) r
       where r.user_id = any(${ids}::uuid[])
         and r.day >= ${round}::date - ${PACE_ROUNDS * days}::int and r.day < ${round}::date + ${days}::int
@@ -209,15 +217,50 @@ export class GameRepository {
       await this.settleRound(tx, round, days);
   }
 
-  /** Freezes a round's points and positions, moves players up and down, and gives a promoted person its outfit and caixa (L7). */
-  private async settleRound(tx: Tx, round: string, days: number) {
+  /**
+   * Writes the NPC steps of a round due after `elapsed` of it, from what its people earned before FREEZE. A step written
+   * before only grows: shown points never go down, and a repeated or late run writes nothing twice.
+   */
+  private async writeNpcSteps(
+    tx: Tx,
+    round: string,
+    days: number,
+    elapsed: number,
+  ) {
     const members = await this.seats(tx, round);
     const people = members.filter((m) => !m.personality).map((m) => m.id);
-    const { rows, moves } = settle(
+    const steps = npcSteps(
       round,
       members,
       await this.free(tx, round),
-      await this.scores(tx, people, round, days),
+      await this.scores(tx, people, round, days, Math.min(elapsed, FREEZE)),
+      elapsed,
+    );
+    if (!steps.length) return;
+    await tx`
+      insert into public.npc_lessons (user_id, round, step, sabedoria, completed_at)
+      select m.id, ${round}::date, m.step, m.sabedoria,
+        (${round}::date + m.at * ${days}::int * interval '1 day') at time zone ${TIME_ZONE}
+      from jsonb_to_recordset(${tx.json(steps)}::jsonb) as m(id uuid, step int, sabedoria int, at float8)
+      on conflict (user_id, round, step) do update set sabedoria = excluded.sabedoria
+        where excluded.sabedoria > npc_lessons.sabedoria`;
+  }
+
+  /** Freezes a round's points and positions, moves players up and down, and gives a promoted person its outfit and caixa (L7). */
+  private async settleRound(tx: Tx, round: string, days: number) {
+    await this.writeNpcSteps(tx, round, days, 1);
+    const members = await this.seats(tx, round);
+    const free = await this.free(tx, round);
+    const { rows, moves } = settle(
+      round,
+      members,
+      free,
+      await this.scores(
+        tx,
+        [...members, ...free].map((m) => m.id),
+        round,
+        days,
+      ),
     );
     if (rows.length)
       await tx`
@@ -280,11 +323,11 @@ export class GameRepository {
     return { league: rank, room };
   }
 
-  /** A room's table now, best first; NPCs' points grow with the share of the round gone by. */
+  /** A room's table now, best first, from everyone's stored sabedoria. */
   private async table(
     tx: Tx,
     userId: string,
-    cal: { start: string; days: number; elapsed: number },
+    cal: { start: string; days: number },
     rank: number,
     room: number,
   ): Promise<League['rows']> {
@@ -293,11 +336,11 @@ export class GameRepository {
     );
     const scores = await this.scores(
       tx,
-      seats.filter((m) => !m.personality).map((m) => m.id),
+      seats.map((m) => m.id),
       cal.start,
       cal.days,
     );
-    return standings(cal.start, rank, seats, scores, cal.elapsed).map((r) => {
+    return standings(seats, scores).map((r) => {
       const seat = seats.find((m) => m.id === r.id)!;
       return {
         position: r.position,
@@ -319,6 +362,8 @@ export class GameRepository {
         await this.settleRounds(tx, cal.start, cal.days);
         const player = await this.lockPlayer(tx, userId, cal.start);
         const seat = await this.seat(tx, userId, player.league, cal.start);
+        // A room just opened shows its NPCs' due steps now, not at the job's next run.
+        await this.writeNpcSteps(tx, cal.start, cal.days, cal.elapsed);
         const league = leagueAt(player.league);
         const from = player.promoted_from;
         let promotion: League['promotion'] = null;
@@ -351,6 +396,16 @@ export class GameRepository {
         };
       }),
     );
+  }
+
+  /** The league job's turn: settles the finished rounds and writes the NPC steps due now (#176). */
+  async playNpcs(): Promise<void> {
+    await this.sql.begin(async (tx) => {
+      await tx`select pg_advisory_xact_lock(hashtext('league'))`;
+      const cal = await this.calendar(tx);
+      await this.settleRounds(tx, cal.start, cal.days);
+      await this.writeNpcSteps(tx, cal.start, cal.days, cal.elapsed);
+    });
   }
 
   /** Clears the unseen promotion or demotion. */
