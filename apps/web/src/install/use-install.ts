@@ -2,6 +2,9 @@
 
 import { useSyncExternalStore } from "react";
 
+/** localStorage key: on a phone that cannot install, the person chose to use the app in the browser. */
+const IN_BROWSER = "arandu:in-browser";
+
 /** Where the app is opened: installed, a phone browser (iPhone or other) or a desktop browser. */
 export type Where = "installed" | "iphone" | "phone" | "desktop";
 
@@ -39,10 +42,34 @@ const subscribe = (listener: () => void) => {
 };
 const never = () => () => {};
 
-/** null until hydrated: the server can't know the device. `install` is set only when Chrome offers its prompt. */
+let chosen = false;
+const inBrowserNow = () => {
+  try {
+    return (chosen ||= localStorage.getItem(IN_BROWSER) !== null);
+  } catch {
+    return chosen;
+  }
+};
+
+/** "Usar no navegador": from now on this phone's browser opens the app instead of how to install it. */
+export function chooseBrowser() {
+  chosen = true;
+  try {
+    localStorage.setItem(IN_BROWSER, "1");
+  } catch {
+    // No storage (blocked site data, quota): the choice holds for this visit only.
+  }
+  emit();
+}
+
+/**
+ * null until hydrated: the server can't know the device. `install` is set only when Chrome offers its prompt;
+ * `inBrowser` once the person chose the browser on a phone that offers none.
+ */
 export function useInstall() {
   const at = useSyncExternalStore(never, where, () => null);
   const prompt = useSyncExternalStore(subscribe, () => deferred, () => null);
+  const inBrowser = useSyncExternalStore(subscribe, inBrowserNow, () => false);
   const install = prompt
     ? async () => {
         await prompt.prompt();
@@ -51,5 +78,5 @@ export function useInstall() {
         emit();
       }
     : null;
-  return { where: at, install };
+  return { where: at, install, inBrowser };
 }
