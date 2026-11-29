@@ -3,7 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import qrcode from "qrcode-generator";
-import { useInstall } from "./use-install";
+import { useRouter } from "next/navigation";
+import { chooseBrowser, useInstall } from "./use-install";
 
 // How to get the app, by device. On a phone the app runs only installed; on a desktop a QR takes it to the
 // phone, and "Testar no navegador" opens it here, in a phone-sized column.
@@ -17,6 +18,7 @@ function qrFor(url: string) {
 }
 export function InstallOptions() {
   const { where, install } = useInstall();
+  const router = useRouter();
 
   if (where === "iphone")
     return (
@@ -32,9 +34,23 @@ export function InstallOptions() {
         Instalar o app
       </button>
     ) : (
-      <p className="type-body text-text-muted">
-        No menu do navegador, toque em <strong className="text-text">Instalar app</strong>.
-      </p>
+      // No install prompt: Chrome names its menu item either way, and some browsers offer none, so the app opens here.
+      <div className="flex flex-col items-center gap-3">
+        <p className="type-body text-text-muted">
+          No menu do navegador, toque em <strong className="text-text">Instalar app</strong> ou{" "}
+          <strong className="text-text">Adicionar à tela inicial</strong>.
+        </p>
+        <button
+          type="button"
+          className="ar-btn ar-btn--secondary ar-btn--sm"
+          onClick={() => {
+            chooseBrowser();
+            router.push("/app");
+          }}
+        >
+          Usar no navegador
+        </button>
+      </div>
     );
 
   if (where === "desktop")

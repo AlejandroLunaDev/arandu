@@ -40,7 +40,8 @@ export function DownloadButton() {
       <dialog
         ref={dialog}
         aria-label="Baixar o Arandu"
-        className="m-auto max-w-xs rounded-card border border-border bg-surface p-6 text-center text-text backdrop:bg-bg/80"
+        // whitespace-normal: the room's hidden .getApp, which holds it, does not wrap.
+        className="m-auto max-w-xs whitespace-normal rounded-card border border-border bg-surface p-6 text-center text-text backdrop:bg-bg/80"
         // A click on the backdrop lands on the dialog itself: it closes, as Esc does.
         onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
       >
