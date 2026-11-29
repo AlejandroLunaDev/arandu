@@ -27,6 +27,8 @@ describe('progress routes', () => {
     calendar: vi.fn(),
     journey: vi.fn(),
     topicCounts: vi.fn(),
+    saveAchievements: vi.fn(),
+    achievementRows: vi.fn().mockResolvedValue([]),
     questionTimes: vi.fn(),
     studyTimes: vi.fn(),
     lessonsDone: vi.fn(),
@@ -47,6 +49,7 @@ describe('progress routes', () => {
     });
     repo.journey.mockResolvedValue({ discipline: null, weeklyGoal: null });
     repo.topicCounts.mockResolvedValue(new Map());
+    repo.achievementRows.mockResolvedValue([]);
     repo.questionTimes.mockResolvedValue([]);
     repo.studyTimes.mockResolvedValue([]);
     repo.lessonsDone.mockResolvedValue(new Map());

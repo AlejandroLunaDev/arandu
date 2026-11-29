@@ -25,6 +25,14 @@ const wallet = {
   vidas: 0,
 };
 const discipline = { id: 7, name: 'Cálculo', topics: ['a', 'b', 'c'] };
+const CODES = [
+  'primeiro_capitulo',
+  'nenhum_novelo_perdido',
+  'semana_de_patinhas',
+  'primeiro_livro',
+  'relampago',
+  'curiosidade_de_gato',
+] as const;
 
 describe('ProgressService', () => {
   let repo: Record<string, ReturnType<typeof vi.fn>>;
@@ -32,7 +40,26 @@ describe('ProgressService', () => {
   let service: ProgressService;
 
   beforeEach(() => {
+    // The stored achievements: the first date of each code saved, as the table's primary key keeps it.
+    const stored = new Map<string, Date>();
     repo = {
+      saveAchievements: vi.fn(
+        (_userId: string, earned: { code: string; earnedAt: string }[]) => {
+          for (const e of earned)
+            if (!stored.has(e.code)) stored.set(e.code, new Date(e.earnedAt));
+          return Promise.resolve();
+        },
+      ),
+      achievementRows: vi.fn(() =>
+        Promise.resolve(
+          CODES.map((code) => ({
+            code,
+            name: code,
+            description: '',
+            earnedAt: stored.get(code) ?? null,
+          })),
+        ),
+      ),
       wallet: vi.fn().mockResolvedValue(wallet),
       finishes: vi.fn().mockResolvedValue([]),
       sabedoria: vi.fn().mockResolvedValue({ total: 0, week: 0 }),
@@ -489,9 +516,15 @@ describe('ProgressService', () => {
 
     const list = await service.achievements('u');
 
-    expect(list).toEqual([
-      { code: 'curiosidade_de_gato', earnedAt: times[9]!.toISOString() },
-    ]);
+    expect(list.find((a) => a.code === 'curiosidade_de_gato')).toEqual({
+      code: 'curiosidade_de_gato',
+      name: 'curiosidade_de_gato',
+      description: '',
+      progress: 10,
+      goal: 10,
+      earnedAt: times[9]!.toISOString(),
+    });
+    expect(list.filter((a) => a.earnedAt)).toHaveLength(1);
     expect(repo.questionTimes).toHaveBeenCalledWith('u');
   });
 
@@ -510,6 +543,44 @@ describe('ProgressService', () => {
 
     const list = await service.achievements('u');
 
-    expect(list.map((a) => a.code)).toEqual(['primeiro_capitulo']);
+    expect(list.filter((a) => a.earnedAt).map((a) => a.code)).toEqual([
+      'primeiro_capitulo',
+    ]);
+  });
+
+  it('achievements lists the whole catalog, a locked one with its progress', async () => {
+    repo.finishes!.mockResolvedValue([
+      finish('2026-03-09', 0),
+      finish('2026-03-10', 1),
+    ]);
+
+    const list = await service.achievements('u');
+
+    expect(list.map((a) => a.code)).toEqual(CODES);
+    expect(list.find((a) => a.code === 'semana_de_patinhas')).toMatchObject({
+      progress: 2,
+      goal: 7,
+      earnedAt: null,
+    });
+  });
+
+  it('keeps an achievement once stored, even when its rule no longer holds', async () => {
+    repo.finishes!.mockResolvedValueOnce([finish('2026-03-09', 0)]);
+    await service.achievements('u');
+    repo.finishes!.mockResolvedValue([]);
+
+    const list = await service.achievements('u');
+
+    expect(list.find((a) => a.code === 'primeiro_capitulo')).toMatchObject({
+      progress: 1,
+      goal: 1,
+      earnedAt: '2026-03-09T15:00:00.000Z',
+    });
+  });
+
+  it('stores the achievements a finish earns now, such as relampago', async () => {
+    const list = await service.achievements('u', ['relampago']);
+
+    expect(list.find((a) => a.code === 'relampago')?.earnedAt).not.toBeNull();
   });
 });

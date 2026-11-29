@@ -1051,6 +1051,29 @@ describe('ChaptersService', () => {
         expect(result.achievements).toEqual(['primeiro_capitulo']);
       });
 
+      it('earns relampago only when the lesson lost no life', async () => {
+        await service.finishLesson('u', 7, 1, 1, []);
+        expect(progress.achievements).toHaveBeenLastCalledWith('u', [
+          'relampago',
+        ]);
+
+        const [a] = (await service.start('u', 7, 1, 1)).exercises;
+        await service.finishLesson('u', 7, 1, 1, [a!]);
+        expect(progress.achievements).toHaveBeenLastCalledWith('u', []);
+      });
+
+      it('does not count a locked achievement as earned', async () => {
+        progress.achievements
+          .mockResolvedValueOnce([])
+          .mockResolvedValueOnce([
+            { code: 'primeiro_capitulo', earnedAt: null },
+          ]);
+
+        const result = await service.finishLesson('u', 7, 1, 1, []);
+
+        expect(result.achievements).toEqual([]);
+      });
+
       it('on a replay with the same achievements before and after returns none', async () => {
         paths.finishLesson.mockResolvedValue({
           sabedoria: 0,

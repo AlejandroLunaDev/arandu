@@ -1,4 +1,4 @@
-import type { Achievement } from '@arandu/contracts';
+import type { AchievementCode } from '@arandu/contracts';
 
 /** Days, patinhas, weeks and the peixinhos' day are counted in Brazil's time. */
 export const TIME_ZONE = 'America/Sao_Paulo';
@@ -52,8 +52,8 @@ export function achievementsOf(
   questionTimes: Date[] = [],
   /** Every chapter or lesson finished, oldest first: the days studied. */
   studied: { completedAt: Date; day: string }[] = finishes,
-): Achievement[] {
-  const earned: Achievement[] = [];
+): { code: AchievementCode; earnedAt: string }[] {
+  const earned: { code: AchievementCode; earnedAt: string }[] = [];
   const at = (date: Date) => date.toISOString();
   const [first] = finishes;
   if (first)
@@ -94,13 +94,62 @@ export function achievementsOf(
     }
   }
 
-  const lightning = finishes.find((f) => f.relampagoMistakes === 0);
-  if (lightning)
-    earned.push({ code: 'relampago', earnedAt: at(lightning.completedAt) });
+  // relampago (a lesson with no life lost) is earned by the lesson's own finish: the lives lost are not stored.
 
   // Ten questions to Arandu about the cards: earned with the tenth.
   const tenth = questionTimes[CURIOSITY_QUESTIONS - 1];
   if (tenth) earned.push({ code: 'curiosidade_de_gato', earnedAt: at(tenth) });
 
   return earned.sort((a, b) => a.earnedAt.localeCompare(b.earnedAt));
+}
+
+/**
+ * Where the person is toward each achievement, for the locked ones (#196). The days count the longest run so far, so
+ * resting never takes progress away; the book is the subject with the most chapters finished.
+ */
+export function progressOf(
+  finishes: Finish[],
+  topicsOf: Map<number, number>,
+  questionTimes: Date[],
+  studied: { day: string }[],
+  /** The chapters of a book before any is started. */
+  bookChapters: number,
+): Record<AchievementCode, { progress: number; goal: number }> {
+  let best = 0;
+  let run = 0;
+  let previous: string | null = null;
+  for (const { day } of studied) {
+    if (day === previous) continue;
+    run = previous && addDays(previous, 1) === day ? run + 1 : 1;
+    previous = day;
+    best = Math.max(best, run);
+  }
+
+  const done = new Map<number, Set<number>>();
+  for (const f of finishes)
+    done.set(
+      f.disciplineId,
+      (done.get(f.disciplineId) ?? new Set()).add(f.topic),
+    );
+  let book = { progress: 0, goal: bookChapters };
+  for (const [id, topics] of done) {
+    const goal = topicsOf.get(id);
+    if (goal && topics.size > book.progress)
+      book = { progress: Math.min(topics.size, goal), goal };
+  }
+
+  return {
+    primeiro_capitulo: { progress: Math.min(finishes.length, 1), goal: 1 },
+    nenhum_novelo_perdido: {
+      progress: finishes.some((f) => f.mistakes === 0) ? 1 : 0,
+      goal: 1,
+    },
+    semana_de_patinhas: { progress: Math.min(best, 7), goal: 7 },
+    primeiro_livro: book,
+    relampago: { progress: 0, goal: 1 },
+    curiosidade_de_gato: {
+      progress: Math.min(questionTimes.length, CURIOSITY_QUESTIONS),
+      goal: CURIOSITY_QUESTIONS,
+    },
+  };
 }

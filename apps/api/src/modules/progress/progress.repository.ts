@@ -1,4 +1,5 @@
 import type {
+  AchievementCode,
   BookClosing,
   BookReflectionRequest,
   DailyGift,
@@ -271,6 +272,35 @@ export class ProgressRepository {
     const rows = await this.sql<{ id: number; n: number }[]>`
       select d.id::int, ${madeChapters(this.sql)} as n from public.disciplines d where d.id in ${this.sql(disciplineIds)}`;
     return new Map(rows.map((r) => [r.id, r.n]));
+  }
+
+  /** Stores the achievements earned, each once: one already stored keeps its first date (#196). */
+  async saveAchievements(
+    userId: string,
+    earned: { code: AchievementCode; earnedAt: string }[],
+  ): Promise<void> {
+    if (!earned.length) return;
+    await this.sql`
+      insert into public.user_achievements (user_id, achievement_code, earned_at)
+      select ${userId}, e.code, e."earnedAt"
+      from jsonb_to_recordset(${this.sql.json(earned)}::jsonb) as e(code text, "earnedAt" timestamptz)
+      on conflict do nothing`;
+  }
+
+  /** The achievements catalog in its order, with when the person earned each; null while locked. */
+  achievementRows(userId: string): Promise<
+    {
+      code: AchievementCode;
+      name: string;
+      description: string;
+      earnedAt: Date | null;
+    }[]
+  > {
+    return this.sql`
+      select a.code, a.name, a.description, u.earned_at as "earnedAt"
+      from public.achievements a
+      left join public.user_achievements u on u.achievement_code = a.code and u.user_id = ${userId}
+      order by a.position`;
   }
 
   async sabedoria(userId: string): Promise<{ total: number; week: number }> {

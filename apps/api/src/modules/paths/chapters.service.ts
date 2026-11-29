@@ -1,4 +1,5 @@
 import type {
+  AchievementCode,
   ChapterCard,
   ChapterContent,
   ChapterResult,
@@ -236,6 +237,18 @@ export class ChaptersService {
    * A chapter people can open, as stored: inside its subject's leading run of made chapters (the run paths and books
    * list), so it is never generated live and a book's run never grows under someone mid-way.
    */
+  /** The codes of the achievements the person has earned, after storing any the history or `now` earned. */
+  private async earned(
+    userId: string,
+    now: AchievementCode[] = [],
+  ): Promise<Set<AchievementCode>> {
+    return new Set(
+      (await this.progress.achievements(userId, now))
+        .filter((a) => a.earnedAt)
+        .map((a) => a.code),
+    );
+  }
+
   private async opened(
     disciplineId: number,
     topic: number,
@@ -313,9 +326,7 @@ export class ChaptersService {
   ): Promise<ChapterResult> {
     // Only a chapter people can open can be finished, so books and their rewards count the same run.
     await this.opened(disciplineId, topic);
-    const before = new Set(
-      (await this.progress.achievements(userId)).map((a) => a.code),
-    );
+    const before = await this.earned(userId);
     const result = await this.paths.finishChapter(
       userId,
       disciplineId,
@@ -324,9 +335,7 @@ export class ChaptersService {
       relampagoMistakes,
     );
     const achievements = result.sabedoria
-      ? (await this.progress.achievements(userId))
-          .map((a) => a.code)
-          .filter((code) => !before.has(code))
+      ? [...(await this.earned(userId))].filter((code) => !before.has(code))
       : [];
     return { ...result, achievements };
   }
@@ -435,22 +444,21 @@ export class ChaptersService {
       const ref = inLesson.get(`${r.topic}:${r.index}`);
       if (ref) kept.set(`${r.topic}:${r.index}`, ref);
     }
-    const before = new Set(
-      (await this.progress.achievements(userId)).map((a) => a.code),
-    );
+    const before = await this.earned(userId);
+    // Every exercise missed cost at least one life.
+    const lives = Math.max(livesLost, kept.size);
     const result = await this.paths.finishLesson(
       userId,
       disciplineId,
       topic,
       index,
       [...kept.values()],
-      // Every exercise missed cost at least one life.
-      Math.max(livesLost, kept.size),
+      lives,
     );
     // Always compared: a practice lesson gives no sabedoria but its study day can still complete semana_de_patinhas.
-    const achievements = (await this.progress.achievements(userId))
-      .map((a) => a.code)
-      .filter((code) => !before.has(code));
+    const achievements = [
+      ...(await this.earned(userId, lives ? [] : ['relampago'])),
+    ].filter((code) => !before.has(code));
     return { ...result, achievements };
   }
 
