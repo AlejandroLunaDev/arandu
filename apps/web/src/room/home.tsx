@@ -2,11 +2,14 @@
 
 import type { Home } from "@arandu/contracts";
 import Image from "next/image";
-import { useEffect } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Patinha, patinhaWord } from "@/ui/patinha";
-import { useWalkOff } from "@/app-shell/walk-off";
+import { DREAM_EVENT, type Dream, WAKE_EVENT, useWalkOff } from "@/app-shell/walk-off";
 import { BookPages } from "@/landing/book/book-pages";
+import { greetHome } from "./actions";
 import { DailyGift } from "./daily-gift";
+import { DreamChat } from "./dream-chat";
+import { askGreeting, greetingSaid, readGreeting, sayGreeting, watchGreeting } from "./home-chat";
 import { RoomStage, warmStudy, warmTower } from "./room-stage";
 import styles from "./room.module.css";
 
@@ -28,6 +31,29 @@ export function HomeView({ home, existing }: { home: Home; existing: boolean }) 
   // shows no loading.
   useWalkOff("/app/caminho", "Tô indo pro caminho!", warmTower);
   useWalkOff("/app/catalogo", "Vou pegar um livro!", warmStudy);
+  // Arandu greets the person once per page load, with what he remembers of them.
+  const stored = useSyncExternalStore(watchGreeting, readGreeting, () => "");
+  // Once per page load: back from another screen, he is past it.
+  const [greeting] = useState(() => (greetingSaid() ? "" : null));
+  const hello = greeting ?? (stored || undefined);
+  useEffect(() => () => void (hello && sayGreeting()), [hello]);
+  useEffect(() => {
+    const keep = askGreeting();
+    if (!keep) return;
+    greetHome()
+      .then(({ reply }) => keep(reply))
+      .catch((error: unknown) => console.error("Arandu's greeting could not load", error));
+  }, []);
+  // The "Chat" pillow: he dozes off on the sofa, and his dream opens once his eyes shut (straight away without the 3D room).
+  const [dreaming, setDreaming] = useState(false);
+  const dream = () => {
+    const asleep = () => setDreaming(true);
+    if (dispatchEvent(new CustomEvent<Dream>(DREAM_EVENT, { detail: { asleep }, cancelable: true }))) asleep();
+  };
+  const wake = () => {
+    setDreaming(false);
+    dispatchEvent(new Event(WAKE_EVENT));
+  };
   return (
     <main className={styles.room}>
       <h1 className="sr-only">Quarto</h1>
@@ -59,10 +85,16 @@ export function HomeView({ home, existing }: { home: Home; existing: boolean }) 
         </p>
       )}
       <DailyGift amount={wallet.dailyGift} />
-      <RoomStage>
+      <RoomStage hello={hello}>
         {/* A book off the shelves opens over the room: its profession's pages (the landing's). */}
         <BookPages />
+        {/* Over the sofa's 3D "Chat" pillow (run-stage keeps it there): the way into Arandu's dream. Its word shows
+            only without the 3D room, where there is no pillow. */}
+        <button type="button" data-chat className={styles.chat} aria-label="Chat com o Arandu" onClick={dream}>
+          <span aria-hidden="true">Chat</span>
+        </button>
       </RoomStage>
+      {dreaming && <DreamChat onWake={wake} />}
     </main>
   );
 }

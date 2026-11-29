@@ -40,11 +40,22 @@
   cursor: pointer;
 }
 
-/* The dividers: a dark line with a light one beside it, as if cut into the bar. */
-.place + .place {
-  box-shadow:
-    inset 1px 0 0 color-mix(in srgb, var(--ink-950) 80%, transparent),
-    inset 2px 0 0 color-mix(in srgb, var(--cream-50) 5%, transparent);
+/* The dividers: a short groove cut into the bar between places, a dark line with a light one beside it, fading out at
+   both ends. Each sheet's dialog sits between two places, so a general sibling. */
+.place ~ .place::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 0;
+  width: 2px;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--ink-950) 90%, transparent) 50%,
+    color-mix(in srgb, var(--cream-50) 9%, transparent) 50%
+  );
+  mask-image: linear-gradient(to bottom, transparent, black 30%, black 70%, transparent);
+  pointer-events: none;
 }
 
 /* Each thing stands on a line, and grows up from it: the open one's name, under it, stays clear. It is a strip of

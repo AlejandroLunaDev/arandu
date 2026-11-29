@@ -137,7 +137,48 @@
   z-index: 6;
 }
 
+/* The way into the dream, over the sofa's 3D "Chat" pillow (run-stage sets where, in the viewport): no box of its own.
+   Hidden while the room loads; without the 3D room it says "Chat" about where the pillow would be. */
+.chat {
+  position: fixed;
+  top: var(--chat-y, calc(100% - 300px));
+  left: var(--chat-x, calc(50% + 80px));
+  z-index: 6;
+  width: var(--chat-size, 52px);
+  height: var(--chat-size, 52px);
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+  visibility: hidden;
+}
+
+.scene:has([data-ready]) .chat,
+:global(.no3d) .chat {
+  visibility: visible;
+}
+
+.chat span {
+  display: none;
+  color: var(--cream-100);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+:global(.no3d) .chat span {
+  display: inline;
+}
+
+.chat:focus-visible {
+  outline: 2px solid var(--amber-400);
+  outline-offset: 2px;
+}
+
 /* While a book lies open over the room, the room's own things step back from it. */
+:global(html[data-book="open"]) .chat,
 :global(html[data-book="open"]) .top {
   opacity: 0;
   pointer-events: none;

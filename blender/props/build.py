@@ -1243,12 +1243,43 @@ def sofa(coll):
             add_lathe(p, [(0.0, 0.0), (0.022, 0.0), (0.03, 0.105), (0.0, 0.105)], "SofaLeg", Matrix.Translation((sx * 1.08, sy * 0.42, 0)), seg=16)
     pillow = Matrix.Translation((-0.72, 0.12, 0.8)) @ Matrix.Rotation(math.radians(14), 4, "Z") @ Matrix.Rotation(math.radians(-14), 4, "X")
     add_box(p, (0.44, 0.15, 0.42), (0, 0, 0), "SofaPillow", 0.12, m=pillow)
-    # a cream knitted pillow on the right, its ribs running down
+    # a cream knitted pillow on the right
     knit = Matrix.Translation((0.78, 0.13, 0.79)) @ Matrix.Rotation(math.radians(-10), 4, "Z") @ Matrix.Rotation(math.radians(-12), 4, "X")
     add_box(p, (0.4, 0.14, 0.38), (0, 0, 0), "Blanket", 0.11, m=knit)
-    for k in range(5):
-        add_box(p, (0.03, 0.15, 0.3), (-0.12 + k * 0.06, -0.004, 0), "Blanket", 0.014, m=knit, seg=2)
-    return p.build("Sofa", coll)
+    obj = p.build("Sofa", coll)
+    # "Chat" puffed up in the pillow's own knit on its front, the Quarto's way into Arandu's dream: its own child, so a
+    # sofa without the chat (the landing's) hides it, its origin the word's middle, where the web puts the button.
+    at = knit @ Vector((0, -0.07, 0))
+    word = Part()
+    verts, faces = raised_text(coll, PILLOW_TEXT, PILLOW_TEXT_SIZE, PILLOW_TEXT_DEPTH)
+    word.add([tuple(knit @ (Matrix.Translation((0, -0.07, 0)) @ Matrix.Rotation(math.radians(90), 4, "X") @ Vector(v)) - at) for v in verts], faces, "Blanket")
+    chat = word.build("SofaChat", coll)
+    chat.parent, chat.location = obj, at
+    return obj
+
+
+PILLOW_TEXT, PILLOW_TEXT_SIZE, PILLOW_TEXT_DEPTH = "Chat", 0.16, 0.022  # m: its size, and how far it stands out each way
+
+
+def raised_text(coll, text, size, depth):
+    """`text` in the brand's face, filled, extruded `depth` each way and rounded over like stuffed fabric, so the light
+    shapes it even in the material round it: its verts centred on X = Y = 0, flat on Z = 0."""
+    font = bpy.data.fonts.load(FONT, check_existing=True)
+    cu = bpy.data.curves.new("RaisedText", "FONT")
+    cu.body, cu.font, cu.size = text, font, size
+    cu.align_x, cu.align_y = "CENTER", "CENTER"
+    cu.fill_mode, cu.extrude, cu.resolution_u = "BOTH", depth, 4
+    cu.bevel_depth, cu.bevel_resolution = depth * 0.6, 3
+    tmp = bpy.data.objects.new("RaisedText", cu)
+    coll.objects.link(tmp)
+    bpy.context.view_layer.update()
+    evaluated = tmp.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = evaluated.to_mesh()
+    verts, faces = [tuple(v.co) for v in me.vertices], [tuple(f.vertices) for f in me.polygons]
+    evaluated.to_mesh_clear()
+    bpy.data.objects.remove(tmp)
+    bpy.data.curves.remove(cu)
+    return verts, faces
 
 
 SIDE_TABLE = (0.45, 0.55)  # top radius, height

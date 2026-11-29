@@ -35,6 +35,8 @@ const READ_Z = -0.05;
 const READ: [number, number] = [18, 28];
 /** Seconds he sleeps. */
 const SLEEP: [number, number] = [40, 80];
+/** Seconds a doze takes, lying down and then shutting his eyes, before the dream opens. */
+const DOZE: [number, number] = [0.6, 0.5];
 const LINE = 1.3;
 const LINES = 5;
 
@@ -106,6 +108,10 @@ export type Life = {
   play(room: number, bob: THREE.Vector3): void;
   /** He gets down to the floor and trots off the screen's `side` (right unless told); then done. Nothing stops him. */
   exit(done: () => void, side?: "left" | "right"): void;
+  /** He goes to his bed, lies down and shuts his eyes, then `asleep`; he sleeps on until wake. Nothing on the page stirs him. */
+  doze(asleep: () => void): void;
+  /** Out of a doze: he opens his eyes and gets up. */
+  wake(): void;
   /** Just entered: he trots in from off the screen's `from` side to his seat. */
   comeIn(from: "left" | "right"): void;
   /** One frame: idle is how long the page has been quiet, in seconds. */
@@ -169,6 +175,8 @@ export function makeLife(rooms: Room[], world: (room: number) => RoomPhysics | n
   let leaving = false;
   let busy = false;
   let exiting = false;
+  /** In a doze the page asked for (doze), until wake. */
+  let dozing = false;
   /** Under the swinging pompom, at play. */
   let playing = false;
   let speed = SPEED;
@@ -198,6 +206,7 @@ export function makeLife(rooms: Room[], world: (room: number) => RoomPhysics | n
     stop = false;
     calm = true;
     busy = false;
+    dozing = false;
     sitTo = 1;
     lidsTo = 0;
     earsTo = 0;
@@ -461,6 +470,31 @@ export function makeLife(rooms: Room[], world: (room: number) => RoomPhysics | n
     } finally {
       lidsTo = 0;
       lieTo = 0;
+    }
+  }
+
+  /** sleep's way down, for the dream: `asleep` once his eyes are shut (or the doze is cut short), then he sleeps on. */
+  function* dozeOff(r: Room, asleep: () => void): Doing {
+    let told = false;
+    try {
+      // He hurries, as to a walk-off: the person is waiting on him.
+      speed = SPEED * HURRY;
+      if (r.bed) yield* goTo(r, r.bed.at.clone());
+      speed = SPEED;
+      yield* sitDown(r.face);
+      lieTo = 1;
+      yield* pause(DOZE[0]);
+      lidsTo = 1;
+      yield* pause(DOZE[1]);
+      told = true;
+      asleep();
+      for (;;) yield;
+    } finally {
+      speed = SPEED;
+      lidsTo = 0;
+      lieTo = 0;
+      // Cut short by a walk-off (a tap on the nav while he dozes), the app is leaving: no dream to open.
+      if (!told && !exiting) asleep();
     }
   }
 
@@ -773,6 +807,17 @@ export function makeLife(rooms: Room[], world: (room: number) => RoomPhysics | n
       end();
       job = startle();
       calm = false;
+    },
+    doze(asleep) {
+      const r = rooms[room];
+      if (!r || busy || leaving || exiting || still) return asleep();
+      end();
+      job = dozeOff(r, asleep);
+      calm = false;
+      dozing = true;
+    },
+    wake() {
+      if (dozing) end();
     },
     fetch(i, toy) {
       const w = world(i);

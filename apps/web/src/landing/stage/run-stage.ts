@@ -27,7 +27,7 @@ import { CARRY, HELD_SCALE, makeLife, OPEN_HEIGHT, openTo, SHUT } from "./cat-li
 import { tokenColor } from "./palette";
 import { loadRapier, roomPhysics, type RoomPhysics } from "./physics";
 import { GET_APP_EVENT } from "@/install/download-button";
-import { LEAVE_EVENT, type Leave, walkedTo } from "@/app-shell/walk-off";
+import { DREAM_EVENT, type Dream, LEAVE_EVENT, type Leave, WAKE_EVENT, walkedTo } from "@/app-shell/walk-off";
 import { GITHUB_URL } from "../links";
 import { FRAME_PHOTOS, makeKit, type Kit, type PropName } from "./props";
 import { estudoRoom, heroRoom, quartoRoom, TILT, type Room } from "./rooms";
@@ -121,6 +121,13 @@ const HELD_GLOW = 0.55;
 /** What he says to Sophia on sitting down in the study, how long it stays up, and her slow blink back (s). */
 const GREET = "Oi, Sophia!";
 const GREET_FOR = 2.5;
+/** Seconds the Quarto's greeting (the page's data-hello, from the API) stays up once typed: it is a few lines to read. */
+const HELLO_FOR = 7;
+/** What he says as he goes to dream with the person (the sofa's "Chat" pillow). */
+const DREAM_SAY = "Vem, vamos conversar no meu sonho!";
+/** The sofa's "Chat" pillow: its button's side (m), the pillow's; how bright its edges glow when pointed at, pressed or
+ * chosen, how tight to the edges (a higher power, a thinner rim), and how fast (1/s) it lights up and dims. */
+const CHAT_PILLOW = { size: 0.4, glow: 1.6, power: 2.2, speed: 8 };
 /** Sophia's answer, which asks the person to pick, and how long it stays up (s). */
 const REPLY = "Oi, Arandu! Qual matéria vocês vão escolher?";
 const REPLY_FOR = 4;
@@ -1176,6 +1183,8 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
   let leaving = "";
   // In the study he says hello to Sophia once he sits, even in a quiet bubble; she answers with a slow blink.
   let greet = keeper ? GREET : "";
+  // In the Quarto he greets the person with what the page lays on his bubble (data-hello), once per line.
+  let heard = "";
   let greeting = false;
   // Then she answers him, asking the person to pick: the bubble moves over her.
   let replying = false;
@@ -1355,6 +1364,61 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
     site.style.setProperty("--nb-h", `${((screenY(nbBox.min.y) - y) / k).toFixed(1)}px`);
     site.style.setProperty("--nb-k", k.toFixed(4));
   };
+  // The page's button (data-chat) lies over the sofa's "Chat" pillow, following it on screen as the layout changes.
+  const chatRoom = rooms.find((r) => r.chat);
+  const chatAt = new THREE.Vector3();
+  const chatButton = document.querySelector<HTMLElement>("[data-chat]");
+  const chatSeen = { x: -1, y: -1, size: -1 };
+  // The pillow (the sofa's knit, "Blanket") lights up along its edges in amber, against the violet sofa, under the
+  // mouse, on keyboard focus, while pressed (a touch has no hover) and while he dozes off for the dream, so the person
+  // sees what they took. A rim: the more a face turns from the camera, the more it glows. Its own material, so nothing
+  // else made of the same knit lights up with it.
+  const rim = { value: 0 };
+  const rimColor = { value: tokenColor("amber-400") };
+  chatRoom?.chat?.parent?.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || o.material.name !== "Blanket") return;
+    const pillow = (o.material as THREE.MeshStandardMaterial).clone();
+    pillow.onBeforeCompile = (shader) => {
+      shader.uniforms.rim = rim;
+      shader.uniforms.rimColor = rimColor;
+      shader.fragmentShader = `uniform float rim;
+uniform vec3 rimColor;
+${shader.fragmentShader}`.replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+        vec3 rimView = isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(vViewPosition);
+        totalEmissiveRadiance += rimColor * rim * pow(1.0 - saturate(dot(normal, rimView)), ${CHAT_PILLOW.power.toFixed(1)});`,
+      );
+    };
+    o.material = pillow;
+  });
+  const chatHot = { hover: false, focus: false, press: false, dream: false };
+  const chatEvents = new AbortController();
+  const listen = (type: string, on: (e: PointerEvent | FocusEvent) => void) =>
+    chatButton?.addEventListener(type, on as EventListener, { signal: chatEvents.signal });
+  listen("pointerenter", (e) => (chatHot.hover = (e as PointerEvent).pointerType === "mouse"));
+  listen("pointerleave", () => (chatHot.hover = chatHot.press = false));
+  listen("pointerdown", () => (chatHot.press = true));
+  listen("pointerup", () => (chatHot.press = false));
+  listen("pointercancel", () => (chatHot.press = false));
+  listen("focus", () => (chatHot.focus = !!chatButton?.matches(":focus-visible")));
+  listen("blur", () => (chatHot.focus = false));
+  const onChat = (dt: number) => {
+    const to = chatHot.hover || chatHot.focus || chatHot.press || chatHot.dream ? CHAT_PILLOW.glow : 0;
+    rim.value += (to - rim.value) * Math.min(1, dt * CHAT_PILLOW.speed);
+    if (!chatRoom?.chat || !chatButton) return;
+    chatRoom.chat.getWorldPosition(chatAt);
+    const x = Math.round(screenX(chatAt.x));
+    const y = Math.round(screenY(chatAt.y));
+    const size = Math.round(CHAT_PILLOW.size * chatRoom.k);
+    if (x === chatSeen.x && y === chatSeen.y && size === chatSeen.size) return;
+    chatSeen.x = x;
+    chatSeen.y = y;
+    chatSeen.size = size;
+    chatButton.style.setProperty("--chat-x", `${x}px`);
+    chatButton.style.setProperty("--chat-y", `${y}px`);
+    chatButton.style.setProperty("--chat-size", `${size}px`);
+  };
   const unzoom = () => zoom(null);
   addEventListener(UNZOOM_EVENT, unzoom);
   // The app is about to go to the next screen: he walks off first, and it goes once he is out of sight.
@@ -1365,6 +1429,24 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
     life.exit(go, side);
   };
   addEventListener(LEAVE_EVENT, onLeave);
+  // The sofa's "Chat" pillow opens Arandu's dream: he dozes off on the sofa first, and the dream opens once his eyes shut.
+  const onDream = (e: Event) => {
+    e.preventDefault();
+    chatHot.dream = true;
+    // He says at once where he is going, as on a walk-off, so the tap is answered before he has reached his bed.
+    leaving = DREAM_SAY;
+    life.doze((e as CustomEvent<Dream>).detail.asleep);
+  };
+  const onWake = () => {
+    chatHot.dream = false;
+    leaving = "";
+    line = ""; // so the next way into the dream is said again
+    sayUntil = 0;
+    if (bubble) delete bubble.dataset.on;
+    life.wake();
+  };
+  addEventListener(DREAM_EVENT, onDream);
+  addEventListener(WAKE_EVENT, onWake);
   addEventListener("scroll", unzoom, { passive: true });
   // A right click backs out of a close-up, as Escape does, instead of the browser's menu; links, fields
   // and the open book's text keep theirs.
@@ -1478,6 +1560,7 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
     onTv();
     shine(t, dt);
     onNotebook();
+    onChat(dt);
     steamAt();
     kit.tick(t);
 
@@ -1687,7 +1770,12 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
       // Once he has started a line he finishes it, even if he gets up meanwhile.
       const done = t - sayFrom >= line.length * pace;
       // On his way out the line stays up until the screen goes.
-      if (sayUntil > 0 && !leaving && greeting && t > sayUntil) {
+      const hello = bubble.dataset.hello;
+      if (hello && hello !== heard) {
+        heard = hello;
+        greet = hello;
+      }
+      if (sayUntil > 0 && !leaving && greeting && keeper && t > sayUntil) {
         greeting = false;
         replying = true;
         line = REPLY;
@@ -1721,7 +1809,7 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
         typed = 0;
         sayFrom = t;
         bubble.dataset.on = "";
-        sayUntil = t + line.length * pace + GREET_FOR;
+        sayUntil = t + line.length * pace + (keeper ? GREET_FOR : HELLO_FOR);
         // She blinks back as soon as he has said it.
         blinkFrom = t + line.length * pace + 0.3;
         blinkUntil = blinkFrom + SLOW_BLINK;
@@ -1778,6 +1866,9 @@ function start(host: HTMLElement, renderer: THREE.WebGLRenderer, catGltf: Gltf, 
     if (steam) delete steam.dataset.on;
     removeEventListener(UNZOOM_EVENT, unzoom);
     removeEventListener(LEAVE_EVENT, onLeave);
+    removeEventListener(DREAM_EVENT, onDream);
+    removeEventListener(WAKE_EVENT, onWake);
+    chatEvents.abort();
     removeEventListener("scroll", unzoom);
     removeEventListener("contextmenu", onMenu);
     delete document.documentElement.dataset.zoom;
