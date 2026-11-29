@@ -10,16 +10,17 @@ import { addDays } from '../progress/progress.logic.js';
 // Demo values (issue #65): every reward comes from studying, never from paying.
 
 /**
- * The six leagues by the total sabedoria they start at (#178). They fit the first semester of the smallest demo career:
- * 8 subjects x 2 chapters x 3 lessons x 25 = 1200, so Sábio is reachable with some lives lost.
+ * The six leagues by the total sabedoria they start at (#178). They fit the first semester of the smallest full demo
+ * career: 48 lessons of 25 - 5 per life lost, each with a caixa of ~15 sabedoria, give ~1680 losing a life per lesson,
+ * so Sábio comes at ~77% of it.
  */
 export const LEAGUES: { id: LeagueId; name: string; min: number }[] = [
   { id: 'calouro', name: 'Calouro', min: 0 },
-  { id: 'veterano', name: 'Veterano', min: 100 },
-  { id: 'monitor', name: 'Monitor', min: 250 },
-  { id: 'mestre', name: 'Mestre', min: 450 },
-  { id: 'filosofo', name: 'Filósofo', min: 700 },
-  { id: 'sabio', name: 'Sábio', min: 1000 },
+  { id: 'veterano', name: 'Veterano', min: 150 },
+  { id: 'monitor', name: 'Monitor', min: 400 },
+  { id: 'mestre', name: 'Mestre', min: 700 },
+  { id: 'filosofo', name: 'Filósofo', min: 1000 },
+  { id: 'sabio', name: 'Sábio', min: 1300 },
 ];
 
 /** The rank (1-6) of the league a total sabedoria is in. */

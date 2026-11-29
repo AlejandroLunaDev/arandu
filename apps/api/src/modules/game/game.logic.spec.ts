@@ -3,6 +3,7 @@ import {
   FREE_TRACK,
   LEAGUES,
   leagueAt,
+  leagueOf,
   levelOf,
   promotionOf,
   rewardAt,
@@ -38,6 +39,24 @@ describe('seasonOf', () => {
       start: '2026-11-02',
       endsOn: '2026-11-29',
     });
+  });
+});
+
+describe('leagueOf', () => {
+  it.each([
+    [0, 1],
+    [149, 1],
+    [150, 2],
+    [399, 2],
+    [400, 3],
+    [700, 4],
+    [999, 4],
+    [1000, 5],
+    [1299, 5],
+    [1300, 6],
+    [50_000, 6],
+  ])('%i sabedoria is league %i', (sabedoria, rank) => {
+    expect(leagueOf(sabedoria)).toBe(rank);
   });
 });
 
