@@ -3,6 +3,7 @@ import type {
   BookReflectionRequest,
   DailyGift,
   Experience,
+  Summary,
   Wallet,
 } from '@arandu/contracts';
 import { Inject, Injectable } from '@nestjs/common';
@@ -390,6 +391,32 @@ export class ProgressRepository {
       completedAt: r.completed_at.toISOString(),
       suggestion: r.suggestion,
     }));
+  }
+
+  /**
+   * The careers the person tried (the journey's and their finished subjects'), each with its first-semester subjects that
+   * have content (`total`) and how many of them the person finished (`done`): the career is finished when they match.
+   */
+  async careers(userId: string): Promise<Summary['careers']> {
+    return this.sql<Summary['careers']>`
+      with tried as (
+        select profession_slug as slug from public.journeys where user_id = ${userId} and profession_slug is not null
+        union
+        select profession_slug from public.experiences where user_id = ${userId} and profession_slug is not null
+      ), subjects as (
+        select distinct p.slug, p.name, d.id as discipline_id
+        from tried t
+        join public.professions p on p.slug = t.slug
+        join public.career_grids g on g.profession_id = p.id
+        join public.curriculum_subjects cs on cs.source_id = g.source_id and (cs.term = 1 or (cs.term is null and cs.year = 1))
+        join public.grid_disciplines gd on gd.curriculum_subject_id = cs.id
+        join public.disciplines d on d.id = gd.discipline_id
+        where ${madeChapters(this.sql)} > 0
+      )
+      select s.slug, s.name, count(e.discipline_id)::int as done, count(*)::int as total
+      from subjects s
+      left join public.experiences e on e.user_id = ${userId} and e.discipline_id = s.discipline_id
+      group by s.slug, s.name order by s.name`;
   }
 
   /** The institutions with a real curriculum of the career of the person's experience in this subject, up to 5. */
