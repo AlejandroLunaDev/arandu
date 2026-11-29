@@ -40,7 +40,8 @@ function gives({ gives: g }: ShopItem): string {
     .join(" · ");
 }
 
-const Heart = () => <Image className={s.heart} src="/img/props/heart.webp" alt="" width={75} height={64} />;
+// A life is a cat's: Arandu's head, not a heart.
+const Vida = () => <Image className={s.vida} src="/img/head.svg" alt="" width={40} height={40} />;
 const Ribbon = () => <Image className={s.ribbon} src="/img/props/marcador.webp" alt="" width={23} height={64} />;
 const Fish = ({ size = 26 }: { size?: number }) => <Image src="/img/props/fish.webp" alt="" width={size} height={size} />;
 
@@ -50,7 +51,7 @@ function Art({ item }: { item: ShopItem }) {
     return <Image className={s.caixa} src={art.src} alt="" width={art.width} height={240} />;
   }
   if (item.id === "marcador") return <Ribbon />;
-  if (item.gives.vidas.max > 0) return <Heart />;
+  if (item.gives.vidas.max > 0) return <Vida />;
   return <Fish size={56} />;
 }
 
@@ -152,7 +153,7 @@ export function ShopView({ shop, wallet: initial }: { shop: Shop; wallet: Wallet
           {wallet.peixinhos}
         </p>
         <p aria-label={`${wallet.vidas} ${wallet.vidas === 1 ? "vida extra" : "vidas extras"}`}>
-          <Heart />
+          <Vida />
           {wallet.vidas}
         </p>
         <p aria-label={`${wallet.marcadores} ${wallet.marcadores === 1 ? "marcador" : "marcadores"}`}>
@@ -188,10 +189,15 @@ export function ShopView({ shop, wallet: initial }: { shop: Shop; wallet: Wallet
         <ul className={s.grid}>{shop.items.filter((i) => !i.caixa).map(card)}</ul>
       </section>
 
-      <p className={s.note}>Patinhas vêm das caixas que você ganha estudando. Aqui nada custa dinheiro.</p>
-
       {caixa && (
-        <div className={s.sheet} role="dialog" aria-modal="true" aria-label={NAMES[caixa.tier]}>
+        // Once its prizes are out, a second tap anywhere takes them and closes it; the small button is its keyboard way.
+        <div
+          className={s.sheet}
+          role="dialog"
+          aria-modal="true"
+          aria-label={NAMES[caixa.tier]}
+          onClick={() => caixa.contents && caixa.shown && setCaixa(null)}
+        >
           <CaixaOpening
             tier={caixa.tier}
             contents={caixa.contents}
@@ -211,7 +217,7 @@ export function ShopView({ shop, wallet: initial }: { shop: Shop; wallet: Wallet
                 )}
                 {caixa.contents.vidas > 0 && (
                   <li>
-                    <Heart />+{caixa.contents.vidas} {caixa.contents.vidas === 1 ? "vida" : "vidas"}
+                    <Vida />+{caixa.contents.vidas} {caixa.contents.vidas === 1 ? "vida" : "vidas"}
                   </li>
                 )}
                 {caixa.contents.marcador && (
@@ -222,9 +228,9 @@ export function ShopView({ shop, wallet: initial }: { shop: Shop; wallet: Wallet
                 )}
                 {caixa.contents.roomItem && <li>Para o seu quarto: {caixa.contents.roomItem}</li>}
               </ul>
-              <MainButton autoFocus onClick={() => setCaixa(null)}>
-                Pegar
-              </MainButton>
+              <button type="button" className={s.take} autoFocus onClick={() => setCaixa(null)}>
+                Toca pra pegar
+              </button>
             </>
           ) : caixa.contents ? null : (
             <>

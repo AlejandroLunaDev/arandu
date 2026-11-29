@@ -32,8 +32,9 @@ def export(path=OUT):
     return write(arm, mesh, DRESSED, dressed=True)
 
 
-def write(arm, mesh, path=OUT, dressed=False):
-    outfits = runpy.run_path(os.path.join(HERE, "..", "league", "rig.py"))["rig"](arm) if dressed else []
+def write(arm, mesh, path=OUT, dressed=False, extra=()):
+    """extra: more objects skinned to arm to write with it (Sophia's garments)."""
+    outfits = [*(runpy.run_path(os.path.join(HERE, "..", "league", "rig.py"))["rig"](arm) if dressed else []), *extra]
     # Selected objects in other scenes export too: clear every view layer first.
     for scene in bpy.data.scenes:
         for layer in scene.view_layers:

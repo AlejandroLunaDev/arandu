@@ -1,6 +1,6 @@
 "use server";
 
-import type { Caixa, CaixaContents, DailyGift, Home, Journey, Lesson, LessonResult, LessonResultRequest, Wallet } from "@arandu/contracts";
+import type { Caixa, CaixaContents, DailyGift, Home, Journey, League, Lesson, LessonResult, LessonResultRequest, Wallet } from "@arandu/contracts";
 import { updateTag } from "next/cache";
 import { ApiError, MINE, api } from "@/app-shell/api";
 
@@ -85,6 +85,20 @@ export async function openCaixa(id: number): Promise<CaixaContents> {
 export async function takeDailyGift(): Promise<DailyGift> {
   try {
     return await api<DailyGift>("/me/daily-gift", { method: "POST" });
+  } finally {
+    updateTag(MINE);
+  }
+}
+
+/** The league's table as it stands now, read again while its sheet is open. */
+export async function readLeague(): Promise<League> {
+  return api<League>("/me/league");
+}
+
+/** The league's promotion was seen (its sheet opened): the button stops glowing. */
+export async function seePromotion(): Promise<void> {
+  try {
+    await api<void>("/me/league/promotion/seen", { method: "POST" });
   } finally {
     updateTag(MINE);
   }

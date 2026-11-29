@@ -38,6 +38,13 @@ const SLEEP: [number, number] = [40, 80];
 const LINE = 1.3;
 const LINES = 5;
 
+/** At the pompom: how far right of it he stands (m), how many times he leaps up at it, how high (m), and how long (s)
+ *  he stays before he goes back to his place. */
+const PLAY_SIDE = 0.15;
+const PLAY_LEAPS = 3;
+const PLAY_LEAP = 0.35;
+const PLAY_REST = 1.2;
+
 /** How small his toy shows while he carries it. */
 export const CARRY = 0.5;
 
@@ -95,10 +102,12 @@ export type Life = {
   poke(): void;
   /** His toy was thrown, in room i: he goes to fetch it. */
   fetch(room: number, toy: THREE.Object3D): void;
+  /** Something swings over the floor of room i, `bob` (its room's frame, kept up to date): he goes under it to play. */
+  play(room: number, bob: THREE.Vector3): void;
   /** He gets down to the floor and trots off the screen's `side` (right unless told); then done. Nothing stops him. */
   exit(done: () => void, side?: "left" | "right"): void;
-  /** Just entered: he trots in from off the screen's right side, the way he left, to his seat. */
-  comeIn(): void;
+  /** Just entered: he trots in from off the screen's `from` side to his seat. */
+  comeIn(from: "left" | "right"): void;
   /** One frame: idle is how long the page has been quiet, in seconds. */
   update(dt: number, idle: number): void;
   dispose(): void;
@@ -160,6 +169,8 @@ export function makeLife(rooms: Room[], world: (room: number) => RoomPhysics | n
   let leaving = false;
   let busy = false;
   let exiting = false;
+  /** Under the swinging pompom, at play. */
+  let playing = false;
   let speed = SPEED;
   let rest = 0;
   let last = "";
@@ -661,6 +672,29 @@ export function makeLife(rooms: Room[], world: (room: number) => RoomPhysics | n
     }
   }
 
+  /**
+   * The pompom swung: eyes on it, he goes under it, on its right (Sophia comes at it from the left), and leaps at it a
+   * few times; a moment after, he walks back to his place and sits.
+   */
+  function* play(r: Room, bob: THREE.Vector3): Doing {
+    playing = true;
+    pose.look = bob;
+    try {
+      yield* walkTo(clamp(bob.x + PLAY_SIDE, r.walk.from + PLAY_SIDE, r.walk.to));
+      for (let i = 0; i < PLAY_LEAPS; i++) {
+        yield* jump(pose.pos.clone(), PLAY_LEAP);
+        yield* pause(0.2);
+      }
+      pose.look = null;
+      yield* pause(PLAY_REST);
+      yield* walkTo(r.seat.position.x, r.seat.position.z);
+      yield* sitDown(r.face);
+    } finally {
+      playing = false;
+      pose.look = null;
+    }
+  }
+
   function* trotOff(r: Room, done: () => void, side: "left" | "right"): Doing {
     try {
       speed = SPEED * HURRY;
@@ -748,6 +782,12 @@ export function makeLife(rooms: Room[], world: (room: number) => RoomPhysics | n
       // The pointer that threw it does not call him off it.
       calm = false;
     },
+    play(i, bob) {
+      if (i !== room || playing || busy || leaving || still || exiting || fetching) return;
+      end();
+      job = play(rooms[i]!, bob);
+      calm = false;
+    },
     exit(done, side = "right") {
       if (exiting) return;
       if (room < 0 || still) {
@@ -759,12 +799,13 @@ export function makeLife(rooms: Room[], world: (room: number) => RoomPhysics | n
       job = trotOff(rooms[room]!, done, side);
       calm = false;
     },
-    comeIn() {
+    comeIn(from) {
       if (room < 0 || still) return;
       const r = rooms[room]!;
-      const right = world(room)?.edges().right ?? pose.pos.x + 4;
+      const edges = world(room)?.edges();
+      const x = from === "left" ? (edges?.left ?? pose.pos.x - 4) - PAST : (edges?.right ?? pose.pos.x + 4) + PAST;
       // Placed now, before a frame shows him on his seat.
-      pose.pos.set(right + PAST, r.ground ?? 0, r.front ?? pose.pos.z);
+      pose.pos.set(x, r.ground ?? 0, r.front ?? pose.pos.z);
       pose.sit = 0;
       end();
       job = trotIn(r);

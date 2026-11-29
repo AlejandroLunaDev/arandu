@@ -21,6 +21,7 @@ export type PropName =
   | "PlantFloor"
   | "YarnBall"
   | "Ball"
+  | "BookPompom"
   | "BookOpen"
   | "Desk"
   | "Notebook"
@@ -38,6 +39,7 @@ export type PropName =
   | "Mug"
   | "NeonSign"
   | "NeonApp"
+  | "NeonDemo"
   | "StringLights"
   | "StringLightsShort"
   | "Rug"
@@ -48,7 +50,12 @@ export type PropName =
   | "Tv"
   | "SideTable"
   | "GithubPlaque"
-  | "MottoSign";
+  | "MottoSign"
+  | "Carimbo"
+  | "PictureLight"
+  | "WallSconce"
+  | "GlobeSconce"
+  | "LedBar";
 
 /** A book's dress: the token names of its cover and of its print (title and bands). */
 export type BookLook = { cover: string; band: string };
@@ -179,11 +186,19 @@ export type Kit = {
   wear(open: THREE.Object3D, book: THREE.Object3D): void;
   /** Width (x), height (y) and depth (z) of a prop, in metres. */
   size(name: PropName): THREE.Vector3;
+  /**
+   * A finished book's library stamp, inked in green, laid on the dressed book (its own frame, the Carimbo's
+   * proportions): "CONCLUÍDO" across its front cover, or a round seal low on its spine, for the shelf.
+   */
+  imprint(book: THREE.Object3D, on: "cover" | "spine"): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
+  /** The GitHub plaque with words burnt into its face instead of the mark: the Quarto's league. Not a link. */
+  plaque(text: string): THREE.Object3D;
   /** The colliders of a prop. A shelf's is its plank alone. */
   shapes(name: PropName): Shape[];
   tick(time: number): void;
   dispose(): void;
 };
+
 
 // The plant's vertices carry "_sway": 0 at the pot, 1 at the vine tips.
 const SWAY_HEAD = /* glsl */ `
@@ -200,11 +215,15 @@ const GLOW: Record<string, [string, number]> = {
   NeonTube: ["cream-50", 2.2],
   NeonBorder: ["error", 2.6],
   StringBulb: ["amber-200", 1.8],
+  SconceGlass: ["amber-100", 1.1],
+  LedDiffuser: ["violet-300", 2],
 };
 /** The screens give their own light and take none: no lamp leaves a spot on a screen that is on. */
 const SCREENS: Record<string, string> = { TvScreen: "violet-950" };
 /** What the notebook's screen shows from across the room: a capture of the portfolio it opens. */
 const NOTEBOOK_SHOT = "/img/portfolio.webp";
+/** How much a finished book's stamp carries its own light (Kit.imprint). */
+const STAMP_GLOW = 0.9;
 /** How much the photos carry their own light, so they read in the dark room. */
 const FRAME_GLOW = 0.35;
 /** The frames' pictures: Wikimedia Commons photos of universities, credited when the camera closes in on them (stage.tsx). */
@@ -354,18 +373,24 @@ export function makeKit(gltf: GLTF): Kit {
     return p;
   };
 
-  const sizes = new Map<string, THREE.Vector3>();
-  const size = (name: PropName) => {
-    let s = sizes.get(name);
-    if (!s) {
+  const boxes = new Map<string, THREE.Box3>();
+  const box = (name: PropName) => {
+    let b = boxes.get(name);
+    if (!b) {
       const p = proto(name);
       const saved = p.position.clone();
       p.position.set(0, 0, 0);
       p.updateMatrixWorld(true);
-      s = new THREE.Box3().setFromObject(p).getSize(new THREE.Vector3());
+      b = new THREE.Box3().setFromObject(p);
       p.position.copy(saved);
-      sizes.set(name, s);
+      boxes.set(name, b);
     }
+    return b;
+  };
+  const sizes = new Map<string, THREE.Vector3>();
+  const size = (name: PropName) => {
+    let s = sizes.get(name);
+    if (!s) sizes.set(name, (s = box(name).getSize(new THREE.Vector3())));
     return s;
   };
 
@@ -493,6 +518,86 @@ export function makeKit(gltf: GLTF): Kit {
     return { spine, covers };
   };
 
+  // The stamp's two marks, drawn once in the palette's green (done, not an error), worn a little as ink is: rubber never
+  // inks evenly.
+  const stamps = new Map<"cover" | "spine", THREE.CanvasTexture>();
+  const stampArt = (on: "cover" | "spine") => {
+    let map = stamps.get(on);
+    if (map) return map;
+    const canvas = document.createElement("canvas");
+    canvas.width = on === "cover" ? 600 : 256;
+    canvas.height = on === "cover" ? 250 : 256;
+    const g = canvas.getContext("2d");
+    if (!g) throw new Error("No 2D canvas for the stamp");
+    const w = canvas.width;
+    const h = canvas.height;
+    g.strokeStyle = g.fillStyle = tokenValue("success");
+    g.lineCap = g.lineJoin = "round";
+    if (on === "cover") {
+      g.lineWidth = 14;
+      g.beginPath();
+      g.roundRect(10, 10, w - 20, h - 20, 22);
+      g.stroke();
+      g.lineWidth = 4;
+      g.beginPath();
+      g.roundRect(30, 30, w - 60, h - 60, 12);
+      g.stroke();
+      g.translate(w / 2, h / 2 + 4);
+      write(g, "CONCLUÍDO", 118, w - 110);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+    } else {
+      g.lineWidth = 18;
+      g.beginPath();
+      g.arc(w / 2, h / 2, 112, 0, Math.PI * 2);
+      g.stroke();
+      g.lineWidth = 5;
+      g.beginPath();
+      g.arc(w / 2, h / 2, 86, 0, Math.PI * 2);
+      g.stroke();
+      g.lineWidth = 24;
+      g.beginPath();
+      g.moveTo(78, 132);
+      g.lineTo(114, 168);
+      g.lineTo(180, 94);
+      g.stroke();
+    }
+    g.globalCompositeOperation = "destination-out";
+    for (let i = 0; i < (w * h) / 160; i++) {
+      g.globalAlpha = Math.random() * 0.8;
+      g.beginPath();
+      g.arc(Math.random() * w, Math.random() * h, 0.6 + Math.random() * 2.4, 0, Math.PI * 2);
+      g.fill();
+    }
+    map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 4;
+    owned.push(map);
+    stamps.set(on, map);
+    return map;
+  };
+  // Laid just off the face, in the book's own frame: its front cover faces +X (held up, it turns to the camera), its
+  // spine +Z (on the shelf). On the cover, under the title, tilted as a stamp lands; on the spine, under its low band.
+  const imprint = (book: THREE.Object3D, on: "cover" | "spine") => {
+    const b = box(book.userData.prop as PropName);
+    const tall = b.max.y - b.min.y;
+    const map = stampArt(on);
+    // It carries a little of its own light, so it reads on a dark shelf.
+    const material = new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: tokenColor("success"), emissiveIntensity: STAMP_GLOW, transparent: true, depthWrite: false, roughness: 0.9 });
+    if (on === "spine") {
+      const side = Math.min((b.max.x - b.min.x) * 0.8, tall * 0.13);
+      owned.push(material);
+      const seal = new THREE.Mesh(new THREE.PlaneGeometry(side, side), material);
+      seal.position.set((b.min.x + b.max.x) / 2, b.min.y + tall * 0.068, b.max.z + 0.0008);
+      return seal;
+    }
+    const width = (b.max.z - b.min.z) * 0.72;
+    const mark = new THREE.Mesh(new THREE.PlaneGeometry(width, width * 0.42), material);
+    mark.position.set(b.max.x + 0.0008, b.min.y + tall * 0.34, (b.min.z + b.max.z) / 2);
+    mark.rotation.set(0, Math.PI / 2, 0);
+    mark.rotateZ(0.16);
+    return mark;
+  };
+
   const clothe = (o: THREE.Object3D, d: { spine: THREE.Material; covers: THREE.Material }) =>
     o.traverse((m) => {
       if (!(m instanceof THREE.Mesh)) return;
@@ -537,6 +642,31 @@ export function makeKit(gltf: GLTF): Kit {
     });
   };
 
+  const plaque = (text: string) => {
+    const o = make("GithubPlaque");
+    const map = woodFace(0.336, 0.126, (g, w, h, font) => {
+      g.textAlign = "center";
+      g.font = `600 ${h * 0.56}px ${font}`;
+      const fit = Math.min(1, (w * 0.86) / g.measureText(text).width);
+      g.font = `600 ${h * 0.56 * fit}px ${font}`;
+      g.fillText(text, w / 2, h * 0.54);
+    });
+    const face = new THREE.MeshStandardMaterial({
+      name: "PlaqueArt",
+      map,
+      roughness: 0.7,
+      emissive: tokenColor("cream-50"),
+      emissiveMap: map,
+      emissiveIntensity: FRAME_GLOW,
+    });
+    owned.push(map, face);
+    o.traverse((m) => {
+      if (m instanceof THREE.Mesh && m.material.name === "PlaqueArt") m.material = face;
+    });
+    o.userData.text = text;
+    return o;
+  };
+
   const open = (dressed: THREE.Object3D) => {
     const o = make("BookOpen");
     wear(o, dressed);
@@ -550,6 +680,8 @@ export function makeKit(gltf: GLTF): Kit {
     open,
     wear,
     size,
+    imprint,
+    plaque,
     shapes,
     tick(t) {
       time.value = t;

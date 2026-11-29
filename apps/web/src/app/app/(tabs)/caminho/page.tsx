@@ -28,5 +28,5 @@ export default async function CaminhoPage() {
       chapter.state === "locked" ? [] : chapterContent(book.discipline.id, chapter.index).then((c) => c.lessonTitles, () => []),
     ),
   );
-  return <PathMap home={home} book={book} titles={titles} course={course ? `${course.course} · 1º semestre` : null} next={next} />;
+  return <PathMap home={home} book={book} titles={titles} course={course ? `${course.course} · 1º semestre` : null} next={next} career={journey.professionSlug} />;
 }

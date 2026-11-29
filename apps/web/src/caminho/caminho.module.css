@@ -1,7 +1,7 @@
 /* P1: the subject's path. */
+/* No padding at its end: the tower's foot meets the bottom of the screen, nothing under it. */
 .map {
   position: relative;
-  padding-bottom: 32px;
   /* clip, not hidden: hidden would make this the box the sticky stage sticks to. */
   overflow: clip;
 }
@@ -110,6 +110,36 @@ a.stat::after {
   height: calc(var(--stage, 560) * 1px);
 }
 
+/* A heart rising from Sophia's head and fading, when she purrs: tower-scene puts it there and removes it. */
+.stage [data-float] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--primary);
+  pointer-events: none;
+  animation: rise 1.4s ease-out forwards;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.6);
+  }
+  20% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--space-4)), calc(-1 * var(--space-8))) scale(1.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage [data-float] {
+    display: none;
+  }
+}
+
 /* A glow behind the tower lifts its violet off the dark page. */
 .stage::before {
   content: "";
@@ -139,7 +169,8 @@ a.stat::after {
 .bays {
   position: relative;
   margin: calc(var(--stage, 560) * -1px) 0 0;
-  padding: 0 0 calc((var(--stage, 560) - var(--bay, 220)) * 1px);
+  /* Less what tower-scene.ts cuts at the end (--end-cut), where the foot already sits on the stage's bottom. */
+  padding: 0 0 calc((var(--stage, 560) - var(--bay, 220) - var(--end-cut, 0)) * 1px);
   list-style: none;
   pointer-events: none;
 }
@@ -337,23 +368,6 @@ a.stat::after {
   font: 500 14px/1 var(--font-body);
 }
 
-/* P1 with every chapter done: the semester's next book. */
-.next {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 24px 20px 0;
-  padding: 16px;
-  border: 2px solid var(--violet-400);
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--ink-900) 55%, transparent);
-}
-
-.next p {
-  margin: 0;
-}
-
 /* An opened lesson's pages, laid over its 3D book (tower-scene.ts opens it as tall as --open, in the stage's middle):
    on the left what the chapter is about, on the right the way in. */
 .pages {
@@ -369,13 +383,17 @@ a.stat::after {
   outline: none;
   translate: -50% -50%;
   animation: pages-in 0.25s ease-out;
+}
+
+/* Começar: the book comes at you, into its page, as the lesson loads. The whole stage zooms, so the pages stay on the
+   3D book under them. */
+.stage {
   transition:
     scale 0.6s ease-in,
     opacity 0.4s ease-in 0.2s;
 }
 
-/* Começar: the book comes at you, into its page, as the lesson loads. */
-.pages[data-zoom] {
+.stage[data-zoom] {
   scale: 2.4;
   opacity: 0;
 }
@@ -433,6 +451,9 @@ a.stat::after {
 @media (prefers-reduced-motion: reduce) {
   .pages {
     animation: none;
+  }
+
+  .stage {
     transition: none;
   }
 }

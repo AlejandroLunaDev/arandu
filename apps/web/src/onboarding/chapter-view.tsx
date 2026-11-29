@@ -21,21 +21,10 @@ type Of<K extends Exercise["kind"]> = Extract<Exercise, { kind: K }>;
 /** An exercise reports once it is over: whether it was right, and how many mistakes it took. */
 type Done = (right: boolean, mistakes: number, title?: string) => void;
 
-/** The props on each exercise's ledge, in turn, as on the O15-O18 boards. */
-const PROPS = [
-  ["yarn-big", 116, 75],
-  ["books", 116, 85],
-  ["ball-big", 64, 64],
-  ["plant-big", 86, 97],
-] as const;
-
-/** The ledge under the exercise: a prop and Arandu, sitting while the person thinks. */
-function Stage({ turn }: { turn: number }) {
-  const [file, width, height] = PROPS[turn % PROPS.length]!;
+/** Under the exercise: Arandu, sitting while the person thinks. A still prop beside the living cat looked dead. */
+function Stage() {
   return (
     <div className={p.stage} aria-hidden="true">
-      <div className={p.ledge} />
-      <Image className={p.prop} src={`/img/props/${file}.webp`} alt="" width={width} height={height} />
       <Cat mood="sit" size={150} className={p.stageCat} />
     </div>
   );
@@ -145,7 +134,7 @@ export function ChapterView({ chapter, caption, busy, failed, lives, onClose, on
         />
         {lives ? (
           <span className={p.lives} aria-label={`${hearts} ${hearts === 1 ? "vida" : "vidas"}`}>
-            <Image src="/img/props/heart.webp" alt="" width={75} height={64} data-off={hearts === 0 || undefined} />
+            <Image src="/img/head.svg" alt="" width={40} height={40} data-off={hearts === 0 || undefined} />
             <b>{hearts}</b>
           </span>
         ) : (
@@ -179,7 +168,7 @@ export function ChapterView({ chapter, caption, busy, failed, lives, onClose, on
                   <span className={p.mode}>{exercise.mode}</span>
                 </p>
                 <ExerciseView key={`${current}-${attempt}`} chapter={chapter} exercise={exercise} onDone={finish} />
-                {!sheet && <Stage turn={total - left} />}
+                {!sheet && <Stage />}
               </div>
             </div>
             {sheet && (

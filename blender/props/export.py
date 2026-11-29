@@ -17,8 +17,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.normpath(os.path.join(HERE, "..", "..", "apps", "web", "public", "models", "props.glb"))
 # The shop's caixas, each with its lid, and what comes out of them: only the caixa opening loads these.
 CAIXAS_OUT = os.path.join(os.path.dirname(OUT), "caixas.glb")
-CAIXAS = {"CaixaComum", "CaixaMedia", "CaixaPremium", "Fish", "Paw", "Heart", "Marcador", "BookThick", "PlantPot"}
-ONLY_CAIXAS = {"CaixaComum", "CaixaMedia", "CaixaPremium", "Heart", "Marcador"}  # left out of props.glb
+CAIXAS = {"CaixaComum", "CaixaMedia", "CaixaPremium", "Fish", "Paw", "Head", "Marcador", "BookThick", "PlantPot"}
+ONLY_CAIXAS = {"CaixaComum", "CaixaMedia", "CaixaPremium", "Head", "Marcador"}  # left out of props.glb
 
 
 def export(path=OUT, keep=lambda name: name not in ONLY_CAIXAS):

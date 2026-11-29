@@ -2,7 +2,6 @@ import type { BookProgress, Home, PathSubject } from "@arandu/contracts";
 import Image from "next/image";
 import Link from "next/link";
 import { Patinha, patinhas } from "@/ui/patinha";
-import { NextBook } from "./next-book";
 import { Tower } from "./tower";
 import c from "./caminho.module.css";
 
@@ -10,7 +9,22 @@ import c from "./caminho.module.css";
 // per lesson, and Arandu on the next one. The wallet rides along at the top.
 // shortcut: the board's parts ("Parte 1 · Membro superior"), class hours and "Pausa pra rever" chapters are not in the
 // API yet; the path shows the chapters and their lessons alone until they are.
-export function PathMap({ home, book, titles, course, next }: { home: Home; book: BookProgress; titles: string[][]; course: string | null; next: PathSubject | null }) {
+export function PathMap({
+  home,
+  book,
+  titles,
+  course,
+  next,
+  career,
+}: {
+  home: Home;
+  book: BookProgress;
+  titles: string[][];
+  course: string | null;
+  next: PathSubject | null;
+  /** The career the person chose (its slug): Sophia dresses for it on the tower. */
+  career: string | null;
+}) {
   const { wallet, week } = home;
   const total = book.chapters.length;
   const done = book.chapters.filter((chapter) => chapter.state === "done").length;
@@ -47,8 +61,7 @@ export function PathMap({ home, book, titles, course, next }: { home: Home; book
         </p>
       </header>
 
-      <Tower book={book} titles={titles} wallet={wallet} />
-      {next && <NextBook subject={next} />}
+      <Tower book={book} titles={titles} wallet={wallet} career={career} next={next} />
     </main>
   );
 }

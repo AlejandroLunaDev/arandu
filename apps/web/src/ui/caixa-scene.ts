@@ -25,7 +25,7 @@ const POSE: Record<string, readonly [number, number, number]> = { BookThick: [0.
 const PRIZES: readonly (readonly [string, (c: CaixaContents) => number])[] = [
   ["Fish", (c) => c.peixinhos],
   ["Paw", (c) => c.currency],
-  ["Heart", (c) => c.vidas],
+  ["Head", (c) => c.vidas],
   ["BookThick", (c) => c.sabedoria],
   ["Marcador", (c) => (c.marcador ? 1 : 0)],
   ["PlantPot", (c) => (c.roomItem ? 1 : 0)],

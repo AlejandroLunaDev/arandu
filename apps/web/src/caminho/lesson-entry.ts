@@ -54,6 +54,28 @@ export const enteredLesson = () => {
   }
 };
 
+const DONE_KEY = "arandu:book-done";
+
+/** The lesson just finished was its book's last: the path celebrates the book's end, once. */
+export function markBookDone(disciplineId: number) {
+  try {
+    sessionStorage.setItem(DONE_KEY, String(disciplineId));
+  } catch {
+    // No storage: the book's end shows, without its celebration.
+  }
+}
+
+/** Whether `disciplineId`'s end is to be celebrated: true once, as it is forgotten when read. */
+export function takeBookDone(disciplineId: number) {
+  try {
+    const yes = sessionStorage.getItem(DONE_KEY) === String(disciplineId);
+    if (yes) sessionStorage.removeItem(DONE_KEY);
+    return yes;
+  } catch {
+    return false;
+  }
+}
+
 /** null when what was stored is not an entry. */
 export function readEntry(raw: string): LessonEntry | null {
   try {
