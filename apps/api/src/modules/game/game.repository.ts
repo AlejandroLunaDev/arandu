@@ -124,10 +124,11 @@ export class GameRepository {
         home: number | null;
         nickname: string | null;
         avatar_url: string | null;
+        guest: boolean;
       })[]
     >`
       select p.user_id as id, coalesce(s.sabedoria, 0)::int as sabedoria, n.user_id is not null as npc,
-        n.home::int as home, p.nickname, u.avatar_url
+        n.home::int as home, p.nickname, u.avatar_url, u.google_sub is null and n.user_id is null as guest
       from public.players p
       join public.users u on u.id = p.user_id
       left join public.npcs n using (user_id)
@@ -203,8 +204,12 @@ export class GameRepository {
           next: next
             ? { id: next.id, name: next.name, missing: next.min - sabedoria }
             : null,
+          // Guests (no Google yet) rank only in their own table; signing in keeps the user, so they show up then.
           rows: table(
-            players.filter((p) => leagueOf(p.sabedoria) === rank),
+            players.filter(
+              (p) =>
+                leagueOf(p.sabedoria) === rank && (!p.guest || p.id === userId),
+            ),
             userId,
           ).map((r) => {
             const p = players.find((p) => p.id === r.id)!;
