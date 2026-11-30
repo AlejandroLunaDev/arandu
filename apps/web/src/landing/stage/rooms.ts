@@ -619,7 +619,10 @@ export function quartoRoom(anchor: HTMLElement, kit: Kit): Room {
 /** The study, the Quarto's width (so Arandu is his size there): its floor, and high in the middle its shelf. */
 const ESTUDO = { width: 3.3, height: 6.5 };
 const ESTUDO_SHELF_Y = 1.85;
-/** How much of the room's width the shelf spans: it is drawn big, a display, out of the floor's scale. */
+/**
+ * How much of the room's width the largest shelf spans: it is drawn big, a display, out of the floor's scale. Every
+ * shelf is drawn at that scale, so the books are one size in every career and few subjects make a shorter shelf.
+ */
 const ESTUDO_SPAN = 0.78;
 /** The study's wall lights: the picture light's plate height (over the tallest book), and the pair of sconces. */
 const ESTUDO_LIGHTS = {
@@ -682,10 +685,10 @@ export function estudoRoom(anchor: HTMLElement, kit: Kit): Room {
   const span = shapes.reduce((sum, name) => sum + kit.size(name).x + GAP, 0);
   const shelf: PropName = (["ShelfSmall", "ShelfMedium", "ShelfLarge"] as const).find((name) => kit.size(name).x >= span + 0.1) ?? "ShelfLarge";
   const display = new THREE.Group();
-  display.scale.setScalar((ESTUDO.width * ESTUDO_SPAN) / kit.size(shelf).x);
+  display.scale.setScalar((ESTUDO.width * ESTUDO_SPAN) / kit.size("ShelfLarge").x);
   put(content, display, ESTUDO.width / 2, ESTUDO_SHELF_Y);
   put(display, kit.make(shelf), 0, 0);
-  ledUnder(content, kit, ESTUDO.width / 2, ESTUDO_SHELF_Y - SHELF_PLANK * display.scale.x, LED_UNDER.front * display.scale.x, ESTUDO.width * ESTUDO_SPAN);
+  ledUnder(content, kit, ESTUDO.width / 2, ESTUDO_SHELF_Y - SHELF_PLANK * display.scale.x, LED_UNDER.front * display.scale.x, kit.size(shelf).x * display.scale.x);
   const row = standBooks(
     kit,
     display,
