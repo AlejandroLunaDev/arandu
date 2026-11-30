@@ -169,3 +169,44 @@ describe('GameRepository shop', () => {
     expect(update?.[1]).toMatchObject({ sabedoria: 13 });
   });
 });
+
+describe('GameRepository league', () => {
+  const tx = Object.assign(vi.fn(), { json: (v: unknown) => v });
+  const repo = new GameRepository(
+    { begin: (fn: (t: unknown) => unknown) => fn(tx) } as unknown as Sql,
+    {} as unknown as ProgressRepository,
+  );
+  const player = (id: string, guest: boolean) => ({
+    id,
+    sabedoria: 10,
+    npc: false,
+    home: null,
+    nickname: id,
+    avatar_url: null,
+    guest,
+  });
+  const players = [
+    player('google', false),
+    player('guest', true),
+    player('viewer', true),
+  ];
+
+  beforeEach(() => {
+    tx.mockImplementation((strings: TemplateStringsArray | string) => {
+      const text = Array.isArray(strings) ? strings.join('?') : '';
+      if (text.includes('as today'))
+        return Promise.resolve([{ today: '2026-11-30' }]);
+      if (text.includes('select nickname, league'))
+        return Promise.resolve([
+          { nickname: null, league: 1, promoted_from: null, wearing: null },
+        ]);
+      if (text.includes('as guest')) return Promise.resolve(players);
+      return Promise.resolve([]);
+    });
+  });
+
+  it('leaves other guests out of the table, but not the guest looking at it', async () => {
+    const { rows } = await repo.league('viewer');
+    expect(rows.map((r) => r.nickname).sort()).toEqual(['google', 'viewer']);
+  });
+});
