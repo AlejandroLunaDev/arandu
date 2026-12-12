@@ -6,6 +6,8 @@
   <a href="https://aranduvocacional.com"><img src="https://img.shields.io/badge/site-aranduvocacional.com-9B72CF?style=flat-square&labelColor=09090D" alt="Site: aranduvocacional.com"></a>
   <img src="https://img.shields.io/badge/Hack%20Brasil-2026-D99A32?style=flat-square&labelColor=09090D" alt="Hack Brasil 2026">
   <img src="https://img.shields.io/badge/trilha-Acesso%20%C3%A0%20educa%C3%A7%C3%A3o-F1EBDD?style=flat-square&labelColor=09090D" alt="Trilha: Acesso à educação">
+  <a href="https://github.com/AlejandroLunaDev/arandu/actions/workflows/ci.yml"><img src="https://github.com/AlejandroLunaDev/arandu/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/AlejandroLunaDev/arandu/actions/workflows/codeql.yml"><img src="https://github.com/AlejandroLunaDev/arandu/actions/workflows/codeql.yml/badge.svg" alt="CodeQL"></a>
 </p>
 
 <p align="center">
