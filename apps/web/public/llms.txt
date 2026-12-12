@@ -1,34 +1,45 @@
 # Arandu
 
-> Arandu é um app de orientação vocacional com inteligência artificial, em desenvolvimento no Brasil. Um gato preto e curioso, também chamado Arandu, conversa com a pessoa, entende do que ela gosta e a ajuda a escolher um curso superior, com dados reais dos cursos das universidades de São Paulo.
+> Arandu é um app de orientação vocacional com inteligência artificial para qualquer pessoa no Brasil que esteja escolhendo um curso superior. Um gato preto e curioso, também chamado Arandu, conversa com a pessoa, entende do que ela gosta e a deixa experimentar matérias reais do primeiro semestre de um curso antes de escolher, com dados reais e com a fonte.
 
 "Arandu" vem do guarani e quer dizer sabedoria. O lema do app é "A busca da sabedoria começa por você."
 
-## Estado
+## O problema
 
-- O Arandu está em desenvolvimento para o Hack Brasil 2026.
-- O site apresenta a ideia: o quarto do Arandu em 3D, com o gato e as telas do app.
-- Já existem os dados dos cursos e a API que conversa com a pessoa. O app em si ainda está sendo construído.
+- Escolher um curso é difícil, e errar custa caro. Em 2024, 24,8% dos estudantes de cursos presenciais deixaram o curso, e 41,6% no ensino a distância (Semesp, Mapa do Ensino Superior, 16ª ed.).
+- De quem entrou na faculdade em 2015, só 39% se formou em dez anos (INEP, Resumo Técnico do Censo da Educação Superior 2024).
+- Escolhe-se pelo nome da profissão, sem nunca ter experimentado o que se estuda. Os dados existem, mas estão espalhados.
 
 ## Para quem é
 
-- Para qualquer pessoa que está escolhendo um curso superior no Brasil, de qualquer idade: quem está começando a faculdade e quem busca uma nova graduação.
+- Para qualquer pessoa que está escolhendo um curso superior no Brasil, de qualquer idade: quem está terminando o ensino médio, quem começou um curso e parou, quem quer mudar de área ou voltar a estudar.
 - O Arandu ajuda a escolher, não decide pela pessoa.
 
-## Como vai funcionar
+## Como funciona
 
-1. **Conhecer a pessoa:** o Arandu faz perguntas rápidas, uma de cada vez, sobre matérias, interesses e tempo livre.
-2. **Mostrar cursos que combinam:** cada curso vem com dados reais e com a fonte: as matérias da grade curricular e onde estudar.
-3. **Experimentar antes de escolher:** a pessoa experimenta uma ou duas matérias reais do primeiro semestre do curso, numa experiência feita para ela pela inteligência artificial.
+1. **Conhecer você:** o Arandu conversa com a pessoa, escrevendo ou falando, sobre gostos, interesses e como ela prefere trabalhar.
+2. **Opções reais:** sugere cursos que combinam e explica por quê, com dados reais: onde o curso é oferecido, como se entra (SISU, ProUni, Fuvest) e a nota de corte, sempre com a fonte.
+3. **Experimentar:** a pessoa escolhe 1 ou 2 matérias reais do primeiro semestre do curso, tiradas da grade da própria universidade, e as vive em capítulos curtos no Caminho.
+4. **Uma pausa para decidir:** ao fim de cada matéria, o Arandu mostra o que a pessoa fez e pergunta como ela se sente. A decisão é dela: continuar, experimentar outro curso ou voltar a um que já testou.
+
+Para voltar: a conversa no sonho do Arandu (ele lembra do que a pessoa contou), a Loja e a Liga, onde quem aprende sobe de Calouro a Sábio.
+
+## Estado
+
+- No ar em https://aranduvocacional.com: o quarto do Arandu em 3D e o app, que se usa no navegador sem cadastro (https://aranduvocacional.com/app) ou instalado no celular.
+- O app tem a conversa de entrada, a Biblioteca com as matérias de cada curso, o Caminho com os capítulos, a Loja, a Liga e a conversa no sonho.
+- Feito para o Hack Brasil 2026, na trilha Acesso à educação.
 
 ## Dados
 
-- As grades e as ementas dos cursos vêm das páginas públicas das universidades de São Paulo.
-- O catálogo de cursos e instituições vem do Censo da Educação Superior, do INEP.
-- O Arandu não inventa dados: quando um dado não existe, ele não aparece.
+- Mais de 540 instituições e 7.800 cursos presenciais no estado de São Paulo (INEP, Censo da Educação Superior 2024).
+- Mais de 9.400 notas de corte do SISU, do ProUni e do ENEM-USP, de 2020 a 2026 (MEC e Fuvest).
+- Mais de 66 mil matérias reais, das grades de 839 cursos de 24 instituições (grades publicadas pelas próprias instituições).
+- Mais de 2 mil fontes públicas citadas. O Arandu não inventa dados: quando um dado não existe, ele não aparece.
 
 ## Links
 
-- [Site do Arandu](https://aranduvocacional.com): a apresentação do app, com o quarto do Arandu em 3D.
+- [Site do Arandu](https://aranduvocacional.com): o quarto do Arandu em 3D e, abaixo dele, o problema e o produto em texto, com as fontes.
+- [O app](https://aranduvocacional.com/app): experimentar agora, sem cadastro.
 - [Código no GitHub](https://github.com/AlejandroLunaDev/arandu): o código público do site, da API e do motor de dados.
 - [Alejandro Luna](https://alejandrolunadev.site/es): quem criou o Arandu.

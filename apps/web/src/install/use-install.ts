@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
-/** localStorage key: on a phone that cannot install, the person chose to use the app in the browser. */
+/** localStorage key: on a phone, the person chose to use the app in the browser. */
 const IN_BROWSER = "arandu:in-browser";
 
 /** Where the app is opened: installed, a phone browser (iPhone or other) or a desktop browser. */
@@ -64,7 +64,7 @@ export function chooseBrowser() {
 
 /**
  * null until hydrated: the server can't know the device. `install` is set only when Chrome offers its prompt;
- * `inBrowser` once the person chose the browser on a phone that offers none.
+ * `inBrowser` once the person chose the browser on a phone.
  */
 export function useInstall() {
   const at = useSyncExternalStore(never, where, () => null);
