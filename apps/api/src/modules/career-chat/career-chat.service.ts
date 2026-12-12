@@ -231,6 +231,8 @@ export class CareerChatService {
         recalled,
       ),
       messages: recent(messages),
+      // Room for a short lesson when the person asks to learn a subject they tried.
+      maxOutputTokens: 700,
     });
     return {
       reply: isAbusive(text) ? SAFE_REPLY : text,

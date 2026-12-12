@@ -86,7 +86,8 @@ export class HomeService {
       schema: homeTurn,
       instructions: homeInstructions(context),
       messages,
-      maxOutputTokens: 500,
+      // Room for a short lesson when the person asks to learn a subject they tried.
+      maxOutputTokens: 700,
     });
     const { reply, quote, usedCurricula, ...rest } = object;
     // A model can leak its own reasoning into the reply after a stray JSON brace: only what comes before it is said.

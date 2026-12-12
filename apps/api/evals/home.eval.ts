@@ -157,6 +157,7 @@ const cases: Case[] = [
         name: 'Introdução ao Estudo do Direito',
         made: 2,
         done: 1,
+        topics: ['O que é o Direito', 'Fontes do Direito'],
         stuck: null,
         feeling: null,
         suggestion: null,

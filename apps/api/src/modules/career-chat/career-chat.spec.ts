@@ -672,6 +672,7 @@ describe('career chat prompts', () => {
         name: 'Cálculo',
         done: 3,
         made: 6,
+        topics: ['Funções', 'Limites', 'Derivadas'],
         stuck: 'Limites',
         feeling: { chips: ['difícil'], text: 'gostei das contas' },
         suggestion: 'rever_capitulo' as const,
@@ -680,13 +681,14 @@ describe('career chat prompts', () => {
         name: 'Física',
         done: 1,
         made: 6,
+        topics: [],
         stuck: null,
         feeling: null,
         suggestion: null,
       },
     ];
     const line =
-      '- Cálculo: 3 of 6 chapters; hardest: Limites; felt: difícil, gostei das contas; your suggestion when it ended: rever_capitulo\n- Física: 1 of 6 chapters';
+      '- Cálculo: 3 of 6 chapters; hardest: Limites; felt: difícil, gostei das contas; your suggestion when it ended: rever_capitulo; program topics, in chapter order: Funções; Limites; Derivadas\n- Física: 1 of 6 chapters';
 
     expect(careerChatInstructions(direito(), undefined, studied)).toContain(
       line,
@@ -701,6 +703,10 @@ describe('career chat prompts', () => {
     ).toContain(line);
     expect(careerChatInstructions(direito())).not.toContain(
       'already tried in the app',
+    );
+    // Asked to learn one of them, Arandu teaches its program's topics instead of only saying where it is taught.
+    expect(careerChatInstructions(direito(), undefined, studied)).toContain(
+      'teach its listed program topics like a tutor',
     );
   });
 });

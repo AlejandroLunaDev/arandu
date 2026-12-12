@@ -139,6 +139,8 @@ export interface Studied {
   /** Chapters finished, of the made ones people can open. */
   done: number;
   made: number;
+  /** The program's topics of the made chapters, in chapter order (the institution's syllabus): what Arandu may teach. */
+  topics: string[];
   /** The chapter with the most mistakes; null when none had any. */
   stuck: string | null;
   feeling: BookReflectionRequest | null;
@@ -480,6 +482,7 @@ export class ProgressRepository {
   async studied(userId: string): Promise<Studied[]> {
     return this.sql<Studied[]>`
       select d.name, ${madeChapters(this.sql)} as made,
+        coalesce(d.topics[1:${madeChapters(this.sql)}], '{}') as topics,
         (select count(*)::int from public.chapter_results r
           where r.user_id = ${userId} and r.discipline_id = d.id) as done,
         (select d.topics[r.topic + 1] from public.chapter_results r
