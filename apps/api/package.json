@@ -10,6 +10,7 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
+    "env:check": "nest build && node --env-file-if-exists=.env -e \"import('./dist/core/config/env.js').then(({ validateEnv }) => { validateEnv(process.env); console.log('apps/api: environment OK'); })\"",
     "lint": "oxlint --type-aware --report-unused-disable-directives-severity=error src/ test/ evals/",
     "test": "vitest run",
     "test:watch": "vitest",

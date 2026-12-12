@@ -28,7 +28,7 @@ Para voltar: a conversa no sonho do Arandu (ele lembra do que a pessoa contou), 
 
 - No ar em https://aranduvocacional.com: o quarto do Arandu em 3D e o app, que se usa no navegador sem cadastro (https://aranduvocacional.com/app) ou instalado no celular.
 - O app tem a conversa de entrada, a Biblioteca com as matérias de cada curso, o Caminho com os capítulos, a Loja, a Liga e a conversa no sonho.
-- Feito para o Hack Brasil 2026, na trilha Acesso à educação.
+- Finalista do Hack Brasil 2026, na trilha Acesso à educação.
 
 ## Dados
 

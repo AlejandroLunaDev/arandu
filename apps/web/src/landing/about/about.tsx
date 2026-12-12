@@ -225,6 +225,10 @@ export async function About() {
           <p className="type-body-lg text-pretty">
             Hoje, os dados cobrem universidades do estado de São Paulo.
           </p>
+          <p className="type-body text-pretty text-text-muted">
+            Finalista do Hack Brasil 2026, na trilha Acesso à educação, com o
+            código aberto no GitHub.
+          </p>
           <div className={styles.actions}>
             <Link className="ar-btn ar-btn--primary" href="/app">
               Experimentar agora, sem cadastro
