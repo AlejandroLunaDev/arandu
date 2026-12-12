@@ -28,7 +28,7 @@
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.0.1",
     "@nestjs/platform-express": "^12.0.1",
-    "@nestjs/resilience": "^0.0.3",
+    "@nestjs/resilience": "^1.0.0",
     "@nestjs/throttler": "^6.8.0",
     "ai": "^7.0.176",
     "jose": "^6.2.17",
