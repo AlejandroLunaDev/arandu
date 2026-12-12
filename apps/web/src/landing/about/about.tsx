@@ -154,6 +154,24 @@ function Pages({ pages }: { pages: OwnBook["pages"] }) {
   ));
 }
 
+/** The page's foot: the app, the code and the privacy page. */
+export function SiteFooter() {
+  return (
+    <footer className={styles.footer}>
+      <nav
+        aria-label="Rodapé"
+        className={`${styles.column} ${styles.footerLinks} type-small`}
+      >
+        <Link href="/app">Usar o app</Link>
+        <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
+          Código no GitHub
+        </a>
+        <Link href="/privacidade">Privacidade</Link>
+      </nav>
+    </footer>
+  );
+}
+
 // The room's books as plain text under it: what Arandu is, the problem and the product, each fact with its source,
 // for whoever reads the page without opening the books (search engines, AI assistants, a screen reader).
 export async function About() {

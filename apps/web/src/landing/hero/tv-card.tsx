@@ -17,7 +17,7 @@ export function TvCard() {
   return (
     <div data-tv data-theme="dark" data-playing={playing || undefined} className={styles.tv}>
       <h1 id="hero-title" className={`${ui.wordmark} ${styles.brand}`}>
-        <Wordmark />
+        <Wordmark />{" "}
         <span className={styles.tagline}>Orientação vocacional com IA</span>
       </h1>
       <p className={`${styles.pitch} text-pretty text-text-muted`}>

@@ -126,6 +126,16 @@ As variáveis de ambiente. A API valida as suas com zod ao subir (`apps/api/src/
 
 Os testes usam valores falsos de propósito (`dummy`, `'j'.repeat(32)`): nenhum segredo real vive no repositório. Veja [SECURITY.md](SECURITY.md).
 
+### Deploy
+
+Nesta ordem, cada passo depende do anterior:
+
+1. **Supabase**: `npx supabase db push` aplica as migrations, e `python -m engine all` carrega os dados públicos.
+2. **API no Render**: o Blueprint `render.yaml` cria o serviço a partir de `apps/api/Dockerfile` e pede `DATABASE_URL`, `OPENROUTER_API_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `INTERNAL_API_SECRET` e `CORS_ORIGINS` (o domínio da web); `JWT_SECRET` é gerado pelo Render. Se faltar uma variável, a API não sobe e o log diz qual.
+3. **Web na Vercel** (`apps/web`), com `NEXT_PUBLIC_API_URL` (o endereço da API), `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, o mesmo `INTERNAL_API_SECRET` da API e `SESSION_COOKIE_SECRET`. O build lê os livros públicos da API, então ela precisa estar no ar antes.
+
+Depois, cada push em `main` publica a produção e cada push em `dev` o ambiente de desenvolvimento.
+
 | Parte | Produção (`main`) | Desenvolvimento (`dev`) |
 |---|---|---|
 | `apps/web` (Vercel) | [aranduvocacional.com](https://aranduvocacional.com) | prévias |

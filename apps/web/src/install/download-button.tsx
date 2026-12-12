@@ -41,9 +41,18 @@ export function DownloadButton() {
 
   return (
     <div>
-      <button type="button" className="ar-btn ar-btn--primary" onClick={open}>
+      {/* A link to the app, so it leads somewhere without script too; a plain click opens the ways in instead. */}
+      <a
+        href="/app"
+        className="ar-btn ar-btn--primary"
+        onClick={(event) => {
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          open();
+        }}
+      >
         Baixar o app
-      </button>
+      </a>
       <dialog
         ref={dialog}
         aria-label="Baixar o Arandu"

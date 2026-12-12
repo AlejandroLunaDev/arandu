@@ -128,3 +128,26 @@
   max-width: 960px;
   height: auto;
 }
+
+/* The page's foot, over the 3D layer like the section above it. */
+.footer {
+  position: relative;
+  z-index: 6;
+  padding: var(--space-6);
+  border-top: 1px solid var(--border);
+  background: var(--ink-900);
+}
+
+.footerLinks {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-6);
+}
+
+.footerLinks a {
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 0.2em;
+}
