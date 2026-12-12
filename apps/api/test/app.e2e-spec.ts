@@ -3,14 +3,8 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 
-// The real AppModule, with dummy variables: the database client connects lazily and the model is only called with a
-// valid token, so nothing here reaches a database, Supabase or OpenRouter.
-process.env.DATABASE_URL = 'postgresql://user:pass@127.0.0.1:1/none';
-process.env.SUPABASE_URL = 'https://dummy.supabase.co';
-process.env.OPENROUTER_API_KEY = 'dummy';
-process.env.SUPABASE_PUBLISHABLE_KEY = 'dummy';
-process.env.JWT_SECRET = 'j'.repeat(32);
-process.env.INTERNAL_API_SECRET = 'i'.repeat(32);
+// The real AppModule, with the dummy variables of vitest.config.e2e.ts: the database client connects lazily and the
+// model is only called with a valid token, so nothing here reaches a database, Supabase or OpenRouter.
 
 describe('AppModule (e2e)', () => {
   let app: NestExpressApplication;

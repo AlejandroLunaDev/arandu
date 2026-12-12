@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web-and-api:
+    name: Web and API (typecheck, lint, test, build)
+    runs-on: ubuntu-latest
+    env:
+      # The landing reads its public books (GET /books/own/*) at build time; a public URL, not a secret.
+      NEXT_PUBLIC_API_URL: https://arandu-api-prod.onrender.com
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx turbo run typecheck lint test build --filter=@arandu/web --filter=@arandu/api
+      - run: npm run test:e2e --workspace @arandu/api
+      - run: npm run tokens:check --workspace @arandu/web
+      # Known vulnerabilities in what ships: fails on high or critical ones in production dependencies.
+      - run: npm audit --omit=dev --audit-level=high
+
+  engine:
+    name: Engine (Python tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: apps/engine/pyproject.toml
+      - run: pip install -e .
+      - run: python -m unittest discover -s tests -t .

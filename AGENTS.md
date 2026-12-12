@@ -30,7 +30,11 @@ that cannot be read from the code live here; each app has its own `AGENTS.md`.
   consumes it.
 - Code, comments, identifiers, commits and docs are in English. Product copy is Brazilian Portuguese.
 
-## Verification (there is no hosted CI)
+## Verification
+
+- GitHub Actions runs on every push and PR to `main` and `dev`: `ci.yml` (typecheck, lint, unit and e2e tests, build,
+  `npm audit` of production dependencies, the engine tests) and `codeql.yml` (security scan). Dependabot opens weekly
+  update PRs against `dev`.
 
 - `npm install` sets `core.hooksPath=.githooks`. The pre-push hook runs `npm run verify` (affected typecheck and lint
   against `origin/dev`). Never skip it with `--no-verify`.

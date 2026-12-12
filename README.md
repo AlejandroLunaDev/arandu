@@ -84,7 +84,7 @@ Monorepo Turborepo com workspaces do npm ([ADR 0003](docs/adr/0003-backend-archi
 ```sh
 npm install           # todos os workspaces
 npm run dev           # o site e a API
-npm run check         # build, typecheck, lint e testes; rode antes de cada merge (não há CI)
+npm run check         # build, typecheck, lint e testes; rode antes de cada merge; o GitHub Actions roda o mesmo a cada push
 ```
 
 ### Rodar localmente
