@@ -4,15 +4,22 @@
   z-index: 6;
   background: var(--ink-900);
   color: var(--text);
-  padding: var(--space-8) var(--space-6);
+  padding: calc(var(--space-8) * 2) var(--space-6) calc(var(--space-8) * 3);
 }
 
 .column {
-  max-width: 720px;
+  max-width: 1080px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
+  gap: calc(var(--space-8) * 2);
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-6);
+  max-width: 68ch;
 }
 
 .actions {
@@ -21,25 +28,74 @@
   gap: var(--space-3);
 }
 
+/* One topic: its heading, then its facts. More room above it than inside it. */
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  padding-top: var(--space-6);
+  gap: var(--space-6);
+  padding-top: var(--space-8);
   border-top: 1px solid var(--border);
+}
+
+/* Facts side by side; a topic's opening paragraph takes the whole row, at a reading width. */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--space-8) calc(var(--space-8) + var(--space-4));
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.fact:first-child:not(:has(h3)) {
+  grid-column: 1 / -1;
+  max-width: 68ch;
+}
+
+.fact:first-child:not(:has(h3)) p:first-child {
+  color: var(--text);
+}
+
+.fact h3 {
+  color: var(--amber-300);
+}
+
+.source {
+  color: var(--text-muted);
+}
+
+.source a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-color: var(--border-strong);
+}
+
+.source a:hover {
+  color: var(--text);
 }
 
 /* Phone screens side by side on a wide screen; on a phone they scroll across, one and a bit in view. */
 .shots {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(200px, 1fr);
-  gap: var(--space-6);
+  grid-auto-columns: minmax(200px, 260px);
+  justify-content: center;
+  gap: calc(var(--space-8) + var(--space-4));
   margin: 0;
   padding: 0 0 var(--space-2);
   list-style: none;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
+}
+
+@media (width < 768px) {
+  .shots {
+    justify-content: start;
+    gap: var(--space-6);
+  }
 }
 
 .shot {
@@ -52,26 +108,23 @@
 .screen {
   width: 100%;
   height: auto;
-  margin-bottom: var(--space-2);
+  margin-bottom: var(--space-4);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-card);
-  box-shadow: 0 var(--space-3) var(--space-8) var(--violet-950);
+  border-radius: calc(var(--radius-card) * 2);
+  box-shadow: 0 var(--space-4) calc(var(--space-8) * 2) var(--violet-900);
 }
 
 .leagues {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  align-items: center;
+  gap: var(--space-3);
   margin: 0;
+  text-align: center;
 }
 
 .leagues img {
   width: 100%;
+  max-width: 960px;
   height: auto;
-}
-
-.fact {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
 }

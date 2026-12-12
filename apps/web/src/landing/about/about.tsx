@@ -17,9 +17,11 @@ async function fetchOwnBook(book: OwnBook["book"]): Promise<OwnBook> {
   const api = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
   if (!api) throw new Error("NEXT_PUBLIC_API_URL is not set");
   const response = await fetch(`${api}/books/own/${book}`);
-  if (!response.ok) throw new Error(`/books/own/${book} answered ${response.status}`);
+  if (!response.ok)
+    throw new Error(`/books/own/${book} answered ${response.status}`);
   const body: unknown = await response.json();
-  if (!isOwnBook(body)) throw new Error(`/books/own/${book} answered an unexpected shape`);
+  if (!isOwnBook(body))
+    throw new Error(`/books/own/${book} answered an unexpected shape`);
   return body;
 }
 
@@ -70,7 +72,17 @@ const RETURN: Shot[] = [
 ];
 
 /** A row of phone screens, each with what it shows; `ordered` when they are the steps of one journey. */
-function Screens({ id, title, shots, ordered = false }: { id: string; title: string; shots: Shot[]; ordered?: boolean }) {
+function Screens({
+  id,
+  title,
+  shots,
+  ordered = false,
+}: {
+  id: string;
+  title: string;
+  shots: Shot[];
+  ordered?: boolean;
+}) {
   const List = ordered ? "ol" : "ul";
   return (
     <section aria-labelledby={`${id}-title`} className={styles.page}>
@@ -80,7 +92,13 @@ function Screens({ id, title, shots, ordered = false }: { id: string; title: str
       <List className={styles.shots}>
         {shots.map((shot) => (
           <li key={shot.src} className={styles.shot}>
-            <Image className={styles.screen} src={shot.src} alt={shot.alt} width={360} height={779} />
+            <Image
+              className={styles.screen}
+              src={shot.src}
+              alt={shot.alt}
+              width={360}
+              height={779}
+            />
             <h3 className="type-h3">{shot.title}</h3>
             <p className="type-body text-pretty text-text-muted">{shot.text}</p>
           </li>
@@ -90,64 +108,100 @@ function Screens({ id, title, shots, ordered = false }: { id: string; title: str
   );
 }
 
+/** A book's pages as text: each fact with its source, linked when it has a page. */
+function Pages({ book }: { book: OwnBook | null }) {
+  return book?.pages.map((page) => (
+    <article key={page.title} className={styles.page}>
+      <h2 className="type-h2">{page.title}</h2>
+      <div className={styles.facts}>
+        {page.facts.map((fact) => {
+          const url = safeUrl(fact.source?.url);
+          return (
+            <div key={fact.text} className={styles.fact}>
+              {fact.figure && <h3 className="type-h3">{fact.figure}</h3>}
+              <p className="type-body text-pretty text-text-muted">
+                {fact.text}
+              </p>
+              {fact.source && (
+                <p className={`${styles.source} type-small`}>
+                  {url ? (
+                    <>
+                      Fonte:{" "}
+                      <a href={url} target="_blank" rel="noopener noreferrer">
+                        {fact.source.label}
+                      </a>
+                    </>
+                  ) : (
+                    `Fonte: ${fact.source.label}`
+                  )}
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </article>
+  ));
+}
+
 // The room's books as plain text under it: what Arandu is, the problem and the product, each fact with its source,
 // for whoever reads the page without opening the books (search engines, AI assistants, a screen reader).
 export async function About() {
-  const books = await Promise.all([ownBook("solucao"), ownBook("produto")]);
-  const pages = books.flatMap((book) => book?.pages ?? []);
+  const [solucao, produto] = await Promise.all([
+    ownBook("solucao"),
+    ownBook("produto"),
+  ]);
   return (
     <section aria-labelledby="about-title" className={styles.about}>
       <div className={styles.column}>
-        <h2 id="about-title" className="type-h1">
-          O que é o Arandu
-        </h2>
-        <p className="type-body-lg text-pretty">
-          O Arandu é um app de orientação vocacional com inteligência artificial para qualquer pessoa no Brasil que esteja escolhendo um curso
-          superior. Um gato preto e curioso conversa com você, entende do que você gosta e te deixa experimentar matérias reais do primeiro
-          semestre de um curso antes de escolher, com dados reais e com a fonte.
-        </p>
-        <div className={styles.actions}>
-          <Link className="ar-btn ar-btn--primary" href="/app">
-            Experimentar agora, sem cadastro
-          </Link>
-          <a className="ar-btn ar-btn--secondary" href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
-            Ver o código no GitHub
-          </a>
+        <div className={styles.intro}>
+          <h2 id="about-title" className="type-h1">
+            O que é o Arandu
+          </h2>
+          <p className="type-body-lg text-pretty">
+            O Arandu é um app de orientação vocacional com inteligência
+            artificial para qualquer pessoa no Brasil que esteja escolhendo um
+            curso superior. Um gato preto e curioso conversa com você, entende
+            do que você gosta e te deixa experimentar matérias reais do primeiro
+            semestre de um curso antes de escolher, com dados reais e com a
+            fonte.
+          </p>
+          <div className={styles.actions}>
+            <Link className="ar-btn ar-btn--primary" href="/app">
+              Experimentar agora, sem cadastro
+            </Link>
+            <a
+              className="ar-btn ar-btn--secondary"
+              href={GITHUB_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Ver o código no GitHub
+            </a>
+          </div>
         </div>
-        <Screens id="experimentar" title="Experimentar antes de escolher" shots={JOURNEY} ordered />
+        {/* The problem, then the app working, then the product, then what brings a person back. */}
+        <Pages book={solucao} />
+        <Screens
+          id="experimentar"
+          title="Experimentar antes de escolher"
+          shots={JOURNEY}
+          ordered
+        />
+        <Pages book={produto} />
         <Screens id="voltar" title="Dá vontade de voltar" shots={RETURN} />
         <figure className={styles.leagues}>
-          <Image src="/img/app/ligas.webp" alt="O Arandu em cada uma das seis ligas, de Calouro a Sábio, cada vez mais bem vestido" width={960} height={160} />
+          <Image
+            src="/img/app/ligas.webp"
+            alt="O Arandu em cada uma das seis ligas, de Calouro a Sábio, cada vez mais bem vestido"
+            width={960}
+            height={160}
+          />
           <figcaption className="type-body text-text-muted">
-            Calouro, Veterano, Monitor, Mestre, Filósofo e Sábio: o Arandu se veste melhor a cada liga.
+            Calouro, Veterano, Monitor, Mestre, Filósofo e Sábio: o Arandu se
+            veste melhor a cada liga.
           </figcaption>
         </figure>
-        {pages.map((page) => (
-          <article key={page.title} className={styles.page}>
-            <h2 className="type-h2">{page.title}</h2>
-            {page.facts.map((fact) => {
-              const url = safeUrl(fact.source?.url);
-              return (
-                <div key={fact.text} className={styles.fact}>
-                  {fact.figure && <h3 className="type-h3">{fact.figure}</h3>}
-                  <p className="type-body text-pretty text-text-muted">{fact.text}</p>
-                  {fact.source && (
-                    <p className="type-small text-text-muted">
-                      Fonte:{" "}
-                      {url ? (
-                        <a href={url} target="_blank" rel="noopener noreferrer" className="underline">
-                          {fact.source.label}
-                        </a>
-                      ) : (
-                        fact.source.label
-                      )}
-                    </p>
-                  )}
-                </div>
-              );
-            })}
-          </article>
-        ))}
       </div>
     </section>
   );
