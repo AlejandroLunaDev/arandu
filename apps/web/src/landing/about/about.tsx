@@ -34,19 +34,19 @@ const JOURNEY: Shot[] = [
   {
     src: "/img/app/conhecer.webp",
     alt: "O Arandu conversa com uma pessoa nova: ela responde do seu jeito e ele pergunta o que a prende",
-    title: "Conhecer você",
+    title: "A conversa",
     text: "O Arandu conversa com você, do seu jeito, escrevendo ou falando.",
   },
   {
     src: "/img/app/opcoes.webp",
     alt: "O gato vai até a Biblioteca, onde as matérias do 1º semestre de Jornalismo são livros numa estante",
-    title: "Matérias reais",
+    title: "A Biblioteca",
     text: "Cada curso abre com as matérias do primeiro semestre, tiradas da grade da própria universidade.",
   },
   {
     src: "/img/app/experimentar.webp",
     alt: "O Caminho: uma torre de gato com os capítulos de uma matéria",
-    title: "Experimentar",
+    title: "O Caminho",
     text: "Capítulos curtos de uma matéria de verdade, no Caminho. Depois, a decisão é sua: continuar, experimentar outro curso ou voltar a um que já testou.",
   },
 ];
@@ -109,8 +109,8 @@ function Screens({
 }
 
 /** A book's pages as text: each fact with its source, linked when it has a page. */
-function Pages({ book }: { book: OwnBook | null }) {
-  return book?.pages.map((page) => (
+function Pages({ pages }: { pages: OwnBook["pages"] }) {
+  return pages.map((page) => (
     <article key={page.title} className={styles.page}>
       <h2 className="type-h2">{page.title}</h2>
       <div className={styles.facts}>
@@ -151,6 +151,8 @@ export async function About() {
     ownBook("solucao"),
     ownBook("produto"),
   ]);
+  // The product book opens with what Arandu is: it is this section's opening, not a page of its own.
+  const [what, ...product] = produto?.pages ?? [];
   return (
     <section aria-labelledby="about-title" className={styles.about}>
       <div className={styles.column}>
@@ -158,13 +160,25 @@ export async function About() {
           <h2 id="about-title" className="type-h1">
             O que é o Arandu
           </h2>
+          {what?.facts.map((fact, i) => (
+            <p
+              key={fact.text}
+              className={`text-pretty ${i ? "type-body text-text-muted" : "type-body-lg"}`}
+            >
+              {fact.text}
+            </p>
+          )) ?? (
+            <p className="type-body-lg text-pretty">
+              O Arandu é um app de orientação vocacional com inteligência
+              artificial para qualquer pessoa no Brasil que esteja escolhendo um
+              curso superior. Um gato preto e curioso conversa com você, entende
+              do que você gosta e te deixa experimentar matérias reais do
+              primeiro semestre de um curso antes de escolher, com dados reais e
+              com a fonte.
+            </p>
+          )}
           <p className="type-body-lg text-pretty">
-            O Arandu é um app de orientação vocacional com inteligência
-            artificial para qualquer pessoa no Brasil que esteja escolhendo um
-            curso superior. Um gato preto e curioso conversa com você, entende
-            do que você gosta e te deixa experimentar matérias reais do primeiro
-            semestre de um curso antes de escolher, com dados reais e com a
-            fonte. Hoje, os dados cobrem universidades do estado de São Paulo.
+            Hoje, os dados cobrem universidades do estado de São Paulo.
           </p>
           <div className={styles.actions}>
             <Link className="ar-btn ar-btn--primary" href="/app">
@@ -181,14 +195,14 @@ export async function About() {
           </div>
         </div>
         {/* The problem, then the app working, then the product, then what brings a person back. */}
-        <Pages book={solucao} />
+        <Pages pages={solucao?.pages ?? []} />
         <Screens
           id="experimentar"
-          title="Experimentar antes de escolher"
+          title="O app funcionando"
           shots={JOURNEY}
           ordered
         />
-        <Pages book={produto} />
+        <Pages pages={product} />
         <Screens id="voltar" title="Dá vontade de voltar" shots={RETURN} />
         <figure className={styles.leagues}>
           <Image

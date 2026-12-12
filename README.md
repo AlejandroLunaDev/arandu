@@ -102,6 +102,30 @@ Precisa de Node 24 (`.nvmrc`), Python 3.12+ para o motor de dados e um projeto S
 4. Os dados: `pip install -e apps/engine`, e `python -m engine all` (lê `DATABASE_URL`) carrega as fontes públicas.
 5. `npm run dev` sobe o site em `http://localhost:3000` e a API. Só para ver o site, basta o passo 2 da web apontando `NEXT_PUBLIC_API_URL` para a API de produção: os livros da estante são públicos.
 
+As variáveis de ambiente. A API valida as suas com zod ao subir (`apps/api/src/core/config/env.ts`) e não sobe se faltar uma obrigatória:
+
+| Variável | App | Obrigatória | Para quê | Como obter |
+|---|---|---|---|---|
+| `DATABASE_URL` | API, motor | sim | Postgres do Supabase (session pooler, porta 5432) | Supabase → Connect |
+| `SUPABASE_URL` | API | sim | O Supabase Auth prova a identidade Google | Supabase → Settings → API |
+| `SUPABASE_PUBLISHABLE_KEY` | API | sim | Chave pública (`sb_publishable_...`) enviada com o token | Supabase → Settings → API keys |
+| `JWT_SECRET` | API | sim, ≥ 32 caracteres | Assina os tokens de acesso da API | `openssl rand -base64 48` |
+| `INTERNAL_API_SECRET` | API e web | sim, ≥ 32 caracteres, o mesmo valor nas duas | A API só atende o servidor da web | `openssl rand -base64 48` |
+| `OPENROUTER_API_KEY` | API | sim | O modelo de IA do Arandu | openrouter.ai → Keys |
+| `OPENROUTER_MODELS` | API | não (padrão: Haiku 5.5) | Até 3 modelos: o primeiro responde, os outros são reserva | |
+| `CORS_ORIGINS` | API | não (padrão: `http://localhost:3000`) | Origens que podem ler os livros públicos (só GET) | |
+| `PORT` | API | não | Porta da API (`3917` no exemplo) | |
+| `FIRECRAWL_API_KEY` | API, motor | não | Baixa as páginas citadas pelas fontes | firecrawl.dev |
+| `SIGNUP_NOTIFY_URL` | API | não | Webhook do Discord avisado a cada conta nova | |
+| `TEST_DATABASE_URL` | testes da API | não | Banco com as migrations para os testes de integração; sem ele, eles pulam | |
+| `NEXT_PUBLIC_API_URL` | web | sim | Endereço da API | `http://localhost:3917` |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | web | sim | O login com Google | Os mesmos da API |
+| `SESSION_COOKIE_SECRET` | web | sim | Sela o cookie de sessão | `openssl rand -base64 32` |
+| `NEXT_PUBLIC_VIDEO_URL` | web | não | O vídeo na TV da landing | Um link do YouTube |
+| `SUPABASE_PROJECT_REF`, `SUPABASE_DB_PASSWORD`, `SUPABASE_POOLER_HOST` | Supabase CLI, motor | para `db push` e o motor | O projeto Supabase | Supabase → Settings |
+
+Os testes usam valores falsos de propósito (`dummy`, `'j'.repeat(32)`): nenhum segredo real vive no repositório. Veja [SECURITY.md](SECURITY.md).
+
 | Parte | Produção (`main`) | Desenvolvimento (`dev`) |
 |---|---|---|
 | `apps/web` (Vercel) | [aranduvocacional.com](https://aranduvocacional.com) | prévias |

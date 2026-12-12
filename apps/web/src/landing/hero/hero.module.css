@@ -144,6 +144,15 @@
   line-height: 26px;
 }
 
+/* Straight into the app, as a plain link under the pitch. */
+.try {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--amber-300);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 /* What the app is, read at a glance: a step up from the pitch, in the brand's color. */
 .key {
   font-size: 1.15em;
