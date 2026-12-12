@@ -1,3 +1,4 @@
+import { About } from "./about/about";
 import { Hero } from "./hero/hero";
 import { Reveals } from "./reveals";
 import { GITHUB_URL } from "./links";
@@ -18,6 +19,7 @@ export function LandingPage() {
       </a>
       <main className="overflow-x-clip">
         <Hero />
+        <About />
       </main>
       <Stage />
       <Reveals />
