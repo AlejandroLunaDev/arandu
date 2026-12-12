@@ -35,9 +35,10 @@ export function normalize(text: string): string {
       .replace(/&ndash;|&mdash;/g, '-')
       .replace(/&laquo;|&raquo;/g, '"')
       .replace(/&nbsp;|&#160;/g, ' ')
-      .replace(/&amp;/g, '&')
       .replace(/&quot;|&#34;|&ldquo;|&rdquo;/g, '"')
       .replace(/&#39;|&apos;|&rsquo;|&lsquo;/g, "'")
+      // Last, so an escaped entity (&amp;quot;) stays text instead of being unescaped twice.
+      .replace(/&amp;/g, '&')
       .replace(/[“”«»]/g, '"')
       .replace(/[‘’]/g, "'")
       .replace(/[–—]/g, '-')

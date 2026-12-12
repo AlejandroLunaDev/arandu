@@ -33,9 +33,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if not name:
             self.send_error(404)
             return
+        # Only a file directly inside RENDERS: a name that resolves anywhere else is refused.
+        target = os.path.normpath(os.path.join(RENDERS, name + ".png"))
+        if not target.startswith(os.path.normpath(RENDERS) + os.sep):
+            self.send_error(400)
+            return
         os.makedirs(RENDERS, exist_ok=True)
         size = int(self.headers.get("Content-Length", 0))
-        with open(os.path.join(RENDERS, name + ".png"), "wb") as out:
+        with open(target, "wb") as out:
             out.write(self.rfile.read(size))
         self.send_response(204)
         self.end_headers()
