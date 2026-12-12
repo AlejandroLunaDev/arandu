@@ -4,14 +4,8 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { BooksRepository } from '../src/modules/books/books.repository.js';
 
-// The real AppModule (real AuthGuard and ThrottlerGuard) with dummy variables and a fake repository: nothing here
-// reaches a database.
-process.env.DATABASE_URL = 'postgresql://user:pass@127.0.0.1:1/none';
-process.env.SUPABASE_URL = 'https://dummy.supabase.co';
-process.env.OPENROUTER_API_KEY = 'dummy';
-process.env.SUPABASE_PUBLISHABLE_KEY = 'dummy';
-process.env.JWT_SECRET = 'j'.repeat(32);
-process.env.INTERNAL_API_SECRET = 'i'.repeat(32);
+// The real AppModule (real AuthGuard and ThrottlerGuard) with the fake variables of test/test-env.ts and a fake
+// repository: nothing here reaches a database.
 
 const book = {
   profession: { slug: 'direito', name: 'Direito' },

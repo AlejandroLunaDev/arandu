@@ -1,13 +1,7 @@
+import { TEST_ENV } from '../../../test/test-env.js';
 import { validateEnv } from './env.js';
 
-const valid = {
-  DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
-  SUPABASE_URL: 'https://project.supabase.co/',
-  OPENROUTER_API_KEY: 'key',
-  SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_x',
-  JWT_SECRET: 'j'.repeat(32),
-  INTERNAL_API_SECRET: 'i'.repeat(32),
-};
+const valid = TEST_ENV;
 
 describe('validateEnv', () => {
   it('lists every missing variable', () => {
@@ -66,6 +60,6 @@ describe('validateEnv', () => {
   });
 
   it('drops the trailing slash of SUPABASE_URL', () => {
-    expect(validateEnv(valid).SUPABASE_URL).toBe('https://project.supabase.co');
+    expect(validateEnv(valid).SUPABASE_URL).toBe('https://test-only.supabase.co');
   });
 });

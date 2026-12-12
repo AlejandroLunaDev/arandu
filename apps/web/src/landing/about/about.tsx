@@ -108,6 +108,16 @@ function Screens({
   );
 }
 
+// Ideas the solution book's "Como o Arandu resolve" shares with another part of this page, where each is told in full:
+// trying a career ("Experimentar um pedaço da carreira"), sources ("Com fonte."), the pause ("Uma pausa para
+// decidir.") and who it is for (the opening). On this page each is said once.
+const SAID_ELSEWHERE = new Set([
+  "Experimentar antes de escolher.",
+  "Informação com fonte.",
+  "Para qualquer momento da vida.",
+  "Pausas para decidir com calma.",
+]);
+
 /** A book's pages as text: each fact with its source, linked when it has a page. */
 function Pages({ pages }: { pages: OwnBook["pages"] }) {
   return pages.map((page) => (
@@ -152,7 +162,24 @@ export async function About() {
     ownBook("produto"),
   ]);
   // The product book opens with what Arandu is: it is this section's opening, not a page of its own.
-  const [what, ...product] = produto?.pages ?? [];
+  const [what, ...rest] = produto?.pages ?? [];
+  // How it works is how Arandu solves the problem: its steps join that page, which keeps only what they do not say.
+  const how = rest.find((page) => page.title === "Como funciona");
+  const solves = (solucao?.pages ?? []).map((page) =>
+    how && page.title === "Como o Arandu resolve"
+      ? {
+          ...page,
+          facts: [
+            ...how.facts,
+            ...page.facts.filter(
+              (fact) => !fact.figure || !SAID_ELSEWHERE.has(fact.figure),
+            ),
+          ],
+        }
+      : page,
+  );
+  const merged = solves.some((page, i) => page !== solucao?.pages[i]);
+  const product = merged ? rest.filter((page) => page !== how) : rest;
   return (
     <section aria-labelledby="about-title" className={styles.about}>
       <div className={styles.column}>
@@ -195,7 +222,7 @@ export async function About() {
           </div>
         </div>
         {/* The problem, then the app working, then the product, then what brings a person back. */}
-        <Pages pages={solucao?.pages ?? []} />
+        <Pages pages={solves} />
         <Screens
           id="experimentar"
           title="O app funcionando"

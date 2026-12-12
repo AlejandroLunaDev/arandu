@@ -178,7 +178,7 @@ class DownloadTest(unittest.TestCase):
     URL = "https://example.org/ementa.pdf"
 
     def setUp(self):
-        patcher = mock.patch.dict(os.environ, {"FIRECRAWL_API_KEY": "fc-secret"})
+        patcher = mock.patch.dict(os.environ, {"FIRECRAWL_API_KEY": "fc-test-only-not-a-secret"})
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -200,7 +200,7 @@ class DownloadTest(unittest.TestCase):
         body = json.loads(data)
         self.assertEqual(url, fetch.FIRECRAWL)
         self.assertEqual((body["url"], body["formats"], body["parsers"]), (self.URL, ["rawBase64"], []))
-        self.assertEqual(headers["Authorization"], "Bearer fc-secret")
+        self.assertEqual(headers["Authorization"], "Bearer fc-test-only-not-a-secret")
 
     def test_a_404_behind_firecrawl_raises_an_http_error_with_that_code(self):
         with self.scrape({"data": {"metadata": {"statusCode": 404}}}):
