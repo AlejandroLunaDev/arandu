@@ -6,7 +6,7 @@ import qrcode from "qrcode-generator";
 import { useRouter } from "next/navigation";
 import { chooseBrowser, useInstall } from "./use-install";
 
-// How to get the app, by device. On a phone the app runs only installed; on a desktop a QR takes it to the
+// How to get the app, by device. On a phone, install it or use it in the browser; on a desktop a QR takes it to the
 // phone, and "Testar no navegador" opens it here, in a phone-sized column.
 
 /** The QR for this deploy's own app: dev's opens dev, production's opens production. */
@@ -20,36 +20,47 @@ export function InstallOptions() {
   const { where, install } = useInstall();
   const router = useRouter();
 
+  // A phone that would rather not install (or can't) opens the app here, in its browser.
+  const inBrowser = (
+    <button
+      type="button"
+      className="ar-btn ar-btn--secondary ar-btn--sm"
+      onClick={() => {
+        chooseBrowser();
+        router.push("/app");
+      }}
+    >
+      Usar no navegador
+    </button>
+  );
+
   if (where === "iphone")
     return (
-      <p className="type-body text-text-muted">
-        No Safari, toque em <strong className="text-text">Compartilhar</strong> e depois em{" "}
-        <strong className="text-text">Adicionar à Tela de Início</strong>.
-      </p>
+      <div className="flex flex-col items-center gap-3">
+        <p className="type-body text-text-muted">
+          No Safari, toque em <strong className="text-text">Compartilhar</strong> e depois em{" "}
+          <strong className="text-text">Adicionar à Tela de Início</strong>.
+        </p>
+        {inBrowser}
+      </div>
     );
 
   if (where === "phone")
     return install ? (
-      <button type="button" className="ar-btn ar-btn--primary" onClick={install}>
-        Instalar o app
-      </button>
+      <div className="flex flex-col items-center gap-3">
+        <button type="button" className="ar-btn ar-btn--primary" onClick={install}>
+          Instalar o app
+        </button>
+        {inBrowser}
+      </div>
     ) : (
-      // No install prompt: Chrome names its menu item either way, and some browsers offer none, so the app opens here.
+      // No install prompt: Chrome names its menu item either way, and some browsers offer none.
       <div className="flex flex-col items-center gap-3">
         <p className="type-body text-text-muted">
           No menu do navegador, toque em <strong className="text-text">Instalar app</strong> ou{" "}
           <strong className="text-text">Adicionar à tela inicial</strong>.
         </p>
-        <button
-          type="button"
-          className="ar-btn ar-btn--secondary ar-btn--sm"
-          onClick={() => {
-            chooseBrowser();
-            router.push("/app");
-          }}
-        >
-          Usar no navegador
-        </button>
+        {inBrowser}
       </div>
     );
 
