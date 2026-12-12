@@ -26,9 +26,9 @@ Escolhe-se pelo nome da profissão, sem nunca ter experimentado o que se estuda.
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src=".github/readme/conhecer.webp" alt="O Arandu conversa com uma pessoa nova: ela responde do seu jeito e ele pergunta o que a prende" width="220"></td>
-    <td align="center" width="33%"><img src=".github/readme/opcoes.webp" alt="O gato vai até a Biblioteca, onde as matérias do 1º semestre de Jornalismo são livros numa estante" width="220"></td>
-    <td align="center" width="33%"><img src=".github/readme/experimentar.webp" alt="O Caminho: uma torre de gato com os capítulos de uma matéria" width="220"></td>
+    <td align="center" width="33%"><img src="apps/web/public/img/app/conhecer.webp" alt="O Arandu conversa com uma pessoa nova: ela responde do seu jeito e ele pergunta o que a prende" width="220"></td>
+    <td align="center" width="33%"><img src="apps/web/public/img/app/opcoes.webp" alt="O gato vai até a Biblioteca, onde as matérias do 1º semestre de Jornalismo são livros numa estante" width="220"></td>
+    <td align="center" width="33%"><img src="apps/web/public/img/app/experimentar.webp" alt="O Caminho: uma torre de gato com os capítulos de uma matéria" width="220"></td>
   </tr>
   <tr>
     <td valign="top"><b>1 · Conhecer você.</b> O Arandu conversa com você, do seu jeito, escrevendo ou falando.</td>
@@ -43,9 +43,9 @@ A decisão é sua: continuar, experimentar outro curso ou voltar a um que já te
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src=".github/readme/sonho.webp" alt="Um toque na almofada do sofá e o Arandu dorme; no sonho dele, uma conversa de verdade" width="220"></td>
-    <td align="center" width="33%"><img src=".github/readme/loja.webp" alt="A Loja: a oferta da semana, caixas e itens comprados com peixinhos e patinhas" width="220"></td>
-    <td align="center" width="33%"><img src=".github/readme/liga.webp" alt="A Liga Calouro: a tabela, com o gato de cada participante" width="220"></td>
+    <td align="center" width="33%"><img src="apps/web/public/img/app/sonho.webp" alt="Um toque na almofada do sofá e o Arandu dorme; no sonho dele, uma conversa de verdade" width="220"></td>
+    <td align="center" width="33%"><img src="apps/web/public/img/app/loja.webp" alt="A Loja: a oferta da semana, caixas e itens comprados com peixinhos e patinhas" width="220"></td>
+    <td align="center" width="33%"><img src="apps/web/public/img/app/liga.webp" alt="A Liga Calouro: a tabela, com o gato de cada participante" width="220"></td>
   </tr>
   <tr>
     <td valign="top"><b>Conversar no sonho.</b> Um toque na almofada e o Arandu dorme: no sonho dele, vocês conversam. Ele lembra do que você contou.</td>
@@ -54,7 +54,7 @@ A decisão é sua: continuar, experimentar outro curso ou voltar a um que já te
   </tr>
 </table>
 
-<p align="center"><img src=".github/readme/ligas.webp" alt="O Arandu em cada uma das seis ligas, de Calouro a Sábio, cada vez mais bem vestido" width="100%"></p>
+<p align="center"><img src="apps/web/public/img/app/ligas.webp" alt="O Arandu em cada uma das seis ligas, de Calouro a Sábio, cada vez mais bem vestido" width="100%"></p>
 <p align="center">Calouro, Veterano, Monitor, Mestre, Filósofo e Sábio: o Arandu se veste melhor a cada liga.</p>
 
 **Feito com dados reais:** 540+ instituições e 7.800+ cursos de São Paulo ([INEP](https://download.inep.gov.br/microdados/microdados_censo_da_educacao_superior_2024.zip)), 66 mil+ matérias das grades de 24 instituições e 2 mil+ fontes públicas citadas.

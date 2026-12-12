@@ -1,17 +1,93 @@
 import "server-only";
 import type { OwnBook } from "@arandu/contracts";
+import Image from "next/image";
 import Link from "next/link";
 import { cacheLife } from "next/cache";
-import { publicApi } from "@/app-shell/api";
-import { safeUrl } from "../book/book-data";
+import { isOwnBook, safeUrl } from "../book/book-data";
 import { GITHUB_URL } from "../links";
 import styles from "./about.module.css";
 
-/** Arandu's own books, the same the room's "Solução" and "Produto" open: kept an hour, null when the API can't give one. */
-async function ownBook(book: OwnBook["book"]): Promise<OwnBook | null> {
+/**
+ * Arandu's own books, the same the room's "Solução" and "Produto" open, kept an hour. A public GET the browser makes
+ * too, so it needs only the API's address, not the server's secrets. It throws on failure, so a failure is never cached.
+ */
+async function fetchOwnBook(book: OwnBook["book"]): Promise<OwnBook> {
   "use cache";
   cacheLife("hours");
-  return publicApi<OwnBook>(`/books/own/${book}`).catch(() => null);
+  const api = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
+  if (!api) throw new Error("NEXT_PUBLIC_API_URL is not set");
+  const response = await fetch(`${api}/books/own/${book}`);
+  if (!response.ok) throw new Error(`/books/own/${book} answered ${response.status}`);
+  const body: unknown = await response.json();
+  if (!isOwnBook(body)) throw new Error(`/books/own/${book} answered an unexpected shape`);
+  return body;
+}
+
+const ownBook = (book: OwnBook["book"]) => fetchOwnBook(book).catch(() => null);
+
+type Shot = { src: string; alt: string; title: string; text: string };
+
+// Real screens of the app, recorded (the README's): the journey, then what brings a person back.
+const JOURNEY: Shot[] = [
+  {
+    src: "/img/app/conhecer.webp",
+    alt: "O Arandu conversa com uma pessoa nova: ela responde do seu jeito e ele pergunta o que a prende",
+    title: "Conhecer você",
+    text: "O Arandu conversa com você, do seu jeito, escrevendo ou falando.",
+  },
+  {
+    src: "/img/app/opcoes.webp",
+    alt: "O gato vai até a Biblioteca, onde as matérias do 1º semestre de Jornalismo são livros numa estante",
+    title: "Matérias reais",
+    text: "Cada curso abre com as matérias do primeiro semestre, tiradas da grade da própria universidade.",
+  },
+  {
+    src: "/img/app/experimentar.webp",
+    alt: "O Caminho: uma torre de gato com os capítulos de uma matéria",
+    title: "Experimentar",
+    text: "Capítulos curtos de uma matéria de verdade, no Caminho. Depois, a decisão é sua: continuar, experimentar outro curso ou voltar a um que já testou.",
+  },
+];
+const RETURN: Shot[] = [
+  {
+    src: "/img/app/sonho.webp",
+    alt: "Um toque na almofada do sofá e o Arandu dorme; no sonho dele, uma conversa de verdade",
+    title: "Conversar no sonho",
+    text: "Um toque na almofada e o Arandu dorme: no sonho dele, vocês conversam. Ele lembra do que você contou.",
+  },
+  {
+    src: "/img/app/loja.webp",
+    alt: "A Loja: a oferta da semana, caixas e itens comprados com peixinhos e patinhas",
+    title: "A Loja",
+    text: "Peixinhos e patinhas viram caixas surpresa e itens para o Arandu.",
+  },
+  {
+    src: "/img/app/liga.webp",
+    alt: "A Liga Calouro: a tabela, com o gato de cada participante",
+    title: "A Liga",
+    text: "Quem aprende ganha sabedoria e sobe de liga.",
+  },
+];
+
+/** A row of phone screens, each with what it shows; `ordered` when they are the steps of one journey. */
+function Screens({ id, title, shots, ordered = false }: { id: string; title: string; shots: Shot[]; ordered?: boolean }) {
+  const List = ordered ? "ol" : "ul";
+  return (
+    <section aria-labelledby={`${id}-title`} className={styles.page}>
+      <h2 id={`${id}-title`} className="type-h2">
+        {title}
+      </h2>
+      <List className={styles.shots}>
+        {shots.map((shot) => (
+          <li key={shot.src} className={styles.shot}>
+            <Image className={styles.screen} src={shot.src} alt={shot.alt} width={360} height={779} />
+            <h3 className="type-h3">{shot.title}</h3>
+            <p className="type-body text-pretty text-text-muted">{shot.text}</p>
+          </li>
+        ))}
+      </List>
+    </section>
+  );
 }
 
 // The room's books as plain text under it: what Arandu is, the problem and the product, each fact with its source,
@@ -38,6 +114,14 @@ export async function About() {
             Ver o código no GitHub
           </a>
         </div>
+        <Screens id="experimentar" title="Experimentar antes de escolher" shots={JOURNEY} ordered />
+        <Screens id="voltar" title="Dá vontade de voltar" shots={RETURN} />
+        <figure className={styles.leagues}>
+          <Image src="/img/app/ligas.webp" alt="O Arandu em cada uma das seis ligas, de Calouro a Sábio, cada vez mais bem vestido" width={960} height={160} />
+          <figcaption className="type-body text-text-muted">
+            Calouro, Veterano, Monitor, Mestre, Filósofo e Sábio: o Arandu se veste melhor a cada liga.
+          </figcaption>
+        </figure>
         {pages.map((page) => (
           <article key={page.title} className={styles.page}>
             <h2 className="type-h2">{page.title}</h2>
