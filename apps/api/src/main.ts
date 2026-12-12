@@ -28,6 +28,14 @@ async function bootstrap() {
   });
   // The largest valid body is a profile or a 2000-character message: anything bigger is refused before parsing.
   app.useBodyParser('json', { limit: '20kb' });
+  // A JSON API: no framework banner, no MIME sniffing, never framed, no referrer leaked.
+  app.disable('x-powered-by');
+  app.use((_req: unknown, res: { setHeader(name: string, value: string): void }, next: () => void) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    next();
+  });
   // Render's proxy sets X-Forwarded-For: trust its first hop, so rate limits see the client's IP, not the proxy's.
   app.set('trust proxy', 1);
   // Closes the database pool on SIGTERM (DatabaseModule.onApplicationShutdown).

@@ -5,7 +5,7 @@ import { InstallOptions } from "./install-options";
 import { useInstall } from "./use-install";
 
 // On a phone the app runs installed: in a phone's browser tab it shows how to install instead, unless the person chose
-// "Usar no navegador" where the browser offers no install. A desktop browser gets the app ("Testar no navegador").
+// "Usar no navegador". A desktop browser gets the app ("Testar no navegador").
 export function InstallGate({ children }: { children: ReactNode }) {
   const { where, inBrowser } = useInstall();
 

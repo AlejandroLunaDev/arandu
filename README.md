@@ -87,7 +87,18 @@ npm run dev           # o site e a API
 npm run check         # build, typecheck, lint e testes; rode antes de cada merge (não há CI)
 ```
 
-Copie `.env.example` para `.env` com os valores do projeto Supabase; o `.env` nunca é commitado.
+### Rodar localmente
+
+Precisa de Node 24 (`.nvmrc`), Python 3.12+ para o motor de dados e um projeto Supabase.
+
+1. `npm install`: instala os workspaces e liga os hooks de git (`.githooks`).
+2. Copie cada `.env.example` para o seu arquivo, com os valores do seu projeto; nenhum `.env` é commitado:
+   - `apps/api/.env.example` → `apps/api/.env`: banco (`DATABASE_URL`), Supabase Auth, `JWT_SECRET`, `INTERNAL_API_SECRET` e `OPENROUTER_API_KEY` (o modelo de IA). A API sobe em `http://localhost:3917`.
+   - `apps/web/.env.example` → `apps/web/.env.local`: `NEXT_PUBLIC_API_URL=http://localhost:3917`, o mesmo `INTERNAL_API_SECRET` da API e um `SESSION_COOKIE_SECRET` (`openssl rand -base64 32`).
+   - `.env.example` → `.env`: os valores do Supabase CLI e do motor de dados.
+3. O esquema: `npx supabase link --project-ref <ref>` e `npx supabase db push` aplicam `supabase/migrations`.
+4. Os dados: `pip install -e apps/engine`, e `python -m engine all` (lê `DATABASE_URL`) carrega as fontes públicas.
+5. `npm run dev` sobe o site em `http://localhost:3000` e a API. Só para ver o site, basta o passo 2 da web apontando `NEXT_PUBLIC_API_URL` para a API de produção: os livros da estante são públicos.
 
 | Parte | Produção (`main`) | Desenvolvimento (`dev`) |
 |---|---|---|
