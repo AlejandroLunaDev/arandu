@@ -65,7 +65,7 @@ The owner's general rules are applied here except where this list says otherwise
 |---|---|---|
 | pnpm workspaces | npm workspaces | Vercel and Render build with npm; switching means changing both deploys (owner, 2026-11-22) |
 | API types generated from an OpenAPI file | `packages/contracts`, hand-written | The API has no OpenAPI document yet (ADR-0003); revisit after the hackathon |
-| Web split into `features/` and `shared/`, Server Actions, i18n | Business-area folders (ADR-0001), route handlers, pt-BR only | Restructuring the demo screens before the 2026-11-30 deadline risks the demo; the app has one language |
+| Web split into `features/` and `shared/`, i18n | Business-area folders (ADR-0001), pt-BR only | Restructuring the demo screens before the 2026-11-30 deadline risks the demo; the app has one language |
 | Unauthenticated routes under `/public` | Marked `@Public()` at their own paths | The landing already calls them; renaming changes a contract for no gain now |
 | Migrations inside the API | `supabase/migrations` at the root | The Supabase CLI and the engine share them (ADR-0003) |
 | A changeset per package change | No changesets | Nothing is published; apps deploy from `dev` and `main` |
