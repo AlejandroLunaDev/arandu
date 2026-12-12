@@ -32,7 +32,8 @@ const CAREER_GRID = `(
   join public.professions p on p.id = g.profession_id
   where p.slug = $1)`;
 
-/** A profession on the shelf: its career grid has a sample subject, the taste of the path. */
+/** A profession on the shelf: its career grid has a sample subject, the taste of the path. Built from constants only
+ * (no input), so splicing it with sql.unsafe is safe. */
 const IN_POOL = `exists (
   select 1 from public.career_grids g
   join public.curriculum_subjects pcs on pcs.source_id = g.source_id
