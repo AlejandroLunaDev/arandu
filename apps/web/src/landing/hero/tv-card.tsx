@@ -17,10 +17,11 @@ export function TvCard() {
     <div data-tv data-theme="dark" data-playing={playing || undefined} className={styles.tv}>
       <h1 id="hero-title" className={`${ui.wordmark} ${styles.brand}`}>
         <Wordmark />
+        <span className={styles.tagline}>Orientação vocacional com IA</span>
       </h1>
       <p className={`${styles.pitch} text-pretty text-text-muted`}>
         Um app de <strong className={styles.key}>orientação vocacional</strong> com inteligência artificial, onde quem quer entrar na universidade
-        vive uma carreira antes de escolher.
+        vive uma carreira antes de escolher. Hoje, com dados reais de universidades do estado de São Paulo.
       </p>
       {/* The way into the app: the room's small neon opens it; its button shows for the keyboard and without 3D. */}
       <div className={styles.getApp}>

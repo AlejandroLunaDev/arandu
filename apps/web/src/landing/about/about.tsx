@@ -164,7 +164,7 @@ export async function About() {
             curso superior. Um gato preto e curioso conversa com você, entende
             do que você gosta e te deixa experimentar matérias reais do primeiro
             semestre de um curso antes de escolher, com dados reais e com a
-            fonte.
+            fonte. Hoje, os dados cobrem universidades do estado de São Paulo.
           </p>
           <div className={styles.actions}>
             <Link className="ar-btn ar-btn--primary" href="/app">

@@ -58,9 +58,20 @@
 
 /* The logo's wordmark (ui wordmark), at the size measured from the logo. */
 .brand {
+  flex-wrap: wrap;
   font-size: 92px;
   /* The tight leading lets the ink hang below the box: room for it before the pitch. */
   padding-bottom: 0.16em;
+}
+
+/* What Arandu is, in the heading itself, on its own line under the wordmark. */
+.tagline {
+  flex-basis: 100%;
+  margin-top: 0.3em;
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: 0;
+  color: var(--primary);
 }
 
 /* The play button: round, in the screen's empty top right, beside the brand; it swells under the pointer. */
