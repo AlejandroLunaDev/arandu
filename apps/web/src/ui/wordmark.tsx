@@ -7,7 +7,7 @@ import styles from "./ui.module.css";
 export function Wordmark() {
   return (
     <>
-      <span aria-hidden="true">arand</span>
+      <span aria-hidden="true" className={styles.wordArand} />
       <svg className={styles.wordU} viewBox="-4 -8 80 72" aria-hidden="true">
         <path d="M40 58 C 62 62 78 50 74 36 C 72 29 64 31 67 37" fill="none" stroke="currentColor" strokeWidth="5.5" strokeLinecap="round" />
         <path d="M10.5 16 V 38 A 21.5 21.5 0 0 0 53.5 38 V 22" fill="none" stroke="currentColor" strokeWidth="15" />

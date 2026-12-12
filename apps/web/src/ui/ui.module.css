@@ -247,6 +247,12 @@
   letter-spacing: -0.02em;
 }
 
+/* "arand" drawn by CSS, not written in the page: a scraper reads the heading as "Arandu" (the sr-only text), and
+   the empty alt keeps screen readers from reading it twice. */
+.wordArand::before {
+  content: "arand" / "";
+}
+
 /* The cat's u sits on the baseline; its head and paws rise above the x-height, like the d. */
 .wordU {
   width: 0.8em;

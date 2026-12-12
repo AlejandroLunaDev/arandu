@@ -15,7 +15,7 @@ const FRAME_CREDITS = [
 /** The frames' photos, credited while the camera is close on them (html[data-zoom="frames"]); the Quarto shows them too. */
 export function FrameCredits() {
   return (
-    <p className={`${styles.credits} type-small`}>
+    <footer className={`${styles.credits} type-small`}>
       {FRAME_CREDITS.map(({ what, who, license, href }, i) => (
         <Fragment key={href}>
           {i > 0 && " · "}
@@ -25,7 +25,7 @@ export function FrameCredits() {
         </Fragment>
       ))}
       {" · Wikimedia Commons"}
-    </p>
+    </footer>
   );
 }
 
