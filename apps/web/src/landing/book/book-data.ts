@@ -102,7 +102,7 @@ const isFact = (f: StoryFact | null) =>
   (f?.figure === null || typeof f?.figure === "string") && typeof f.text === "string" && isSource(f.source);
 
 // Its pages in reading order, at least one.
-export const isOwnBook = (body: unknown): body is OwnBook => {
+const isOwnBook = (body: unknown): body is OwnBook => {
   const b = body as OwnBook | null;
   return (
     (b?.book === "produto" || b?.book === "solucao") &&

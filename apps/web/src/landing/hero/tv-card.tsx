@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { DownloadButton } from "@/install/download-button";
 import ui from "@/ui/ui.module.css";
@@ -17,16 +16,12 @@ export function TvCard() {
   return (
     <div data-tv data-theme="dark" data-playing={playing || undefined} className={styles.tv}>
       <h1 id="hero-title" className={`${ui.wordmark} ${styles.brand}`}>
-        <Wordmark />{" "}
-        <span className={styles.tagline}>Orientação vocacional com IA</span>
+        <Wordmark />
       </h1>
       <p className={`${styles.pitch} text-pretty text-text-muted`}>
         Um app de <strong className={styles.key}>orientação vocacional</strong> com inteligência artificial, onde quem quer entrar na universidade
-        vive uma carreira antes de escolher. Hoje, com dados reais de universidades do estado de São Paulo.
+        vive uma carreira antes de escolher.
       </p>
-      <Link className={styles.try} href="/app">
-        Experimentar agora, sem cadastro →
-      </Link>
       {/* The way into the app: the room's small neon opens it; its button shows for the keyboard and without 3D. */}
       <div className={styles.getApp}>
         <DownloadButton />

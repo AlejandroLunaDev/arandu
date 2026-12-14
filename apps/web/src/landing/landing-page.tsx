@@ -1,4 +1,3 @@
-import { About, SiteFooter } from "./about/about";
 import { Hero } from "./hero/hero";
 import { Reveals } from "./reveals";
 import { GITHUB_URL } from "./links";
@@ -9,23 +8,17 @@ import { Stage } from "./stage/stage";
 export function LandingPage() {
   return (
     <>
-      <header>
-        <nav aria-label="Arandu">
-          <a
-            className="ar-btn ar-btn--primary sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-10"
-            href={GITHUB_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Ver o código no GitHub
-          </a>
-        </nav>
-      </header>
+      <a
+        className="ar-btn ar-btn--primary sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-10"
+        href={GITHUB_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Ver o código no GitHub
+      </a>
       <main className="overflow-x-clip">
         <Hero />
-        <About />
       </main>
-      <SiteFooter />
       <Stage />
       <Reveals />
     </>

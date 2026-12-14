@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { InstallOptions } from "./install-options";
 import { useInstall } from "./use-install";
 
@@ -15,14 +15,7 @@ export function DownloadButton() {
   const { where, install } = useInstall();
   const dialog = useRef<HTMLDialogElement>(null);
 
-  // Its content is in the page only while it is open: shut, a crawler reading the page finds no QR or "Fechar".
-  const [opened, setOpened] = useState(false);
-
-  const open = () => {
-    if (where === "phone" && install) return void install();
-    setOpened(true);
-    dialog.current?.showModal();
-  };
+  const open = () => (where === "phone" && install ? install() : dialog.current?.showModal());
 
   // iOS may open a home-screen app at the page it was added from, this landing: send it on to the app.
   useEffect(() => {
@@ -41,18 +34,9 @@ export function DownloadButton() {
 
   return (
     <div>
-      {/* A link to the app, so it leads somewhere without script too; a plain click opens the ways in instead. */}
-      <a
-        href="/app"
-        className="ar-btn ar-btn--primary"
-        onClick={(event) => {
-          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-          event.preventDefault();
-          open();
-        }}
-      >
+      <button type="button" className="ar-btn ar-btn--primary" onClick={open}>
         Baixar o app
-      </a>
+      </button>
       <dialog
         ref={dialog}
         aria-label="Baixar o Arandu"
@@ -60,16 +44,13 @@ export function DownloadButton() {
         className="m-auto max-w-xs whitespace-normal rounded-card border border-border bg-surface p-6 text-center text-text backdrop:bg-bg/80"
         // A click on the backdrop lands on the dialog itself: it closes, as Esc does.
         onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
-        onClose={() => setOpened(false)}
       >
-        {opened && (
-          <div className="flex flex-col items-center gap-4">
-            <InstallOptions />
-            <form method="dialog">
-              <button className="ar-btn ar-btn--ghost ar-btn--sm">Fechar</button>
-            </form>
-          </div>
-        )}
+        <div className="flex flex-col items-center gap-4">
+          <InstallOptions />
+          <form method="dialog">
+            <button className="ar-btn ar-btn--ghost ar-btn--sm">Fechar</button>
+          </form>
+        </div>
       </dialog>
     </div>
   );
